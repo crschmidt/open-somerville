@@ -1,18 +1,20 @@
 diff --git a/medford/walk/shapes.test.mjs b/medford/walk/shapes.test.mjs
 new file mode 100644
-index 0000000..a39af0e
+index 0000000..7822737
 --- /dev/null
 +++ b/medford/walk/shapes.test.mjs
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,132 @@
 +// node --test medford/walk/shapes.test.mjs
 +// Base shapes measured from a laser scan (src/shapes.mjs) through fronts.plan and shell.mjs. Needs no town's data.
 +import test from "node:test";
 +import assert from "node:assert/strict";
 +import {existsSync} from "node:fs";
 +import {dirname, resolve} from "node:path";
++import {gzipSync} from "node:zlib";
 +import {fileURLToPath, pathToFileURL} from "node:url";
 +import {plan, porchLevels} from "./src/fronts.mjs";
 +import {shellMeshes} from "./src/shell.mjs";
++import {createShapes} from "./src/shapes.mjs";
 +
 +const threePath = resolve(dirname(fileURLToPath(import.meta.url)), "../../viewer/node_modules/three/build/three.module.js");
 +const THREE = existsSync(threePath) ? await import(pathToFileURL(threePath)) : null;
@@ -76,11 +78,91 @@ index 0000000..a39af0e
 +  }
 +  assert.equal(top, 87);
 +});
++
++/** Run with a stand-in for fetch that serves these files by name. Returns the addresses asked for. */
++async function serving(files, run) {
++  const real = [globalThis.fetch, console.warn], asked = [], warned = [];
++  globalThis.fetch = async url => {
++    asked.push(url);
++    const name = url.split("/").at(-1).split("?")[0], body = files[name];
++    if (body instanceof Error) throw body;
++    return body ? new Response(body) : new Response("", {status: 404});
++  };
++  console.warn = (...a) => warned.push(a[0]);
++  try {
++    await run(asked, warned);
++  } finally {
++    [globalThis.fetch, console.warn] = real;
++  }
++}
++const packed = rows => gzipSync(JSON.stringify({snapshot: "s", rows}));
++const withShapes = tiles => ({data: {manifest: {shapes: {path: "data/walk/shapes", count: tiles.length,
++  tiles: tiles.map(([i, j]) => ({tile: [i, j], file: `${i}_${j}.json.gz`, sha256: "0123456789abcdef"}))}}}});
++
++test("a tile's shapes are asked for when the tile is, once, and no other tile's", () =>
++  serving({"-6_1.json.gz": packed({7: shape}), "2_3.json.gz": packed({8: {...shape, id: "S8"}})}, async asked => {
++    const s = createShapes(withShapes([[-6, 1], [2, 3]]));
++    assert.equal(asked.length, 0);
++    const first = s.load("-6_1");
++    assert.equal(s.entry(b), null, "not there until the file is");
++    await Promise.all([first, s.load("-6_1")]);
++    await s.load("-6_1");
++    assert.equal(asked.length, 1);
++    assert.match(asked[0], /data\/walk\/shapes\/-6_1\.json\.gz\?v=0123456789ab$/);
++    assert.deepEqual(s.entry(b), shape);
++    assert.equal(s.entry([7, "another structure"]), null);
++    assert.equal(s.entry([8, "S8"]), null, "its tile was not asked for");
++    assert.equal(plan(b, box, info, ground, null, s.entry(b)).roof.form, "measured");
++  }));
++
++test("a tile with no shapes, and a town with none, ask for nothing", () =>
++  serving({}, async (asked, warned) => {
++    await createShapes(withShapes([[-6, 1]])).load("0_0");
++    const none = createShapes({data: {manifest: {}}});
++    await none.load("-6_1");
++    assert.equal(none.entry(b), null);
++    assert.deepEqual([asked, warned], [[], []]);
++  }));
++
++test("a file that is missing, broken or cut off leaves its tile the made-up roofs, and others their shapes", () =>
++  serving({"1_1.json.gz": new TypeError("network"), "2_2.json.gz": Buffer.from("not gzip"), "3_3.json.gz": packed({9: shape}).subarray(0, 60),
++    "-6_1.json.gz": packed({7: shape})}, async (asked, warned) => {
++    const bad = ["0_0", "1_1", "2_2", "3_3"], s = createShapes(withShapes([[0, 0], [1, 1], [2, 2], [3, 3], [-6, 1]]));
++    await Promise.all([...bad, "-6_1"].map(s.load));
++    await Promise.all(bad.map(s.load));
++    assert.equal(asked.length, 5, "a file that failed is not asked for again");
++    assert.equal(warned.length, 4);
++    assert.equal(s.entry([9, "S7"]), null);
++    assert.notEqual(plan(b, box, info, ground, null, s.entry([9, "S7"])).roof.form, "measured");
++    assert.ok(s.entry(b));
++  }));
+diff --git a/medford/walk/src/app.mjs b/medford/walk/src/app.mjs
+index 5d38517..6e5bbc6 100644
+--- a/medford/walk/src/app.mjs
++++ b/medford/walk/src/app.mjs
+@@ -111,7 +111,7 @@ function clearTiles() {
+ 
+ async function buildTile(want) {
+   const mode = ctx.state.mode;
+-  const tileData = await data.walkTile(want.key);
++  const [tileData] = await Promise.all([data.walkTile(want.key), modules.buildings.prepare(want.key)]);
+   if (ctx.state.mode !== mode || !W.ready) return;
+   const t0 = performance.now();
+   const t = {...want, data: tileData, items: data.items.get(want.key) || []};
+@@ -143,7 +143,7 @@ async function pump() {
+   for (const key of drop) dropTile(key);
+   const next = wanted.find(w => !W.tiles.has(w.key) || W.tiles.get(w.key).level !== w.level && (w.level > W.tiles.get(w.key).level || w.d > 500));
+   // [gauntlet feel r3] Ask for the next few tiles' data at once, so their fetches overlap the builds.
+-  for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key);
++  for (const w of wanted.slice(0, 8)) if (!W.tiles.has(w.key)) data.walkTile(w.key), modules.buildings.prepare(w.key);
+   W.loading = wanted.filter(w => !W.tiles.has(w.key)).length;
+   if (!next) return;
+   building = true;
 diff --git a/medford/walk/src/buildings.mjs b/medford/walk/src/buildings.mjs
-index fcf321c..48433e3 100644
+index fcf321c..59edec8 100644
 --- a/medford/walk/src/buildings.mjs
 +++ b/medford/walk/src/buildings.mjs
-@@ -15,7 +15,8 @@
+@@ -15,9 +15,11 @@
  // structure on a parcel with assessor storeys, which is raised from them as labelled illustration
  // (record.drawnFrom); the inspector says so.
  //
@@ -88,9 +170,13 @@ index fcf321c..48433e3 100644
 +// A structure with a finished model (models.mjs) is drawn as that model instead. One with a base shape
 +// measured from a laser scan (shapes.mjs) gets its illustrated walls and windows on that shape.
  //
- // Interface: createBuildings(ctx) -> {tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
+-// Interface: createBuildings(ctx) -> {tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
++// Interface: createBuildings(ctx) -> {prepare(key), tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
++//   prepare(key)   Promise, never rejected: the measured shapes tile(t) needs for this tile are in, or will not come
  //   tile(t)        a Group for the tile, with userData.records for picking and collisions
-@@ -27,6 +28,7 @@ import {shellMeshes} from "./shell.mjs";
+ //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
+ import {inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
+@@ -27,6 +29,7 @@ import {shellMeshes} from "./shell.mjs";
  import {createWallMaterials} from "./walls.mjs";
  import {reliefSteps} from "./relief.mjs";
  import {createModels} from "./models.mjs";
@@ -98,7 +184,7 @@ index fcf321c..48433e3 100644
  import {art} from "../../../viewer/architecture.js";
  import CITY from "./city.mjs";
  
-@@ -74,6 +76,8 @@ export function createBuildings(ctx) {
+@@ -74,6 +77,8 @@ export function createBuildings(ctx) {
  
    const models = createModels(ctx, {materials: () => (walls ??= createWallMaterials(THREE, ctx.renderer)), sky: () => windowSky()});
  
@@ -107,7 +193,7 @@ index fcf321c..48433e3 100644
    // ---------- relief near the walker ----------
    const relief = {group: null, at: [Infinity, Infinity], job: null, dirty: true, ms: 0, counts: null};
    const range = () => (ctx.phone() ? 150 : 260);
-@@ -223,7 +227,7 @@ export function createBuildings(ctx) {
+@@ -223,7 +228,7 @@ export function createBuildings(ctx) {
        rest = [];
        for (const b of plain) {
          const box = boxOf(b, data.heights, ground);
@@ -116,7 +202,7 @@ index fcf321c..48433e3 100644
          if (!p) {
            rest.push(b);
            continue;
-@@ -244,8 +248,9 @@ export function createBuildings(ctx) {
+@@ -244,8 +249,9 @@ export function createBuildings(ctx) {
            drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
            front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
              use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
@@ -128,15 +214,14 @@ index fcf321c..48433e3 100644
          // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
          if (p.trade && p.shopWalls.length) {
            p.tradeSeg = tradeSegment(p);
-@@ -312,7 +317,7 @@ export function createBuildings(ctx) {
+@@ -307,6 +313,7 @@ export function createBuildings(ctx) {
+   }
+ 
+   return {
++    prepare: key => (ctx.style().name === "illustrated" ? shapes.load(key) : Promise.resolve()),
+     tile, frame, mode,
+     streets() {
        index = null;
-       dropRelief();
-     },
--    ready: () => Promise.all([frontsReady, models.ready()]),
-+    ready: () => Promise.all([frontsReady, models.ready(), shapes.ready()]),
-     settled: () => models.loading() === 0,
-     plans: () => [...plansByTile.values()].flat(),
-     // [integration r1] A tap on near relief (bays, doors, stoops, porches, shopfronts) reads the structure it
 diff --git a/medford/walk/src/fronts.mjs b/medford/walk/src/fronts.mjs
 index cfd38e5..bbba518 100644
 --- a/medford/walk/src/fronts.mjs
@@ -314,31 +399,46 @@ index dbe6d1c..b4ed6d2 100644
            const seed = (L.seed + level * 109 + i * 31) >>> 0;
 diff --git a/medford/walk/src/shapes.mjs b/medford/walk/src/shapes.mjs
 new file mode 100644
-index 0000000..a741b7b
+index 0000000..1e82bea
 --- /dev/null
 +++ b/medford/walk/src/shapes.mjs
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,40 @@
 +// Base shapes measured from a laser scan: wall tops, eaves and roof faces for structures that have no
 +// finished model (models.mjs). fronts.plan puts its own storeys, windows and doors on them. The manifest
-+// names the file when a town has any; medford_walk/shapes.py makes it and describes it. Geometry mode
-+// never draws one. If the file cannot load, every structure keeps the roof the Walk makes up.
++// names one file for each walk tile that has any, when a town has them (shapes: {path, tiles}); medford_walk/shapes.py
++// makes and describes them. A tile's file is asked for when the tile is about to be drawn in Illustrated mode, once a
++// visit. Geometry mode never draws a shape or asks for one. If a file cannot load, or takes longer than PATIENCE, the
++// structures of its tile keep the roof the Walk makes up.
 +//
-+// Interface: createShapes(ctx) -> {ready(), entry(b)}
++// Interface: createShapes(ctx) -> {load(key), entry(b)}
++//   load(key)   Promise, never rejected: the tile's shapes are in, or will not come
++//   entry(b)    the shape of a structure whose tile has loaded, or null
++import {tileKey} from "./geo.mjs";
 +import CITY from "./city.mjs";
++
++const PATIENCE = 20000; // ms
 +
 +export function createShapes(ctx) {
 +  const ref = ctx.data.manifest.shapes;
-+  let rows = {};
-+  const ready = !ref ? Promise.resolve() : fetch(CITY.root + ref.path + "?v=" + ref.sha256.slice(0, 12))
-+    .then(res => {
++  const files = new Map((ref?.tiles || []).map(t => [tileKey(...t.tile), t]));
++  const asked = new Map(), rows = new Map();
++  async function get(key, t) {
++    try {
++      const res = await fetch(CITY.root + ref.path + "/" + t.file + "?v=" + t.sha256.slice(0, 12), {signal: AbortSignal.timeout(PATIENCE)});
 +      if (!res.ok) throw new Error(res.status);
-+      return res.json();
-+    }).then(doc => (rows = doc.rows))
-+    .catch(err => console.warn("Measured shapes not loaded; roofs are made up.", err));
++      const doc = JSON.parse(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text());
++      for (const [row, shape] of Object.entries(doc.rows)) rows.set(+row, shape);
++    } catch (err) {
++      console.warn(`Measured shapes of tile ${key} not loaded; its roofs are made up.`, err);
++    }
++  }
 +  return {
-+    ready: () => ready,
++    load(key) {
++      if (!asked.has(key)) asked.set(key, files.has(key) ? get(key, files.get(key)) : Promise.resolve());
++      return asked.get(key);
++    },
 +    entry(b) {
-+      const e = rows[b[0]];
++      const e = rows.get(b[0]);
 +      return e && e.id === b[1] ? e : null;
 +    },
 +  };
@@ -458,26 +558,30 @@ index 62d7efa..28e725f 100644
        if (rect || R.form === "hip") {
 diff --git a/medford_walk/shapes.py b/medford_walk/shapes.py
 new file mode 100644
-index 0000000..2d38408
+index 0000000..6d59f17
 --- /dev/null
 +++ b/medford_walk/shapes.py
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,86 @@
 +"""Pack measured base shapes for the Walk.
 +
-+A base shape is a record <row>.json made from a laser scan alone: snapshot, row, struct_id, frame (epsg, origin,
++A base shape is a record made from a laser scan alone: snapshot, row, struct_id, frame (epsg, origin,
 +x_axis_deg), and in the building's own frame, in feet above typical ground:
 +  sections   [{name, base, walls: [[x, y, top, x, y, top, open], ...]}]; base null for the ground, a height for a dormer
 +  roof       faces [[x, y, z, edge], ...]; edge 1 where the side to the next point is an eave or rake
 +  chimneys   [[x, x, y, y, bottom, top], ...]
 +
-+pack() writes one file with every shape turned onto the Walk's grid. The Walk (src/shapes.mjs, fronts.plan) draws its own
-+finishes, windows and doors on these walls, in place of the box and the roof it would make up. A finished model
-+(models.py) still comes first. A shape of another snapshot or structure, or off its outline, is refused.
++pack() turns every shape onto the Walk's grid and writes one <i>_<j>.json.gz for each walk tile that has any, holding the
++shapes of the structures in that tile: {snapshot, rows: {row: shape}}. The Walk (src/shapes.mjs, fronts.plan) loads a
++tile's shapes when it draws the tile, and puts its own finishes, windows and doors on these walls, in place of the box and
++the roof it would make up. A finished model (models.py) still comes first. A shape of another snapshot or structure, or
++off its outline, is refused.
 +"""
++import gzip
++import hashlib
 +import json
 +from pathlib import Path
 +
-+from medford_walk.models import COVER, Refused, structures
++from medford_walk.models import COVER, Refused
 +
 +
 +def one(record, structure, origin):
@@ -503,21 +607,44 @@ index 0000000..2d38408
 +                source=record["source"], median_ft=record["check"]["median_ft"], within_1ft=record["check"]["within_1ft"])
 +
 +
-+def pack(folder, out, tiles, origin, snapshot, skip=()):
-+    """Write every shape in folder to the file out, but those of the rows in skip, which have a finished model. Returns the rows."""
-+    records = sorted(Path(folder).glob("*.json"), key=lambda p: int(p.stem))
-+    known, rows = structures(tiles) if records else {}, {}
-+    for path in records:
-+        record, row = json.loads(path.read_text()), int(path.stem)
++def structures(tiles):
++    """{row: (STRUCT_ID, rings, tile)} from the Walk's own tiles."""
++    out = {}
++    for path in Path(tiles).glob("*.json.gz"):
++        with gzip.open(path) as stream:
++            out |= {b[0]: (b[1], b[5], path.name.split(".")[0]) for b in json.load(stream)["b"]}
++    return out
++
++
++def pack(records, out, tiles, origin, snapshot, skip=()):
++    """Write the records to the folder out, but those of the rows in skip. Nothing is written if any is refused, and the
++    message names every row. Returns the manifest's entry for each file: tile, file, sha256, bytes, count."""
++    known, packed, refused = None, {}, []
++    for record in records:
++        known = known or structures(tiles)
++        row = record.get("row")
 +        if row in skip:
 +            continue
-+        if record.get("row") != row or record.get("snapshot") != snapshot:
-+            raise Refused(f"Shape {path.name} is of row {record.get('row')} in {record.get('snapshot')}, not {row} in {snapshot}")
-+        if row not in known or record.get("struct_id") != known[row][0]:
-+            raise Refused(f"Shape {row} is of structure {record.get('struct_id')}, not {known.get(row, ['no structure'])[0]}")
-+        rows[row] = one(record, known[row], origin)
-+    Path(out).unlink(missing_ok=True)
-+    if rows:
-+        Path(out).write_text(json.dumps(dict(about="Base shapes measured from a laser scan, packed by medford_walk/shapes.py.",
-+                                             snapshot=snapshot, rows=rows), separators=(",", ":")) + "\n")
-+    return rows
++        try:
++            if record.get("snapshot") != snapshot:
++                raise Refused(f"Shape {row} is of {record.get('snapshot')}, not {snapshot}")
++            if row not in known or record.get("struct_id") != known[row][0]:
++                raise Refused(f"Shape {row} is of structure {record.get('struct_id')}, not {known.get(row, ['no structure'])[0]}")
++            shape = json.dumps(one(record, known[row], origin), separators=(",", ":"), allow_nan=False)
++        except Refused as e:
++            refused.append((row, str(e)))
++            continue
++        packed.setdefault(known[row][2], {})[row] = shape
++    if refused:
++        raise Refused("\n".join(e for _, e in refused[:50]) + f"\n{len(refused)} shapes refused, rows " + " ".join(str(row) for row, _ in refused))
++    out, entries = Path(out), []
++    out.mkdir(parents=True, exist_ok=True)
++    for old in out.glob("*.json.gz"):
++        old.unlink()
++    for tile in sorted(packed, key=lambda t: [int(n) for n in t.split("_")]):
++        rows = ",".join(f'"{row}":{shape}' for row, shape in sorted(packed[tile].items()))
++        data = gzip.compress(f'{{"snapshot":{json.dumps(snapshot)},"rows":{{{rows}}}}}\n'.encode(), compresslevel=9, mtime=0)
++        (out / f"{tile}.json.gz").write_bytes(data)
++        entries.append(dict(tile=[int(n) for n in tile.split("_")], file=f"{tile}.json.gz", sha256=hashlib.sha256(data).hexdigest(),
++                            bytes=len(data), count=len(packed[tile])))
++    return entries

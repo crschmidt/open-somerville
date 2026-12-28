@@ -6,6 +6,7 @@
 The shared code does the building. This file gives the order and the three things only
 Somerville has: the City's building outlines, its zoning map, and heights measured from the laser scan.
 """
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -50,11 +51,14 @@ def shapes(origin):
         return {}
     dx, dy = (a - b for a, b in zip(walk["origin"], origin))
     x, y = (lambda v: round(v + dx, 1)), (lambda v: round(v + dy, 1))
+    rows = {}
+    for tile in walk["shapes"]["tiles"]:
+        rows |= json.loads(gzip.decompress((ROOT / walk["shapes"]["path"] / tile["file"]).read_bytes()))["rows"]
     return {row: dict(
         sections=[[foot, [[x(a), y(b), round(c, 1), x(d), y(e), round(f, 1)] for a, b, c, d, e, f, _ in walls]] for foot, walls in s["sections"]],
         roof=[[[x(a), y(b), round(c, 1)] for a, b, c, _ in face] for face in s["roof"]],
         chimneys=[[*(m(v) for m, v in zip([x, y] * 4, c)), *c[8:]] for c in s["chimneys"]])
-        for row, s in json.loads((ROOT / walk["shapes"]["path"]).read_text())["rows"].items()}
+        for row, s in sorted(rows.items(), key=lambda r: int(r[0]))}
 
 
 def models(origin, simple):

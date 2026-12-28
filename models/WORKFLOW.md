@@ -205,12 +205,23 @@ A base shape is not a finished model. It gives the Walk the measured roof, eaves
 
 ```sh
 PY models/shapes.py --street "Banks St" --skip 103050
+python3 models/shape_tiles.py add models/shapes && rm models/shapes/*[0-9].json
 .venv/bin/python tools/walk.py --models
 .venv/bin/python tools/make.py              # the 3D atlas draws the same shapes
 python3 tools/check.py
 ```
 
-It saves `models/shapes/<row>.json` only where at least 75% of the roof returns are within 1 ft and returns cover at least 60% of the outline. The rest keep the Walk's made-up roof. That score is of the fit to the same points it was made from, so look at each one in the Walk too. A building can have both a base shape and a finished model. The Walk then draws the model, and the 3D atlas draws the shape. Remove `models/shapes/<row>.json` to have the atlas draw the model. 25 Banks St has both.
+`shapes.py` writes `models/shapes/<row>.json` only where at least 75% of the roof returns are within 1 ft and returns cover at least 60% of the outline. The rest keep the Walk's made-up roof. That score is of the fit to the same points it was made from, so look at each one in the Walk too. A building can have both a base shape and a finished model. The Walk then draws the model, and the 3D atlas draws the shape. Run `python3 models/shape_tiles.py remove <row>` to have the atlas draw the model. 25 Banks St has both.
+
+The shapes are kept in one compressed file for each 1,000 ft tile of the Walk's grid, `models/shapes/<i>_<j>.json.gz`. [shape_tiles.py](shape_tiles.py) is the only thing that writes them, and only `<row>.json` files it has not taken in yet may stand beside them, not checked in:
+
+```sh
+python3 models/shape_tiles.py add FOLDER [ROW ...]      # add or replace shapes from FOLDER/<row>.json
+python3 models/shape_tiles.py remove ROW [ROW ...]
+python3 models/shape_tiles.py unpack FOLDER [ROW ...]   # write them out again to read or compare
+```
+
+Every field is kept. The same records always make the same text, and a tile whose shapes did not change is not written again. A changed tile is stored in Git whole, so add a large batch once and not in many commits. `tools/walk.py --models` turns the shapes onto the Walk's grid in `data/walk/shapes/`, also by tile, and the Walk loads a tile's file when it draws that tile. It stops and names the rows if any shape is of another edition or structure, or stands on less than 70% of its outline. Remove those rows and run it again.
 
 Banks St was done first, on December 28, 2026: 24 of 26 houses. 8-10 has roof returns over only a quarter of its outline, and 4-6 has none. Garages and sheds were not done.
 

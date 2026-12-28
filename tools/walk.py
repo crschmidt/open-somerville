@@ -21,6 +21,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from engine import ENGINE, ROOT, load  # noqa: E402
+sys.path.insert(1, str(ROOT / "models"))
+import shape_tiles  # noqa: E402
 import outlines  # noqa: E402
 
 CITY = json.loads((ROOT / "city/walk.json").read_text())
@@ -96,8 +98,8 @@ def tiles():
 
 
 def models():
-    """data/walk/models/ and shapes.json: the finished models and the measured base shapes in models/, packed and
-    named in the manifest when there are any."""
+    """data/walk/models/ and data/walk/shapes/: the finished models and the measured base shapes in models/, packed and
+    named in the manifest when there are any. The shapes are one file for each tile."""
     packer, shaper = load("medford_walk.models", "medford_walk.shapes")
     path = ROOT / "data/walk/manifest.json"
     manifest = json.loads(path.read_text())
@@ -108,14 +110,13 @@ def models():
         text = (folder / "index.json").read_bytes()
         manifest["models"] = dict(path="data/walk/models/index.json", sha256=hashlib.sha256(text).hexdigest(),
                                   bytes=len(text), count=len(index["rows"]))
-    out = ROOT / "data/walk/shapes.json"
-    shapes = shaper.pack(ROOT / "models/shapes", out, ROOT / "data/walk/tiles", manifest["origin"], manifest["snapshot"])
+    shapes = shaper.pack(shape_tiles.stored(), ROOT / "data/walk/shapes", ROOT / "data/walk/tiles", manifest["origin"], manifest["snapshot"])
     manifest.pop("shapes", None)
+    count = sum(t["count"] for t in shapes)
     if shapes:
-        text = out.read_bytes()
-        manifest["shapes"] = dict(path="data/walk/shapes.json", sha256=hashlib.sha256(text).hexdigest(), bytes=len(text), count=len(shapes))
+        manifest["shapes"] = dict(path="data/walk/shapes", count=count, bytes=sum(t["bytes"] for t in shapes), tiles=shapes)
     path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
-    print("== models", len(index["rows"]), "and base shapes", len(shapes), flush=True)
+    print("== models", len(index["rows"]), "and base shapes", count, "in", len(shapes), "tiles", flush=True)
 
 
 def page():

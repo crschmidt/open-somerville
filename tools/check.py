@@ -9,9 +9,13 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(1, str(ROOT / "models"))
+import shape_tiles  # noqa: E402
+
 DATA = ROOT / "data"
 PERSONAL = ("own", "price", "ls_date", "ls_book", "ls_page", "reg_id", "_val", "phone", "email")
 
@@ -77,22 +81,38 @@ def models(footprints):
 
 
 def shapes(footprints):
-    """Every measured base shape belongs to a current building, and the Walk and the atlas have it. Returns how many."""
+    """Every measured base shape belongs to a current building and is kept in its tile, and the Walk and the atlas have it. Returns how many."""
     home, manifest = ROOT / "models", json.loads((DATA / "walk/manifest.json").read_text())
-    saved = {p.stem: json.loads(p.read_text()) for p in (home / "shapes").glob("*.json")}
-    again = "Run tools/walk.py --models"
-    assert manifest.get("shapes", {}).get("count", 0) == len(saved), f"the Walk has other base shapes than models/shapes/. {again}"
+    again, listed = "Run tools/walk.py --models", manifest.get("shapes", {"tiles": [], "count": 0})
+    loose = [p.name for p in (home / "shapes").glob("*") if not p.name.endswith(".json.gz")]
+    assert not loose, f"models/shapes/ holds tile files only, not {loose[0] if loose else ''}. Take it in with models/shape_tiles.py add, then delete it"
+    assert shape_tiles.TILE_FT == manifest["tile_ft"], "models/shape_tiles.py and the Walk have other tile sizes"
+    ids, places, saved = {f["source_row"]: f["struct_id"] for f in footprints}, shape_tiles.places(), set()
+    drawn = {}
+    for t in listed["tiles"]:
+        raw = (ROOT / listed["path"] / t["file"]).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == t["sha256"] and len(raw) == t["bytes"], f"data/walk/shapes/{t['file']} differs from the Walk's manifest. {again}"
+        doc = json.loads(gzip.decompress(raw))
+        assert doc["snapshot"] == manifest["snapshot"] and len(doc["rows"]) == t["count"], f"data/walk/shapes/{t['file']} is of another edition. {again}"
+        with gzip.open(DATA / f"walk/tiles/{t['file']}") as stream:
+            here = {str(b[0]) for b in json.load(stream)["b"]}
+        assert doc["rows"].keys() <= here, f"data/walk/shapes/{t['file']} has a building of another tile. {again}"
+        # What turning a shape onto the Walk's grid leaves as it was: the building, the fit and every roof height.
+        drawn |= {row: (s["id"], s["within_1ft"], [[p[2] for p in face] for face in s["roof"]]) for row, s in doc["rows"].items()}
+    assert {p.name for p in (DATA / "walk/shapes").glob("*")} == {t["file"] for t in listed["tiles"]}, f"data/walk/shapes/ differs from the manifest. {again}"
+    for path in shape_tiles.files():
+        for number, record in shape_tiles.read(path).items():
+            row, name = str(number), f"shape {number} in models/shapes/{path.name}"
+            assert row not in saved and record["struct_id"] == ids.get(row), f"{name} is not of a current building, or is there twice"
+            assert places[number][2] == path.name.split(".")[0], f"{name} belongs in another tile. Add it again with models/shape_tiles.py"
+            assert record["snapshot"] == manifest["snapshot"], f"{name} is of another edition"
+            assert drawn.get(row) == (record["struct_id"], record["check"]["within_1ft"], [[p[2] for p in face] for face in record["roof"]]), \
+                f"the Walk does not have {name} as it is now. {again}"
+            saved.add(row)
+    assert drawn.keys() == saved and listed["count"] == len(saved), f"the Walk has other base shapes than models/shapes/. {again}"
     atlas = json.loads((DATA / "atlas-validation.json").read_text())
-    finished = len({p.stem for p in (home / "specs").glob("*.json")} - saved.keys())  # the atlas draws a shape before a model
+    finished = len({p.stem for p in (home / "specs").glob("*.json")} - saved)  # the atlas draws a shape before a model
     assert (atlas.get("shapes"), atlas.get("models")) == (len(saved), finished), "the atlas has other shapes or models than models/. Run tools/make.py"
-    if not saved:
-        return 0
-    drawn = json.loads((DATA / "walk/shapes.json").read_text())
-    ids = {f["source_row"]: f["struct_id"] for f in footprints}
-    assert drawn["snapshot"] == manifest["snapshot"] and drawn["rows"].keys() == saved.keys(), f"the Walk has other base shapes than models/shapes/. {again}"
-    for row, record in saved.items():
-        assert str(record["row"]) == row and record["struct_id"] == ids.get(row) == drawn["rows"][row]["id"], f"models/shapes/{row}.json is not of a current building"
-        assert record["snapshot"] == manifest["snapshot"] and len(record["roof"]) == len(drawn["rows"][row]["roof"]), f"models/shapes/{row}.json changed. {again}"
     return len(saved)
 
 

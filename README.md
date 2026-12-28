@@ -19,7 +19,7 @@ Then open <http://localhost:8274/>, which links to all of them.
 | `city/` | Somerville's values: where each source is, its date, size and digest |
 | `data/` | Tables and layers made from the downloaded sources |
 | `inputs/` | The outlines the pages are drawn from, cut from the downloads without the assessor table |
-| `models/` | Finished models of single buildings: a saved record and a GLB file for each. `models/shapes/` has roofs and wall tops measured from the laser scan, for the atlas and for the Walk, which draws its own windows on them |
+| `models/` | Finished models of single buildings: a saved record and a GLB file for each. `models/shapes/` has roofs and wall tops measured from the laser scan, one compressed file for each map tile, for the atlas and for the Walk, which draws its own windows on them |
 | `tools/` | The order of the build, and the steps only Somerville has |
 | `engine.json`, `engine-patches/` | Which commit of the shared code to use, and five patches to it |
 
