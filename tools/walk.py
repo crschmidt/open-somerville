@@ -3,7 +3,7 @@
     python3 tools/walk.py --fetch     # once: the ground raster (the other downloads are in docs/SOURCES.md)
     python3 tools/walk.py --data      # data/osm/, data/layers/ and the shop names, from sources/
     python3 tools/walk.py             # the tiles, models and page, from what is checked in
-    python3 tools/walk.py --models    # only the finished building models, after a change in models/
+    python3 tools/walk.py --models    # only the finished building models and base shapes, after a change in models/
     python3 tools/walk.py --page      # only the page, after a change to city/walk.json
 
 The builders and the page's code are Medford's, from the shared code with patch 0003. This file gives
@@ -96,8 +96,9 @@ def tiles():
 
 
 def models():
-    """data/walk/models/: the finished models in models/, packed and named in the manifest when there are any."""
-    packer, = load("medford_walk.models")
+    """data/walk/models/ and shapes.json: the finished models and the measured base shapes in models/, packed and
+    named in the manifest when there are any."""
+    packer, shaper = load("medford_walk.models", "medford_walk.shapes")
     path = ROOT / "data/walk/manifest.json"
     manifest = json.loads(path.read_text())
     folder = ROOT / "data/walk/models"
@@ -107,8 +108,14 @@ def models():
         text = (folder / "index.json").read_bytes()
         manifest["models"] = dict(path="data/walk/models/index.json", sha256=hashlib.sha256(text).hexdigest(),
                                   bytes=len(text), count=len(index["rows"]))
+    out = ROOT / "data/walk/shapes.json"
+    shapes = shaper.pack(ROOT / "models/shapes", out, ROOT / "data/walk/tiles", manifest["origin"], manifest["snapshot"])
+    manifest.pop("shapes", None)
+    if shapes:
+        text = out.read_bytes()
+        manifest["shapes"] = dict(path="data/walk/shapes.json", sha256=hashlib.sha256(text).hexdigest(), bytes=len(text), count=len(shapes))
     path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
-    print("== models", len(index["rows"]), flush=True)
+    print("== models", len(index["rows"]), "and base shapes", len(shapes), flush=True)
 
 
 def page():

@@ -1,7 +1,7 @@
 """Build the tables in data/, and the atlas and parcel map pages from them.
 
     python3 tools/make.py --data   # the tables, from sources/; heights are used when data/lidar-heights.csv exists
-    python3 tools/make.py          # the pages, from the tables and inputs/. Run tools/walk.py first, so the atlas links to it
+    python3 tools/make.py          # the pages, from the tables and inputs/. Run tools/walk.py first: the atlas links to it and draws its base shapes and finished models
 
 The shared code does the building. This file gives the order and the three things only
 Somerville has: the City's building outlines, its zoning map, and heights measured from the laser scan.
@@ -42,6 +42,55 @@ def tables():
     zoning.main()
 
 
+def shapes(origin):
+    """The Walk's packed base shapes by building row, moved from the Walk's origin to the atlas's. Empty when there are none."""
+    manifest = ROOT / "data/walk/manifest.json"
+    walk = json.loads(manifest.read_text()) if manifest.is_file() else {}
+    if not walk.get("shapes"):
+        return {}
+    dx, dy = (a - b for a, b in zip(walk["origin"], origin))
+    x, y = (lambda v: round(v + dx, 1)), (lambda v: round(v + dy, 1))
+    return {row: dict(
+        sections=[[foot, [[x(a), y(b), round(c, 1), x(d), y(e), round(f, 1)] for a, b, c, d, e, f, _ in walls]] for foot, walls in s["sections"]],
+        roof=[[[x(a), y(b), round(c, 1)] for a, b, c, _ in face] for face in s["roof"]],
+        chimneys=[[*(m(v) for m, v in zip([x, y] * 4, c)), *c[8:]] for c in s["chimneys"]])
+        for row, s in json.loads((ROOT / walk["shapes"]["path"]).read_text())["rows"].items()}
+
+
+def models(origin, simple):
+    """The Walk's packed finished models by building row, for the atlas, but those in simple, which it draws from their base shape.
+
+    Tones say how a part differs from the building's height color: 1 as it is, less for darker, over 1 for lighter."""
+    import numpy as np
+    folder = ROOT / "data/walk/models"
+    if not (folder / "index.json").is_file():
+        return {}
+    walk = json.loads((ROOT / "data/walk/manifest.json").read_text())["origin"]
+    out = {}
+    for row, e in json.loads((folder / "index.json").read_text())["rows"].items():
+        if row in simple:
+            continue
+        raw = (folder / f"{row}.bin").read_bytes()
+        n, corners = e["vertices"], sum(g[2] for g in e["groups"]) * 3
+        v = np.frombuffer(raw, "<i2", n * 3)
+        at = -(-n * 6 // 4) * 4
+        f = np.frombuffer(raw, "<u4", corners, at)
+        glass = np.frombuffer(raw, "<f4", e["panes"] * 7, at + corners * 4).reshape(-1, 7)
+        assert at + corners * 4 + glass.nbytes == len(raw) and f.max() < n, f"model {row} is not packed as expected"
+        parts, start = [], 0
+        for kind, paint, count in e["groups"]:
+            bright = np.dot([int(paint[i:i + 2], 16) / 255 for i in (1, 3, 5)], [.299, .587, .114])
+            parts.append([1 if kind != "paint" else 1.4 if bright > .6 else .7, f[start:start + count * 3].tolist()])
+            start += count * 3
+        basis = e["basis"]
+        out[row] = dict(at=[round(o + w - a, 2) for o, w, a in zip(e["origin"], walk, origin)],
+                        v=np.round(v * (100 / e["scale"])).astype(int).tolist(), parts=parts,
+                        glass=[[round(float(x), 2) for x in p] for p in glass],
+                        note=f"Finished model from the laser scan and photos. {basis.get('guess', 0)} of its {sum(basis.values())} parts are guesses. "
+                             "Colors show height, not paint.")
+    return out
+
+
 def pages():
     outlines.use()
     common, massgis, atlas = load("massgis.common", "massgis", "massgis.atlas")
@@ -78,9 +127,11 @@ def pages():
                 [r["zone_code"], r["zone_name"], round(float(r["parcel_share_pct"]), 1)])
     for i, p in enumerate(data["p"], 1):
         p.append(shown.get(i))
+    data["s"] = shapes(meta["origin"])
+    data["m"] = models(meta["origin"], data["s"])
     path, raw = atlas.page(data, town)
     common.write_json(ROOT / "data/atlas-validation.json", dict(
-        snapshot=town.snapshot, page=town.page, counts=meta["counts"], data_bytes=raw,
+        snapshot=town.snapshot, page=town.page, counts=meta["counts"], shapes=len(data["s"]), models=len(data["m"]), data_bytes=raw,
         page_sha256=common.sha256(path.read_bytes())))
     print(town.page, path.stat().st_size, "bytes", meta["counts"])
     print("== parcel map", flush=True)

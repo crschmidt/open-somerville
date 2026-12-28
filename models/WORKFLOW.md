@@ -170,6 +170,7 @@ The Walk stands the model on its own smoothed ground at the origin and does not 
 
 ```sh
 .venv/bin/python tools/walk.py --models
+.venv/bin/python tools/make.py              # the 3D atlas draws it too, in its height color
 python3 tools/check.py
 ```
 
@@ -197,6 +198,21 @@ PY models/model.py save <row> --by-hand      # or --model and --thinking
 ```
 
 The gate stops it with "no camera". That is correct: nothing on its walls was seen. Say so in `unresolved`. This route was run up to the gate on 13 Evergreen Ave, and not saved.
+
+## Base shapes: the laser alone, for many buildings
+
+A base shape is not a finished model. It gives the Walk the measured roof, eaves, dormers and low wings of a building, and the Walk still makes up its windows, doors, paint and porches. No photo is read and nothing is downloaded.
+
+```sh
+PY models/shapes.py --street "Banks St" --skip 103050
+.venv/bin/python tools/walk.py --models
+.venv/bin/python tools/make.py              # the 3D atlas draws the same shapes
+python3 tools/check.py
+```
+
+It saves `models/shapes/<row>.json` only where at least 75% of the roof returns are within 1 ft and returns cover at least 60% of the outline. The rest keep the Walk's made-up roof. That score is of the fit to the same points it was made from, so look at each one in the Walk too. A building can have both a base shape and a finished model. The Walk then draws the model, and the 3D atlas draws the shape. Remove `models/shapes/<row>.json` to have the atlas draw the model. 25 Banks St has both.
+
+Banks St was done first, on December 28, 2026: 24 of 26 houses. 8-10 has roof returns over only a quarter of its outline, and 4-6 has none. Garages and sheds were not done.
 
 ## The first building
 

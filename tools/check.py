@@ -76,6 +76,26 @@ def models(footprints):
     return len(saved)
 
 
+def shapes(footprints):
+    """Every measured base shape belongs to a current building, and the Walk and the atlas have it. Returns how many."""
+    home, manifest = ROOT / "models", json.loads((DATA / "walk/manifest.json").read_text())
+    saved = {p.stem: json.loads(p.read_text()) for p in (home / "shapes").glob("*.json")}
+    again = "Run tools/walk.py --models"
+    assert manifest.get("shapes", {}).get("count", 0) == len(saved), f"the Walk has other base shapes than models/shapes/. {again}"
+    atlas = json.loads((DATA / "atlas-validation.json").read_text())
+    finished = len({p.stem for p in (home / "specs").glob("*.json")} - saved.keys())  # the atlas draws a shape before a model
+    assert (atlas.get("shapes"), atlas.get("models")) == (len(saved), finished), "the atlas has other shapes or models than models/. Run tools/make.py"
+    if not saved:
+        return 0
+    drawn = json.loads((DATA / "walk/shapes.json").read_text())
+    ids = {f["source_row"]: f["struct_id"] for f in footprints}
+    assert drawn["snapshot"] == manifest["snapshot"] and drawn["rows"].keys() == saved.keys(), f"the Walk has other base shapes than models/shapes/. {again}"
+    for row, record in saved.items():
+        assert str(record["row"]) == row and record["struct_id"] == ids.get(row) == drawn["rows"][row]["id"], f"models/shapes/{row}.json is not of a current building"
+        assert record["snapshot"] == manifest["snapshot"] and len(record["roof"]) == len(drawn["rows"][row]["roof"]), f"models/shapes/{row}.json changed. {again}"
+    return len(saved)
+
+
 def parcel_map(parcels, footprints):
     """The flat map holds the same parcels, buildings and heights as the tables."""
     text = (ROOT / "map/data.js").read_text(encoding="utf-8")
@@ -148,7 +168,7 @@ def main():
     streets()
     transit()
     crowns, walk_tiles = walk(footprints, heights)
-    modeled = models(footprints)
+    modeled, measured = models(footprints), shapes(footprints)
     home = (ROOT / "index.html").read_text()
     for n in (len(parcels), len(footprints), heights, crowns):
         assert f"{n:,}" in home, f"index.html does not say {n:,}"
@@ -157,7 +177,7 @@ def main():
             target = link[0] or link[1]
             assert (path.parent / target).exists(), f"{path.name} links to {target}, which is missing"
     print(f"Open Somerville checks passed: {len(parcels):,} parcels, {len(footprints):,} buildings, {heights:,} heights, "
-          f"{len(zoning):,} zoning overlaps, {walk_tiles} Walk tiles, {crowns:,} tree crowns, {modeled:,} building models.")
+          f"{len(zoning):,} zoning overlaps, {walk_tiles} Walk tiles, {crowns:,} tree crowns, {modeled:,} building models, {measured:,} base shapes.")
 
 
 if __name__ == "__main__":

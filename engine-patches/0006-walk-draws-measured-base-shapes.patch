@@ -1,0 +1,523 @@
+diff --git a/medford/walk/shapes.test.mjs b/medford/walk/shapes.test.mjs
+new file mode 100644
+index 0000000..a39af0e
+--- /dev/null
++++ b/medford/walk/shapes.test.mjs
+@@ -0,0 +1,72 @@
++// node --test medford/walk/shapes.test.mjs
++// Base shapes measured from a laser scan (src/shapes.mjs) through fronts.plan and shell.mjs. Needs no town's data.
++import test from "node:test";
++import assert from "node:assert/strict";
++import {existsSync} from "node:fs";
++import {dirname, resolve} from "node:path";
++import {fileURLToPath, pathToFileURL} from "node:url";
++import {plan, porchLevels} from "./src/fronts.mjs";
++import {shellMeshes} from "./src/shell.mjs";
++
++const threePath = resolve(dirname(fileURLToPath(import.meta.url)), "../../viewer/node_modules/three/build/three.module.js");
++const THREE = existsSync(threePath) ? await import(pathToFileURL(threePath)) : null;
++
++// A 24 x 40 ft house, eaves 22 ft up and ridge 34, with a 6 ft deep one-storey porch on its south end, on ground at 50 ft.
++const b = [7, "S7", "2024", "x", "T", [[[0, -60, 240, -60, 240, 400, 0, 400, 0, -60]]]];
++const box = {base: 49.7, top: 84, height: 34}, ground = () => 50;
++const info = {use: "1040", style: "Two Family", stories: 2.8, year: 1910, units: 2, front: "house", main: true, address: ""};
++const shape = {id: "S7", origin: [12, 17], source: "test", chimneys: [[10, 20, 12, 20, 12, 22, 10, 22, 30, 37]],
++  sections: [
++    [null, [[0, 0, 22, 12, 0, 34, 0], [12, 0, 34, 24, 0, 22, 0], [24, 0, 22, 24, 40, 22, 1], [24, 40, 22, 12, 40, 34, 1], [12, 40, 34, 0, 40, 22, 1], [0, 40, 22, 0, 0, 22, 1]]],
++    [null, [[0, -6, 11, 24, -6, 11, 1], [24, -6, 11, 24, 0, 11, 1], [24, 0, 11, 0, 0, 11, 0], [0, 0, 11, 0, -6, 11, 1]]],
++    [24, [[20, 10, 30, 20, 18, 30, 1]]]],
++  roof: [[[0, 0, 22, 0], [12, 0, 34, 0], [12, 40, 34, 1], [0, 40, 22, 1]], [[12, 0, 34, 0], [24, 0, 22, 1], [24, 40, 22, 1], [12, 40, 34, 0]],
++    [[0, -6, 11, 1], [24, -6, 11, 1], [24, 0, 11, 0], [0, 0, 11, 0]]]};
++
++test("a measured shape sets the eave, the storeys and the wall tops", () => {
++  const p = plan(b, box, info, ground, null, shape);
++  assert.equal(p.roof.form, "measured");
++  assert.equal(p.eave, 72);
++  assert.equal(p.top, 84);
++  assert.equal(p.levels, 2);
++  assert.ok(Math.abs(p.floor + p.levels * p.storey + 0.4 - p.eave) < 1e-9);
++  const at = (ring, open) => p.walls.filter(w => w.ring === ring && w.open === open);
++  assert.ok(at(0, true).every(w => w.body && w.levels === 2));
++  assert.ok(at(1, true).filter(w => w.len > 6).every(w => w.body && w.levels === 1), "a porch carries one storey");
++  assert.ok([...at(0, false), ...at(1, false)].every(w => !w.body), "no windows where two parts meet");
++  assert.deepEqual(at(2, true).map(w => [w.foot, w.body]), [[74, false]]);
++  for (const w of p.walls) if (w.body) assert.ok(p.floor + w.levels * w.storey <= Math.min(w.z0, w.z1) + 0.06);
++  p.front = p.walls.findIndex(w => w.ring === 1 && w.len === 24);
++  assert.equal(porchLevels(p), 0, "no second porch in front of the measured one");
++});
++
++test("a wall a little short of two storeys still carries two", () => {
++  const short = {...shape, sections: [shape.sections[0], [null, shape.sections[1][1].map(w => w.map((v, i) => (i === 2 || i === 5 ? 18 : v)))]]};
++  const w = plan(b, box, info, ground, null, short).walls.find(v => v.ring === 1 && v.open && v.len === 24);
++  assert.equal(w.levels, 2);
++  assert.ok(w.body && w.storey >= 7.6);
++});
++
++test("without a shape, or on a shop, the plan is the made-up one", () => {
++  const p = plan(b, box, info, ground);
++  assert.ok(!p.faces && p.roof.form !== "measured");
++  assert.ok(!plan(b, box, {...info, front: "shop"}, ground, null, shape).faces);
++});
++
++test("the shell draws the measured faces upward and nothing above them but the chimney", {skip: !THREE && "no three"}, () => {
++  const p = plan(b, box, info, ground, null, shape);
++  p.record = {row: 7};
++  const m = () => new THREE.MeshBasicMaterial();
++  const g = shellMeshes(THREE, [p], {masked: m, plain: m, roof: m(), flat: m(), trim: m()});
++  const roof = g.children.find(o => o.name.startsWith("fronts roof")), flat = g.children.find(o => o.name.startsWith("fronts flat"));
++  assert.equal(roof.geometry.attributes.position.count, 12);
++  assert.equal(flat.geometry.attributes.position.count, 6);
++  for (const o of [roof, flat]) for (let i = 0; i < o.geometry.attributes.normal.count; i++) assert.ok(o.geometry.attributes.normal.getY(i) > 0);
++  let top = 0;
++  for (const o of g.children) {
++    const a = o.geometry.attributes.position;
++    for (let i = 0; i < a.array.length; i++) assert.ok(Number.isFinite(a.array[i]));
++    for (let i = 0; i < a.count; i++) top = Math.max(top, a.getY(i));
++  }
++  assert.equal(top, 87);
++});
+diff --git a/medford/walk/src/buildings.mjs b/medford/walk/src/buildings.mjs
+index fcf321c..48433e3 100644
+--- a/medford/walk/src/buildings.mjs
++++ b/medford/walk/src/buildings.mjs
+@@ -15,7 +15,8 @@
+ // structure on a parcel with assessor storeys, which is raised from them as labelled illustration
+ // (record.drawnFrom); the inspector says so.
+ //
+-// A structure with a finished model (models.mjs) is drawn as that model instead.
++// A structure with a finished model (models.mjs) is drawn as that model instead. One with a base shape
++// measured from a laser scan (shapes.mjs) gets its illustrated walls and windows on that shape.
+ //
+ // Interface: createBuildings(ctx) -> {tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
+ //   tile(t)        a Group for the tile, with userData.records for picking and collisions
+@@ -27,6 +28,7 @@ import {shellMeshes} from "./shell.mjs";
+ import {createWallMaterials} from "./walls.mjs";
+ import {reliefSteps} from "./relief.mjs";
+ import {createModels} from "./models.mjs";
++import {createShapes} from "./shapes.mjs";
+ import {art} from "../../../viewer/architecture.js";
+ import CITY from "./city.mjs";
+ 
+@@ -74,6 +76,8 @@ export function createBuildings(ctx) {
+ 
+   const models = createModels(ctx, {materials: () => (walls ??= createWallMaterials(THREE, ctx.renderer)), sky: () => windowSky()});
+ 
++  const shapes = createShapes(ctx);
++
+   // ---------- relief near the walker ----------
+   const relief = {group: null, at: [Infinity, Infinity], job: null, dirty: true, ms: 0, counts: null};
+   const range = () => (ctx.phone() ? 150 : 260);
+@@ -223,7 +227,7 @@ export function createBuildings(ctx) {
+       rest = [];
+       for (const b of plain) {
+         const box = boxOf(b, data.heights, ground);
+-        const p = plan(b, box, fronts.get(b[0]), ground, index);
++        const p = plan(b, box, fronts.get(b[0]), ground, index, shapes.entry(b));
+         if (!p) {
+           rest.push(b);
+           continue;
+@@ -244,8 +248,9 @@ export function createBuildings(ctx) {
+           drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-storey garage or shed" : "",
+           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
+             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
+-          illustration: `Roof form (${p.roof.form}), wall finish, paint, windows, doors` +
+-            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
++          illustration: (p.faces ? "Wall finish, paint, windows, doors, porches" : `Roof form (${p.roof.form}), wall finish, paint, windows, doors`) +
++            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration." +
++            (p.faces ? ` The roof, eaves and dormers were fitted by a program to the laser scan (${shapes.entry(b).source}). Nobody has checked them on the ground.` : "")};
+         // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
+         if (p.trade && p.shopWalls.length) {
+           p.tradeSeg = tradeSegment(p);
+@@ -312,7 +317,7 @@ export function createBuildings(ctx) {
+       index = null;
+       dropRelief();
+     },
+-    ready: () => Promise.all([frontsReady, models.ready()]),
++    ready: () => Promise.all([frontsReady, models.ready(), shapes.ready()]),
+     settled: () => models.loading() === 0,
+     plans: () => [...plansByTile.values()].flat(),
+     // [integration r1] A tap on near relief (bays, doors, stoops, porches, shopfronts) reads the structure it
+diff --git a/medford/walk/src/fronts.mjs b/medford/walk/src/fronts.mjs
+index cfd38e5..bbba518 100644
+--- a/medford/walk/src/fronts.mjs
++++ b/medford/walk/src/fronts.mjs
+@@ -197,11 +197,15 @@ export function roofOf(cls, info, box, seed) {
+  *   ground (x, y) -> z
+  *   index  the street index (streetIndex), when known: a masonry block's ground storey is set to the
+  *          street it fronts
++ *   shape  a base shape measured from a laser scan (shapes.mjs), or null: its walls and roof faces take the
++ *          place of the raised outline and the made-up roof. Not used for shops, offices and industry,
++ *          whose fronts are drawn to one height.
+  * Returns {row, cls, look, roof, base, floor, eave, top, levels, storey, rings, walls, drawnFrom, ...}.
+  * walls: [{x0, y0, x1, y1, len, nx, ny, z0, z1, body}] where z0/z1 are the tops at each end (a gable end
+- * rises to its peak), and body is true for a wall that carries storeys of windows.
++ * rises to its peak), and body is true for a wall that carries storeys of windows. A measured shape adds
++ * faces and chimneys, and to each wall its own levels, its storey height and, for a dormer, the height its foot stands at (foot).
+  */
+-export function plan(b, box, info, ground, index = null) {
++export function plan(b, box, info, ground, index = null, shape = null) {
+   const shapes = outlines(b);
+   if (!shapes.length) return null;
+   const main = shapes[0];
+@@ -237,6 +241,10 @@ export function plan(b, box, info, ground, index = null) {
+   const sill = look.kind === "wood" ? hiGround
+     : street !== null ? Math.min(hiGround, Math.max(loGround, street)) : Math.min(hiGround, loGround + 2.5);
+   const floor = Math.max(box.base + 0.3, sill + low);
++  if (shape && !COMMERCIAL.has(cls) && cls !== "industrial") {
++    const p = measuredPlan(shape, {b, box, info, ground, cls, look, obb, floor, area});
++    if (p) return p;
++  }
+   let roof = roofOf(cls, info, obb, look.seed);
+   if (shed) {
+     const eave = floor + 8.5;
+@@ -258,10 +266,7 @@ export function plan(b, box, info, ground, index = null) {
+   const eave = roof.form === "flat" ? top : top - rise;
+   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
+   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);
+-  let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
+-  if (!levels || wallH / levels < 7.6 || wallH / levels > 14.5)
+-    levels = Math.max(1, Math.round(wallH / (cls === "industrial" ? 14 : STOREY_FT)));
+-  if (wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
++  const levels = storeysIn(wallH, cls, info);
+   let storey = wallH / levels, groundH = storey;
+   if (COMMERCIAL.has(cls)) {
+     // A shop or office block: a tall ground storey for the shopfronts, the upper storeys share the rest.
+@@ -309,6 +314,59 @@ export function plan(b, box, info, ground, index = null) {
+     trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.style) : null};
+ }
+ 
++/** Storeys in a wall: the assessor count when it fits, else the height over 10.5 ft. */
++function storeysIn(wallH, cls, info) {
++  let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
++  if (!levels || wallH / levels < 7.6 || wallH / levels > 14.5)
++    levels = Math.max(1, Math.round(wallH / (cls === "industrial" ? 14 : STOREY_FT)));
++  if (wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
++  return levels;
++}
++
++/**
++ * The plan of a structure whose shape was measured (shapes.mjs), or null when its walls are too low for a
++ * storey. The shape stands on the Walk's ground at its middle, as a finished model does. Storeys are set by
++ * the eave of the part with the most wall; a lower part carries as many of them as fit under its own eave.
++ */
++function measuredPlan(shape, {b, box, info, ground, cls, look, obb, floor, area}) {
++  const Z = ground(...shape.origin);
++  const length = walls => walls.reduce((a, w) => a + Math.hypot(w[3] - w[0], w[4] - w[1]), 0);
++  const parts = shape.sections.filter(([foot]) => foot === null);
++  const main = parts.reduce((a, s) => (!a || length(s[1]) > length(a[1]) ? s : a), null);
++  if (!main) return null;
++  const long = main[1].filter(w => Math.hypot(w[3] - w[0], w[4] - w[1]) >= 8);
++  const eave = Z + Math.min(...(long.length ? long : main[1]).map(w => Math.min(w[2], w[5])));
++  const wallH = eave - floor - 0.4;
++  if (wallH < 6.5) return null;
++  const levels = storeysIn(wallH, cls, info), storey = wallH / levels;
++  const walls = [];
++  shape.sections.forEach(([foot, runs], ring) => {
++    const own = [];
++    for (const [x0, y0, t0, x1, y1, t1, open] of runs) {
++      const len = Math.hypot(x1 - x0, y1 - y0);
++      if (len < 0.05) continue;
++      const z0 = Z + t0, z1 = Z + t1;
++      const high = Math.min(z0, z1) - floor;
++      let fits = foot === null && open ? Math.min(levels, Math.floor((high + 0.05) / storey)) : 0;
++      // A wall a little short of one more storey carries it, with every storey as much lower.
++      const low = foot === null && open && fits < levels && high / (fits + 1) >= (fits ? 7.6 : 7);
++      if (low) fits++;
++      own.push({x0, y0, x1, y1, len, nx: (y1 - y0) / len, ny: -(x1 - x0) / len, z0, z1, ring, open: !!open,
++        g: Math.min(ground(x0, y0), ground(x1, y1)), levels: Math.max(fits, 0), storey: low ? high / fits : storey, foot: foot === null ? null : Z + foot,
++        body: fits > 0 && len >= 5.5});
++    }
++    // A rounded bay keeps its painted windows, but only as high as its lowest wall allows.
++    if (foot === null && own.length) facets(own, wallH);
++    for (const w of own) if (!w.levels) w.body = w.facet = false;
++    walls.push(...own);
++  });
++  const faces = shape.roof.map(f => f.map(([x, y, z, edge]) => [x, y, Z + z, edge]));
++  const top = faces.reduce((a, f) => f.reduce((m, q) => Math.max(m, q[2]), a), eave);
++  return {row: b[0], cls, look, roof: {form: "measured", rise: top - eave, box: obb}, base: box.base, floor, eave, top, levels, storey,
++    ground: storey, wallH, rings: [], walls, faces, chimneys: shape.chimneys.map(c => [...c.slice(0, 8), Z + c[8], Z + c[9]]),
++    drawnFrom: 0, shed: false, area, info, trade: null};
++}
++
+ /** Classes whose street walls carry shopfronts on a tall ground storey. */
+ export const COMMERCIAL = new Set(["shop", "office"]);
+ 
+@@ -532,6 +590,8 @@ export function segBays(sg) {
+ export function porchLevels(p) {
+   if (p.front < 0 || p.look.kind !== "wood" || (p.cls !== "house" && p.cls !== "threedecker")) return 0;
+   const w = p.walls[p.front];
++  // A lower part of a measured shape in front of the house is most likely its porch already.
++  if (w && w.levels !== undefined && w.levels < p.levels) return 0;
+   if (!w || w.len < 15 || !(w.streetD >= 25) || bays(w).n < 2) return 0;
+   if (p.cls === "threedecker") return Math.min(3, p.levels);
+   if (/TWO-FAMILY|CONVENTIONAL/.test(p.look.style) && p.levels >= 2) return p.look.seed % 3 ? 2 : 1;
+diff --git a/medford/walk/src/relief.mjs b/medford/walk/src/relief.mjs
+index dbe6d1c..b4ed6d2 100644
+--- a/medford/walk/src/relief.mjs
++++ b/medford/walk/src/relief.mjs
+@@ -108,9 +108,10 @@ export function* reliefSteps(THREE, plans, opts) {
+       const pane = (x, y, z, bw, bh, c) => put(glass, x, y, z, bw, bh, 0.01, c);
+       const near = dist < fine;
+       const front = p.front === wi;
++      const levels = w.levels || p.levels; // a lower part of a measured shape has fewer
+       const wood = L.kind === "wood";
+       const style = {kind: L.kind === "stucco" ? "stucco" : L.kind, style: L.bayStyle || L.style, year: L.year,
+-        trim: L.trim, accent: L.accent, front, levels: p.levels};
++        trim: L.trim, accent: L.accent, front, levels};
+       // Water table and corner boards on wood; a stone base course on masonry.
+       cu = w.len / 2;
+       bz = p.floor;
+@@ -123,29 +124,29 @@ export function* reliefSteps(THREE, plans, opts) {
+         if (drop > -0.5 && drop < 12) {
+           const fc = wood ? ["#9a958c", "#8a4a3a", "#7f786d", "#a29c91"][L.seed % 4] : "#aaa294";
+           box(0, (0.35 - drop - 0.8) / 2, 0.1, w.len + (wood ? 0.36 : 0.2), drop + 0.35 + 0.8, 0.2, fc);
+-          if (!wood && p.levels >= 2 && near) box(0, 1.1, 0.12, w.len + 0.2, 1.4, 0.16, "#b8b0a2");
++          if (!wood && levels >= 2 && near) box(0, 1.1, 0.12, w.len + 0.2, 1.4, 0.16, "#b8b0a2");
+         }
+       }
+-      const bodyH = levelZ(p, p.levels);
++      const bodyH = w.storey ? levels * w.storey : levelZ(p, levels);
+       if (wood && near)
+         for (const s of [-1, 1]) box(s * (w.len / 2 - 0.2), bodyH / 2, 0.06, 0.42, bodyH, 0.12, L.trim);
+       const porch = front ? porchLevels(p) : 0;
+       const door = front && (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ||
+         p.cls === "civic" || (p.cls === "office" && !shopWalls.has(wi))) ? doorBay(p, w) : wi === side ? sideBay : -1;
+       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
+-      const bayAt = front && wood && !porch && p.cls === "house" && p.levels >= 2 && n >= 3 && L.seed % 3 === 1 ?
++      const bayAt = front && wood && !porch && p.cls === "house" && levels >= 2 && n >= 3 && L.seed % 3 === 1 ?
+         (door <= n / 2 ? n - 1 : 0) : -1;
+       if (shopWalls.has(wi)) {
+         shopRow();
+         return;
+       }
+-      for (let level = 0; level < p.levels; level++) {
++      for (let level = 0; level < levels; level++) {
+         bz = p.floor + levelZ(p, level);
+-        const sh = storeyH(p, level);
++        const sh = w.storey || storeyH(p, level);
+         cu = w.len / 2;
+         room = null;
+         // A pitched roof's eave and fascia finish the top storey; a flat roof gets the cornice from belt().
+-        if (level < p.levels - 1 || p.roof.form === "flat")
++        if (level < levels - 1 || p.roof.form === "flat")
+           belt({...style, width: w.len, height: sh, story: level, seed: L.seed + level}, box);
+         if (porch && level === 0) {
+           const db = doorBay(p, w), other = db === 0 ? 1 : db - 1;
+@@ -162,7 +163,7 @@ export function* reliefSteps(THREE, plans, opts) {
+             continue;
+           }
+           if (i === bayAt) {
+-            if (level === 0) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, p.levels), near);
++            if (level === 0) bayWindow(Math.min(slot * 1.1, 9.5), Math.min(2, levels), near);
+             continue;
+           }
+           const seed = (L.seed + level * 109 + i * 31) >>> 0;
+diff --git a/medford/walk/src/shapes.mjs b/medford/walk/src/shapes.mjs
+new file mode 100644
+index 0000000..a741b7b
+--- /dev/null
++++ b/medford/walk/src/shapes.mjs
+@@ -0,0 +1,25 @@
++// Base shapes measured from a laser scan: wall tops, eaves and roof faces for structures that have no
++// finished model (models.mjs). fronts.plan puts its own storeys, windows and doors on them. The manifest
++// names the file when a town has any; medford_walk/shapes.py makes it and describes it. Geometry mode
++// never draws one. If the file cannot load, every structure keeps the roof the Walk makes up.
++//
++// Interface: createShapes(ctx) -> {ready(), entry(b)}
++import CITY from "./city.mjs";
++
++export function createShapes(ctx) {
++  const ref = ctx.data.manifest.shapes;
++  let rows = {};
++  const ready = !ref ? Promise.resolve() : fetch(CITY.root + ref.path + "?v=" + ref.sha256.slice(0, 12))
++    .then(res => {
++      if (!res.ok) throw new Error(res.status);
++      return res.json();
++    }).then(doc => (rows = doc.rows))
++    .catch(err => console.warn("Measured shapes not loaded; roofs are made up.", err));
++  return {
++    ready: () => ready,
++    entry(b) {
++      const e = rows[b[0]];
++      return e && e.id === b[1] ? e : null;
++    },
++  };
++}
+diff --git a/medford/walk/src/shell.mjs b/medford/walk/src/shell.mjs
+index 62d7efa..28e725f 100644
+--- a/medford/walk/src/shell.mjs
++++ b/medford/walk/src/shell.mjs
+@@ -10,6 +10,17 @@ function bucket() {
+   return {pos: [], uv: [], col: [], wb: [], wi: [], fp: [], site: [], starts: [], tris: 0};
+ }
+ 
++/** Three corners of a face that are far from one line, to take its plane from. */
++function widest(f) {
++  let best = 0, out = [f[0], f[1], f[2]];
++  for (let i = 1; i + 1 < f.length; i++)
++    for (let j = i + 1; j < f.length; j++) {
++      const a = Math.abs((f[i][0] - f[0][0]) * (f[j][1] - f[0][1]) - (f[i][1] - f[0][1]) * (f[j][0] - f[0][0]));
++      if (a > best) [best, out] = [a, [f[0], f[i], f[j]]];
++    }
++  return out;
++}
++
+ /**
+  * plans: from fronts.plan (with .record and .front set); mats: walls.mjs materials.
+  * Returns a Group of meshes, each userData {kind: "structures", starts, records, illustration}.
+@@ -140,6 +151,45 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+     cur.frame = frame;
+   }
+ 
++  // The roof faces and chimneys of a measured shape, with a fascia board on every eave and rake.
++  function measuredRoof(p, trimCol) {
++    const tint = cur.col.clone(), flat = new THREE.Color().setScalar(p.look.flatTint), paint = cur.col;
++    for (const f of p.faces) {
++      const [A, B, C] = widest(f);
++      const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
++      const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
++      const gx = -nx / nz, gy = -ny / nz, slope = Math.hypot(gx, gy); // the way up, and how steep
++      const level = slope < 0.06, [ux, uy] = level ? [1, 0] : [gx / slope, gy / slope], run = Math.hypot(1, slope);
++      const b = get(level ? "flat" : "roof");
++      cur.col = level ? flat : tint;
++      const uv = q => (level ? [q[0] / 12, q[1] / 12] : [(q[0] * -uy + q[1] * ux) / 10, (q[0] * ux + q[1] * uy) * run / 8]);
++      for (const t of THREE.ShapeUtils.triangulateShape(f.map(q => new THREE.Vector2(q[0], q[1])), [])) {
++        const P = t.map(i => f[i].slice(0, 3));
++        tri(b, P, P.map(uv));
++      }
++      cur.col = trimCol;
++      const fb = get("trim");
++      f.forEach((q, i) => {
++        if (!q[3]) return;
++        const r = f[(i + 1) % f.length], a = q.slice(0, 3), c = r.slice(0, 3);
++        const a2 = [a[0], a[1], a[2] - 0.55], c2 = [c[0], c[1], c[2] - 0.55];
++        tri(fb, [a2, c2, c], [[0, 0], [1, 0], [1, 1]]);
++        tri(fb, [a2, c, a], [[0, 0], [1, 1], [0, 1]]);
++      });
++    }
++    for (const c of p.chimneys) {
++      cur.col = new THREE.Color("#8d5a4a");
++      const at = [0, 1, 2, 3].map(i => [c[2 * i], c[2 * i + 1]]), z0 = c[8], z1 = c[9], b = get("trim");
++      at.forEach((s, i) => {
++        const e = at[(i + 1) % 4];
++        tri(b, [[...s, z0], [...e, z0], [...e, z1]], [[0, 0], [1, 0], [1, 1]]);
++        tri(b, [[...s, z0], [...e, z1], [...s, z1]], [[0, 0], [1, 1], [0, 1]]);
++      });
++      poly2(b, at, () => z1, P => [P[0], P[1]]);
++    }
++    cur.col = paint;
++  }
++
+   for (const p of plans) {
+     k++;
+     const L = p.look;
+@@ -151,7 +201,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+       cx: p.roof.box.cx, cy: p.roof.box.cy};
+     const paint = cur.col, trimCol = cur.frame;
+     const footing = new THREE.Color(masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
+-    const zG = p.floor + p.ground, zBody = zG + (p.levels - 1) * p.storey;
++    const zG = p.floor + p.ground;
+     const shopWalls = new Set(p.shopWalls || []);
+     // A tall block: a lighter stone base storey, a belt over it and piers (its shop street walls are
+     // drawn as a shop row instead).
+@@ -160,6 +210,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+     const accent = new THREE.Color(L.accent);
+     const site = [cur.cx, cur.cy];
+     p.walls.forEach((w, wi) => {
++      if (w.foot != null) {
++        // A dormer of a measured shape: plain wall from the roof it stands in.
++        wallQuad(get("plain:" + L.finish), w, 0, w.len, w.foot, w.foot, w.z0, w.z1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
++        return;
++      }
++      const levels = w.levels || p.levels, storey = w.storey || p.storey;
++      const zBody = (w.storey ? p.floor + storey : zG) + (levels - 1) * storey;
+       const feet = (u, z) => [u / 8, (z - p.base) / 8];
+       // A wall standing well above its own ground (a slope) gets lower storeys of windows down to it.
+       let foot = p.floor;
+@@ -192,9 +249,9 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+             cur.col = paint;
+           } else if (Math.abs(p.ground - p.storey) < 1e-6) {
+             // Even storeys: one quad for the whole body.
+-            wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / p.storey]);
++            wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zBody, zBody, (u, z) => [bu(u), (z - p.floor) / storey]);
+           } else wallQuad(get(mask), w, 0, w.len, p.floor, p.floor, zG, zG, (u, z) => [bu(u), (z - p.floor) / p.ground]);
+-          if (p.levels > 1 && (big || Math.abs(p.ground - p.storey) >= 1e-6))
++          if (levels > 1 && (big || Math.abs(p.ground - p.storey) >= 1e-6))
+             wallQuad(get(mask), w, 0, w.len, zG, zG, zBody, zBody, (u, z) => [bu(u), (z - zG) / p.storey]);
+           // Above the window storeys: the parapet strip of a flat roof or the gable of a pitched one.
+           if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
+@@ -233,7 +290,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+     const {ax, ay, cx, cy, L: hl, W: hw} = box;
+     const toWorld = (a, s) => [cx + ax * a - ay * s, cy + ay * a + ax * s];
+     cur.col = q.setRGB(...L.roofTint);
+-    if (R.form === "gable" || R.form === "hip") {
++    if (p.faces) measuredRoof(p, trimCol);
++    else if (R.form === "gable" || R.form === "hip") {
+       const rect = box.fill > 0.86;
+       const rb = get("roof");
+       if (rect || R.form === "hip") {
+diff --git a/medford_walk/shapes.py b/medford_walk/shapes.py
+new file mode 100644
+index 0000000..2d38408
+--- /dev/null
++++ b/medford_walk/shapes.py
+@@ -0,0 +1,59 @@
++"""Pack measured base shapes for the Walk.
++
++A base shape is a record <row>.json made from a laser scan alone: snapshot, row, struct_id, frame (epsg, origin,
++x_axis_deg), and in the building's own frame, in feet above typical ground:
++  sections   [{name, base, walls: [[x, y, top, x, y, top, open], ...]}]; base null for the ground, a height for a dormer
++  roof       faces [[x, y, z, edge], ...]; edge 1 where the side to the next point is an eave or rake
++  chimneys   [[x, x, y, y, bottom, top], ...]
++
++pack() writes one file with every shape turned onto the Walk's grid. The Walk (src/shapes.mjs, fronts.plan) draws its own
++finishes, windows and doors on these walls, in place of the box and the roof it would make up. A finished model
++(models.py) still comes first. A shape of another snapshot or structure, or off its outline, is refused.
++"""
++import json
++from pathlib import Path
++
++from medford_walk.models import COVER, Refused, structures
++
++
++def one(record, structure, origin):
++    import numpy as np
++    import shapely
++    row, frame = record["row"], record["frame"]
++    if frame.get("epsg") != 2249:
++        raise Refused(f"Shape {row} is refused: its frame is EPSG {frame.get('epsg')}, not 2249")
++    a = np.radians(frame["x_axis_deg"])
++    turn = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
++    middle = np.array(frame["origin"], float) - origin
++    at = lambda x, y: [round(float(v), 2) for v in np.array([x, y]) @ turn + middle]  # noqa: E731
++    sections = [[s["base"], [[*at(x0, y0), z0, *at(x1, y1), z1, free] for x0, y0, z0, x1, y1, z1, free in s["walls"]]] for s in record["sections"]]
++    outline = shapely.union_all([shapely.make_valid(shapely.Polygon(*(lambda r: (r[0], r[1:]))(
++        [np.reshape(ring, (-1, 2)) / 10 for ring in poly]))) for poly in structure[1]])
++    stands = shapely.union_all([shapely.make_valid(shapely.Polygon([w[:2] for w in walls])) for base, walls in sections if base is None])
++    cover = stands.intersection(outline).area / outline.area
++    if cover < COVER:
++        raise Refused(f"Shape {row} is refused: it stands on {cover:.0%} of structure {structure[0]}'s outline, less than {COVER:.0%}")
++    chimneys = [[*[v for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for v in at(x, y)], z0, z1] for x0, x1, y0, y1, z0, z1 in record["chimneys"]]
++    return dict(id=structure[0], origin=[round(float(v), 2) for v in middle], sections=sections,
++                roof=[[[*at(x, y), z, e] for x, y, z, e in face] for face in record["roof"]], chimneys=chimneys,
++                source=record["source"], median_ft=record["check"]["median_ft"], within_1ft=record["check"]["within_1ft"])
++
++
++def pack(folder, out, tiles, origin, snapshot, skip=()):
++    """Write every shape in folder to the file out, but those of the rows in skip, which have a finished model. Returns the rows."""
++    records = sorted(Path(folder).glob("*.json"), key=lambda p: int(p.stem))
++    known, rows = structures(tiles) if records else {}, {}
++    for path in records:
++        record, row = json.loads(path.read_text()), int(path.stem)
++        if row in skip:
++            continue
++        if record.get("row") != row or record.get("snapshot") != snapshot:
++            raise Refused(f"Shape {path.name} is of row {record.get('row')} in {record.get('snapshot')}, not {row} in {snapshot}")
++        if row not in known or record.get("struct_id") != known[row][0]:
++            raise Refused(f"Shape {row} is of structure {record.get('struct_id')}, not {known.get(row, ['no structure'])[0]}")
++        rows[row] = one(record, known[row], origin)
++    Path(out).unlink(missing_ok=True)
++    if rows:
++        Path(out).write_text(json.dumps(dict(about="Base shapes measured from a laser scan, packed by medford_walk/shapes.py.",
++                                             snapshot=snapshot, rows=rows), separators=(",", ":")) + "\n")
++    return rows
