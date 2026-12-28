@@ -17,6 +17,7 @@ Checked December 28, 2026. Public downloads only, with no sign-in or key. Digest
 | Routes, stations and stops (Walk) | MBTA schedule feed | Winter 2027, version D | 26 rail shapes, 6 stations, 14 bus routes, 205 stops | MassDOT developer terms |
 | Where rail is underground or elevated (transit map) | MassGIS, `mbta_rapid_transit.zip` | November 2025 | | Use limit "None" |
 | Sound effects (Walk) | OpenMedford | | AI-generated clips, not recordings | [Stability AI Community License](../walk/assets/audio/sfx/SOURCES.md). Read it before commercial use |
+| Assessor photos (building models) | City of Somerville Assessor, served by Vision Government Solutions | Linked from each record in `models/specs/` | 2 buildings | Public government records, not subject to rights restrictions. See below |
 | Car models (Walk) | blender-vehicles | | 3 | [CC0](../walk/assets/tour/traffic/README.md) |
 
 The OpenStreetMap query is [city/somerville.overpassql](../city/somerville.overpassql). The extract's digest is in [city/walk.json](../city/walk.json). OpenStreetMap changes all the time, so running the query again gives a different file and digest. The MBTA feed is `MBTA_GTFS.zip` from cdn.mbta.com, saved in `sources/mbta/`. A later download is a later edition.
@@ -43,6 +44,7 @@ The City states its terms. That is the main difference from [Medford's audit](ht
 - **Sidewalk coverage is OpenStreetMap's.** 619 of 665 named streets have a mapped sidewalk. Not mapped does not mean there is none.
 - **In the Walk, windows, wall finishes, colors, roofs, cars and people are illustration.** So are the lettering and sign boards on shops. The shop names are OpenStreetMap's and can be out of date. The Display panel lists what is drawn and not recorded, and Geometry mode shows only records.
 - **A building model is illustration too.** It replaces the drawn front in the Walk's Illustrated mode only. Its card says which parts were measured, read from a photo or guessed. A model must match its building's row and ID and cover at least 70% of its outline. That does not catch a model turned back to front, so look at each one. It stands on the Walk's smoothed ground, not at its surveyed elevation.
+- **The assessor photos behind the building models are public government records, not subject to rights restrictions.** That is this project's position. The site that serves them carries a general "All rights reserved" notice and gives no terms for the photos. The project publishes the models and links to the photos. It does not publish the photos themselves, because they can show people and license plates.
 - **Bridges and Green Line viaducts are drawn at ground level.** No deck heights were read. Transit paths are approximate.
 - **The Red Line is underground here.** Davis station and its departures are shown, with no train or track.
 - **Tree crowns come from a leaf-off scan in 2021.** Trees planted or cut since are wrong, and no species is known.

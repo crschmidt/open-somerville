@@ -63,7 +63,7 @@ Good first choices are free-standing houses. Hard ones: rows of attached houses,
 | Terms | The page says "All rights reserved" and states no reuse terms. The City's own [disclaimer](https://www.somervillema.gov/disclaimer) allows reasonable copying for individual, non-commercial use, asks for written consent for commercial use, and does not mention this site |
 | Checked | December 28, 2026 |
 
-So a photo is something we look at and link to. It is never copied into the repository. Nobody has asked the City about using many of them. Ask before modeling more than a handful.
+**The project treats these photos as public government records, not subject to rights restrictions.** The project's owner decided this on December 28, 2026, and [docs/SOURCES.md](../docs/SOURCES.md) says so. The rules above still hold: ask before each download, never crawl, and keep photos out of the repository, because they can show people and license plates.
 
 After a yes for this building:
 
