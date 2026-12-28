@@ -1,0 +1,88 @@
+diff --git a/viewer/city-atlas.html b/viewer/city-atlas.html
+index 07681b3f..44494e5d 100644
+--- a/viewer/city-atlas.html
++++ b/viewer/city-atlas.html
+@@ -31,7 +31,7 @@ a{color:var(--teal)}
+ @media(max-width:700px){body{display:flex;flex-direction:column;width:100vw}aside{order:2;flex:1;min-width:0;width:100%;border-right:0;border-top:1px solid var(--rule);padding:12px 14px 24px}#view{height:52vh;height:52dvh;flex:none}h1{font-size:21px}#legend{font-size:10px;bottom:36px}#nav{bottom:36px}#nav button{width:36px;font-size:15px}}
+ </style></head>
+ <body><aside>
+-<p class="note"><a href="./">@@TITLE@@ home</a> · <a href="map/">Parcel map</a></p>
++<p class="note"><a href="./">@@TITLE@@ home</a><span id="maplink"> · <a href="map/">Parcel map</a></span></p>
+ <h1 id="title">@@TITLE@@ 3D Atlas</h1>
+ <p class="note" id="lede"></p>
+ <div id="place"><input type="search" id="q" autocomplete="off" aria-label="Find an address, LOC_ID or STRUCT_ID" placeholder="Search address, LOC_ID or STRUCT_ID"><div id="list"></div></div>
+diff --git a/viewer/city-atlas.js b/viewer/city-atlas.js
+index c48b3cd1..09c3cfc8 100644
+--- a/viewer/city-atlas.js
++++ b/viewer/city-atlas.js
+@@ -275,7 +275,8 @@ const walkHash = ([kind, i]) => {
+   return "#to=" + (sx / n / 10).toFixed(1) + "," + (sy / n / 10).toFixed(1);
+ };
+ const share = (sel) =>
+-  `<p class="share"><button type="button" id="copy">Copy link</button> <a href="map/${mapHash(sel)}">Open in the parcel map</a>` +
++  `<p class="share"><button type="button" id="copy">Copy link</button> ` +
++  (M.map === false ? "" : `<a href="map/${mapHash(sel)}">Open in the parcel map</a>`) +
+   (M.walk ? ` <a href="${esc(M.walk)}${walkHash(sel)}">Open in the Walk</a>` : "") +
+   `</p><p class="note" id="copied" role="status"></p>`;
+ function copyLink() {
+@@ -304,6 +305,7 @@ function showParcel(i) {
+     (p[11] ? row("Style", esc(p[11])) : "") +
+     (p[12] && p[12] !== "0" ? row("Year built (assessor)", esc(p[12])) : "") +
+     (p[13] ? row("Assessor zoning code", esc(p[13])) : "") +
++    (p[14] ? row("City zoning map", p[14].map(([code, name, pct]) => `${esc(name)} (${esc(code)})${p[14].length > 1 ? ` ${fmt(pct, 1)}%` : ""}`).join("<br>")) : "") +
+     row("Assessor records", fmt(p[7])) +
+     row("Structures touching", fmt(onLot.length)) +
+     `<p>Flags: ${tags(p[4], ["area_diff", "repaired", "duplicate", "no_"])}</p>` +
+@@ -316,16 +318,15 @@ function showParcel(i) {
+ function showBuilding(i) {
+   const b = B[i];
+   const h = b[2];
++  const o = M.outlines?.[b[4]]; // an outline from another publisher than MassGIS: {name, edition, note}
+   const lots = b[6].map(([pi, share]) => `<button data-lot="${pi}">${esc(P[pi][1] || P[pi][0])} · ${fmt(share, 1)}%</button>`).join(" ");
+   $("details").innerHTML =
+-    `<section><small>Structure · MassGIS Building Structures · snapshot ${esc(M.snapshot)}, row ${b[0]}</small><h2>STRUCT_ID ${esc(b[1])}</h2>` +
+-    row("Outline type", esc(b[4])) +
+-    row("Imagery date", esc(b[3] || "Unknown")) +
+-    row("Imagery", esc(b[8])) +
++    `<section><small>Structure · ${esc(o ? o.name : "MassGIS Building Structures")} · snapshot ${esc(M.snapshot)}, row ${b[0]}</small><h2>${o ? esc(b[9] || "Building " + b[1]) : "STRUCT_ID " + esc(b[1])}</h2>` +
++    (o ? row("Outline", esc(b[1])) + row("Edition", esc(o.edition)) : row("Outline type", esc(b[4])) + row("Imagery date", esc(b[3] || "Unknown")) + row("Imagery", esc(b[8]))) +
+     row("Height", h ? fmt(h, 1) + " ft" : "No height: drawn flat") +
+     (h && M.heights ? row("Height basis", esc(M.heights.basis)) : "") +
+-    `<p class="note">The imagery date is when the outline was drawn from aerial imagery. It is not a construction date.${
+-      h && M.heights ? ` The height comes from ${esc(M.heights.credit)}, matched by outline overlap. Its unit, method and date are not stated and its reuse terms are unconfirmed.` : ""
++    `<p class="note">${o ? esc(o.note) : "The imagery date is when the outline was drawn from aerial imagery. It is not a construction date."}${
++      h && M.heights ? " " + esc(M.heights.note ?? `The height comes from ${M.heights.credit}, matched by outline overlap. Its unit, method and date are not stated and its reuse terms are unconfirmed.`) : ""
+     }</p>` +
+     `<p>Flags: ${tags(b[7])}</p>` +
+     `<p class="note">Parcels it overlaps, with the share of the structure on each:</p><div id="hits">${lots || "none"}</div>` +
+@@ -505,24 +506,25 @@ function fromHash() {
+ function text() {
+   const c = M.counts;
+   $("lede").textContent =
+-    `${fmt(c.parcels)} tax parcels and ${fmt(c.structures)} structures from MassGIS, snapshot ${M.snapshot}. ` +
++    `${fmt(c.parcels)} tax parcels and ${fmt(c.structures)} structures from ${M.structures_from ?? "MassGIS"}, snapshot ${M.snapshot}. ` +
+     (M.heights ? `${fmt(c.heights)} structures are raised to a height from ${M.heights.credit}; the rest are drawn flat.` : "No structure has a height, so all are drawn flat.");
+-  if (M.heights) {
++  if (M.heights && M.heights.warning !== null) {
+     const tag = document.createElement("span");
+     tag.className = "tag warn";
+-    tag.textContent = `City of ${M.title} GIS: reuse terms unconfirmed`;
++    tag.textContent = M.heights.warning ?? `City of ${M.title} GIS: reuse terms unconfirmed`;
+     $("lede").append(" ", tag);
+   }
+   $("notice").textContent = M.notice;
++  if (M.map === false) $("maplink").remove();
+   const src = M.sources
+     .map((s) => `<p><b>${esc(s.name)}</b>. ${esc(s.credit)} Published ${esc(s.modified)}, downloaded ${esc(s.retrieved)}. <a href="${esc(s.url)}" rel="noopener">${esc(s.url)}</a></p>`)
+     .join("");
+   const hs = M.heights
+-    ? `<p><b>Structure heights</b>. ${esc(M.heights.credit)}, retrieved ${esc(M.heights.retrieved)}. ${esc(M.heights.basis)}. ${esc(M.heights.terms)} ${esc(M.heights.rule)} ${fmt(M.heights.matched)} structures matched (${M.heights.rate}%), ${fmt(M.heights.with_height)} with a positive height. <a href="${esc(M.heights.url)}" rel="noopener">${esc(M.heights.url)}</a></p>`
++    ? `<p><b>Structure heights</b>. ${esc(M.heights.credit)}, retrieved ${esc(M.heights.retrieved)}. ${esc(M.heights.basis)}. ${esc(M.heights.terms)} ${esc(M.heights.rule)} ${M.heights.summary ? esc(M.heights.summary) : `${fmt(M.heights.matched)} structures matched (${M.heights.rate}%), ${fmt(M.heights.with_height)} with a positive height.`} <a href="${esc(M.heights.url)}" rel="noopener">${esc(M.heights.url)}</a></p>`
+     : "<p>No height source is used. Every structure is drawn flat.</p>";
+   $("sources").innerHTML =
+     src + hs +
+-    `<p>Coordinates are ${esc(M.crs)} ${esc(M.unit)}, measured from a local origin at ${fmt(M.origin[0])} E, ${fmt(M.origin[1])} N. Structure outlines date mostly from 2011 imagery, so newer buildings may be missing and removed ones may remain.</p>`;
++    `<p>Coordinates are ${esc(M.crs)} ${esc(M.unit)}, measured from a local origin at ${fmt(M.origin[0])} E, ${fmt(M.origin[1])} N. ${esc(M.outline_note ?? "Structure outlines date mostly from 2011 imagery, so newer buildings may be missing and removed ones may remain.")}</p>`;
+   const legend = [[FLAT, "No height (flat)"], ...RAMP.map(([at, col], j) => [col, j + 1 < RAMP.length ? `${at}–${RAMP[j + 1][0]} ft` : `${at}+ ft`]), [PARCEL.ROW, "Right of way"], [PARCEL.WATER, "Water"]];
+   $("legend").innerHTML = legend.map(([c, t]) => `<span><i style="background:#${c}"></i>${esc(t)}</span>`).join("");
+ }

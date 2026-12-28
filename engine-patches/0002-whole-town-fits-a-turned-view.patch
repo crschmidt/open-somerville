@@ -1,0 +1,31 @@
+diff --git a/viewer/city-atlas.js b/viewer/city-atlas.js
+index e6701607..e204516d 100644
+--- a/viewer/city-atlas.js
++++ b/viewer/city-atlas.js
+@@ -394,16 +394,20 @@ function search() {
+ 
+ // ---------- input ----------
+ function fit() {
+-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
++  // Measure the town as the camera sees it, turned and tilted, so a long town is not cut off.
++  const c = Math.cos(turn * rad), s = Math.sin(turn * rad), squash = Math.cos(tilt * rad);
++  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+   for (const poly of line)
+     for (const ring of poly)
+       for (let i = 0; i < ring.length; i += 2) {
+-        x0 = Math.min(x0, ring[i] / 10); x1 = Math.max(x1, ring[i] / 10);
+-        y0 = Math.min(y0, ring[i + 1] / 10); y1 = Math.max(y1, ring[i + 1] / 10);
++        const X = ring[i] / 10, Y = ring[i + 1] / 10, U = X * c + Y * s, V = Y * c - X * s;
++        u0 = Math.min(u0, U); u1 = Math.max(u1, U);
++        v0 = Math.min(v0, V); v1 = Math.max(v1, V);
+       }
+-  x = (x0 + x1) / 2;
+-  y = (y0 + y1) / 2;
+-  k = Math.min(width / (x1 - x0), height / (y1 - y0)) * 0.9;
++  const U = (u0 + u1) / 2, V = (v0 + v1) / 2;
++  x = U * c - V * s;
++  y = U * s + V * c;
++  k = Math.min(width / (u1 - u0), height / ((v1 - v0) * squash)) * 0.9;
+   schedule();
+ }
+ function zoom(f, sx = width / 2, sy = height / 2) {

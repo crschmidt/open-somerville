@@ -1,0 +1,43 @@
+{
+  "assessor_rows": 19013,
+  "assessor_rows_on_a_tax_parcel": 19010,
+  "assessor_rows_with_blank_loc_id": 2,
+  "crs": "EPSG:2249",
+  "distinct_loc_ids": 13414,
+  "file_sha256": {
+    "assessor.csv": "19af443bca0c68bc05a167998408b339a38d78b6c01d1d4dfa3eab3773c82d98",
+    "parcels.csv": "d34984cde9be7d91bcfb7863848b8abdbbca321242557ef3252c4d1b74282280"
+  },
+  "fiscal_year": 2025,
+  "flags": {
+    "area_diff_over_5pct": 1740,
+    "lot_size_differs_across_rows": 10,
+    "multipart": 38,
+    "multiple_assessor_rows": 1982,
+    "no_assessor_row": 121,
+    "no_recorded_area": 2077,
+    "row_or_water": 65
+  },
+  "geometry_repairs": 0,
+  "notes": [
+    "recorded_area_sqft is LOT_SIZE x 43,560, which assumes LOT_UNITS A means acres. The package does not define A; the MassGIS Level 3 standard would settle it.",
+    "gis_area_sqft is measured from the polygon after reprojection, in US survey square feet.",
+    "Parcel fields from the assessor table are filled only when the parcel has exactly one assessor record; every record is in assessor.csv."
+  ],
+  "parcel_rows": 13414,
+  "parcels_with_assessor_rows": 13293,
+  "parcels_with_one_assessor_row": 11311,
+  "parcels_with_recorded_area": 11327,
+  "poly_types": {
+    "FEE": 12647,
+    "RAIL_ROW": 54,
+    "ROW": 7,
+    "TAX": 702,
+    "WATER": 4
+  },
+  "snapshot": "somerville-2026-12-28",
+  "source": "https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/shapefiles/l3parcels/L3_SHP_M274_SOMERVILLE.zip",
+  "source_sha256": "e9992a59482163dce46efbb5f8fb28ac0c0ae2bba03331c76c875a1123d97be8",
+  "unit": "US survey foot",
+  "use_codes_without_description": []
+}

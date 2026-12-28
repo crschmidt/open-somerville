@@ -1,0 +1,82 @@
+diff --git a/medford/map/logic.js b/medford/map/logic.js
+index bd51392d..63a51ed9 100644
+--- a/medford/map/logic.js
++++ b/medford/map/logic.js
+@@ -54,7 +54,7 @@
+       for (const r of p[10])
+         if (r[0] && normId(r[0]) !== normId(p[1])) out.push(["i", normId(r[0]), "Assessor PROP_ID " + r[0], r[1] || p[2] || "Parcel", sel]);
+     });
+-    B.forEach((b, i) => out.push(["i", normId(b[1]), "STRUCT_ID " + b[1], "Structure, row " + b[0], ["b", i]]));
++    B.forEach((b, i) => out.push(["i", normId(b[1]), "STRUCT_ID " + b[1], b[9] || "Structure, row " + b[0], ["b", i]]));
+     return out;
+   }
+ 
+diff --git a/medford/map/map.js b/medford/map/map.js
+index 0bd05157..bb889fff 100644
+--- a/medford/map/map.js
++++ b/medford/map/map.js
+@@ -225,21 +225,23 @@
+   }
+ 
+   function showStructure(i) {
+-    const b = B[i];
++    const b = B[i], drawn = M.outlines?.[b[2]];
+     const h = b[5];
+     const hs = M.heights;
+     const lots = b[8].map(([pi, s]) => `<button type="button" data-p="${pi}">${esc(P[pi][2] || P[pi][0])} · ${fmt(s, 1)}%</button>`).join("");
+     $("details").innerHTML =
+-      `<section><small>Structure · MassGIS Building Structures · snapshot ${esc(M.snapshot)}, row ${b[0]}</small>` +
+-      `<h2>STRUCT_ID ${esc(b[1])}</h2>` +
++      `<section><small>Structure · ${esc(drawn?.name || "MassGIS Building Structures")} · snapshot ${esc(M.snapshot)}, row ${b[0]}</small>` +
++      `<h2>${b[9] ? esc(b[9]) : `STRUCT_ID ${esc(b[1])}`}</h2>` +
++      (b[9] ? row("STRUCT_ID", esc(b[1])) : "") +
+       row("Outline type", esc(b[2])) +
++      (drawn?.edition ? row("Edition", esc(drawn.edition)) : "") +
+       row("Imagery date", esc(b[3] || "Not stated")) +
+       row("Imagery", esc(b[4] || "Not stated")) +
+       (h != null
+-        ? row("Height", fmt(h, 1) + " ft") + row("Height basis", esc(hs.basis)) + row("Height unit", esc(hs.units)) + `<span class="city">${esc(hs.notice)}</span>`
++        ? row("Height", fmt(h, 1) + " ft") + row("Height basis", esc(hs.basis)) + (hs.note ? `<p class="note">${esc(hs.note)}</p>` : row("Height unit", esc(hs.units))) + (hs.notice ? `<span class="city">${esc(hs.notice)}</span>` : "")
+         : row("Height", "Not mapped") +
+-          `<p class="note">${hs ? "No City outline matched this structure, or it had no positive height." : "This build leaves out the City of Medford GIS heights."} MassGIS publishes no height. No height is not the same as a flat roof.</p>`) +
+-      `<p class="note">The imagery date is when the outline was traced from aerial imagery. It is not a construction date.</p>` +
++          `<p class="note">${hs?.missing ? esc(hs.missing) : hs ? "No City outline matched this structure, or it had no positive height." : "This build leaves out the City of Medford GIS heights."} MassGIS publishes no height. No height is not the same as a flat roof.</p>`) +
++      `<p class="note">${esc(drawn?.note || "The imagery date is when the outline was traced from aerial imagery. It is not a construction date.")}</p>` +
+       `<p>Flags: ${flags(b[6])}</p>` +
+       `<h3>Parcels it overlaps</h3><div id="hits">${lots || "None"}</div>` +
+       share(["b", i]) +
+@@ -390,19 +392,21 @@
+   function text() {
+     const c = M.counts;
+     $("lede").textContent =
+-      `${fmt(c.parcels)} tax parcels and ${fmt(c.structures)} structures from MassGIS, snapshot ${M.snapshot}, with ${fmt(c.assessor)} assessor records for fiscal year ${M.fiscal_year}.`;
++      `${fmt(c.parcels)} tax parcels${M.structures_from ? " from MassGIS" : ""} and ${fmt(c.structures)} structures from ${M.structures_from || "MassGIS"}, snapshot ${M.snapshot}, with ${fmt(c.assessor)} assessor records for fiscal year ${M.fiscal_year}.`;
+     $("notice").textContent = M.notice;
+     const src = M.sources
+       .map((s) => `<p><b>${esc(s.name)}</b>. ${esc(s.credit)} Published ${esc(s.modified)}, downloaded ${esc(s.retrieved)}. <a href="${esc(s.url)}" rel="noopener">Source file ↗</a></p>`)
+       .join("");
+-    const hs = M.heights
++    const hs = M.heights?.summary
++      ? `<p><b>Structure heights</b>. ${esc(M.heights.note)} ${esc(M.heights.summary)} ${esc(M.heights.rule)} From ${esc(M.heights.credit)}. ${esc(M.heights.terms)} <a href="${esc(M.heights.url)}" rel="noopener">Source ↗</a></p>`
++      : M.heights
+       ? `<p><b>Structure heights</b>. ${esc(M.heights.credit)}, retrieved ${esc(M.heights.retrieved)}. <span class="city">${esc(M.heights.notice)}</span> ${esc(M.heights.terms)} ${esc(M.heights.rule)} ${fmt(M.heights.matched)} structures matched (${M.heights.rate}%), ${fmt(M.heights.with_height)} with a positive height. The City does not state the unit; values are read as feet. <a href="${esc(M.heights.url)}" rel="noopener">City layer ↗</a></p>`
+       : "<p><b>Structure heights</b>. Not used in this build. Every structure is shown without a height.</p>";
+     $("sources").innerHTML =
+       src + hs +
+       `<p>Assessor fields shown: ${esc(M.assessor_fields.join(", "))}. The table holds no owner names, values or sales.</p>` +
+-      `<p>Coordinates are ${esc(M.crs)} ${esc(M.unit)} from a local origin, rounded to the nearest foot for drawing. Areas come from the tables, not from the drawing. Structure outlines date mostly from 2011 imagery, so newer buildings may be missing and removed ones may remain.</p>`;
+-    $("credit").textContent = "Parcels and structures: MassGIS" + (M.heights ? ` · Heights: ${M.heights.notice}` : "");
++      `<p>Coordinates are ${esc(M.crs)} ${esc(M.unit)} from a local origin, rounded to the nearest foot for drawing. Areas come from the tables, not from the drawing. ${esc(M.outline_note || "Structure outlines date mostly from 2011 imagery, so newer buildings may be missing and removed ones may remain.")}</p>`;
++    $("credit").textContent = (M.structures_from ? `Parcels: MassGIS · Structures: ${M.structures_from}` : "Parcels and structures: MassGIS") + (M.heights ? ` · Heights: ${M.heights.notice || M.heights.credit}` : "");
+     const lg = $("legend");
+     lg.textContent = "";
+     const item = (color, label) => {
+@@ -420,7 +424,7 @@
+         showHeights = box.checked;
+         schedule();
+       };
+-      l.append(box, "City heights");
++      l.append(box, M.heights.notice ? "City heights" : "Heights");
+       lg.append(l);
+       item(FLAT, "No height");
+       RAMP.forEach(([at, col], j) => item(col, j + 1 < RAMP.length ? `${at}–${RAMP[j + 1][0]} ft` : `${at}+ ft`));

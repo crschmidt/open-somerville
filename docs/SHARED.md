@@ -1,0 +1,85 @@
+# What Cambridge, Medford and Somerville share
+
+Measured on December 28, 2026 from Open Cambridge `8ba1fb78`, OpenMedford `ea11a70f` and this repository.
+
+## The short version
+
+- The three cities can share one body of code. Somerville is the test: it runs Medford's builders, atlas and Walk from a pinned commit, with no copy of Medford's or Cambridge's data.
+- The shared code is small and the data is large. A full copy of OpenMedford is 503 MB, and all of its Python and JavaScript source is about 13 MB of that. Somerville's checkout of the shared code is 76 MB, most of it downloaded viewer packages.
+- The two older projects are already drifting. Seven files conflicted when Medford last took in Cambridge's changes.
+
+## Shared by all three today
+
+| Part | Where it is now | How each city uses it |
+| --- | --- | --- |
+| City profile: grid, sources, dates, digests | `cities/` in OpenMedford | One file per city |
+| Overlap rule for buildings, parcels and zones | `cross()` in `build.py` | Same function in all three |
+| State plane grid (EPSG 2249), local feet from a city origin | the profile | Same grid, own origin |
+| Rules for records: keep the source, digest, row and date; never guess | `AGENTS.md`, `evidence/README.md` | Same rules |
+| MassGIS layers, the 2021 USGS laser scan, the MBTA feed | public sources | Same files or same survey. |
+
+Cambridge's own repository does not have `cities/` yet. Nate offered it in [burhanazeem/open-cambridge#253](https://github.com/burhanazeem/open-cambridge/issues/253).
+
+## Shared by Medford and Somerville
+
+Cambridge publishes its own parcels, buildings and 3D models, so it does not need these. Any other Massachusetts town probably does.
+
+| Part | Where it is now | State |
+| --- | --- | --- |
+| Parcels, structures, overlaps and atlas from state data | `massgis/` | Works for Somerville unchanged |
+| Atlas page | `viewer/city-atlas.*` | Works with two small patches in [engine-patches](../engine-patches/) |
+| Building heights from the laser scan | `medford/lidar_spike.py`, `lidar_heights.py` | The measuring is reusable. File names and the town number are fixed to Medford, so [tools/heights.py](../tools/heights.py) replaces the reading |
+
+## Shared by all three: the Walk
+
+Somerville now runs Medford's Walk through [patch 0003](../engine-patches/0003-walk-takes-a-city.patch). The table was measured before that.
+
+| Walk code | Modules | Size |
+| --- | ---: | ---: |
+| Cambridge's Walk, everything it loads from `viewer/` | 711 | 8.9 MB |
+| Medford's Walk, its own modules | 48 | 0.8 MB |
+| Used by both | 42 | 0.5 MB |
+
+The 42 are the real shared Walk: movement, bikes, terrain, trees, paving, windows, storefront parts, lighting and vehicles. Medford changed none of them. Cambridge has changed 14 since Medford forked, and its own Walk grew from 385 modules to 711. Medford also added two general ones that Cambridge does not have, `street-sound.mjs` and `street-people.mjs`. Thirteen of the 42 mention a Cambridge or Medford place by name, usually once to six times, so they need a look before they move.
+
+**Medford's Walk is the better base for a new town.** It draws any town from outlines, heights and street data. Much of Cambridge's draws particular places. Patch 0003 moves everything true of Medford alone into one file, `medford/walk/src/city.mjs`, and lets its builders (`medford_walk/`, `medford_streets/`) take a town. Another city replaces that one file: Somerville's is [city/walk.json](../city/walk.json). With the patch, all 95 of Medford's Walk tests pass, and its ground, feel, fronts and skyline files rebuild byte for byte. Two of the tests had to be updated. Medford's street, sign and tile builds were not rerun, because that needs source files that were not downloaded here.
+
+## Not shared, and should stay that way
+
+Building models, place-by-place scenes, historical journeys, evidence records, tree lists, zoning rules, home pages, and every data file.
+
+## How to split code from data
+
+**Rule:** a file that would be wrong in another city is data, even if it is a script. A shared file never names a city.
+
+1. **Now: pin and fetch.** [engine.json](../engine.json) names a repository, a commit and the folders needed. [tools/engine.py](../tools/engine.py) fetches only those. A Walk or atlas improvement reaches a city when it moves the pin, rebuilds and checks. Nothing is merged by hand.
+2. **Next: one home for the shared code.** Land `cities/` in Open Cambridge (issue 253), then `massgis/`, the atlas page and the lidar method. Medford and Somerville both point there. Cambridge's outputs should stay byte for byte the same, which is the check Nate proposed.
+3. **Then: the Walk.** Take patch 0003 into OpenMedford, then move the Walk and its builders to shared names, with the 42 modules beside them. Somerville already uses it this way, so the line between code and data has been tried.
+4. **Later, if it helps: a separate repository** for the shared code, with every city depending on it, Cambridge included. By then it is a move, not a rewrite.
+
+Starting with step 4 would be a mistake. It needs all three owners to agree and stops Cambridge's daily work, before anyone knows where the line falls.
+
+## What Somerville had to work around
+
+Each of these is a small change to the shared code that would help the next town.
+
+| Problem | Fix here | Better fix |
+| --- | --- | --- |
+| Shared builders look for cities and write files only in their own repository | `tools/engine.py` redirects both | A setting for the city's folder |
+| The atlas page says heights have unconfirmed terms and links to a parcel map. Both are true only of Medford | Patch 0001 | Take the patch |
+| A long town was cut off in the opening view. Medford is nearly square, so it did not show | Patch 0002 | Take the patch |
+| A profile has no place for a city's own public layers | [city/layers.json](../city/layers.json) | A section in the profile type |
+| The lidar scripts name Medford's files and town number | `tools/heights.py`, `tools/canopy.py` | Read them from the profile |
+| The Walk named Medford in its code, and took heights only from the City's own layers | Patch 0003 | Take the patch |
+| The parcel map page named the City as the source of heights and MassGIS as the only source of outlines | Patch 0004 | Take the patch |
+| Medford's Walk could not draw a finished building model, and Cambridge's loader is tied to its own Walk | Patch 0005: `medford_walk/models.py` packs a model, `medford/walk/src/models.mjs` draws it. It does nothing in a town with no models | Take the patch |
+| A town may have better outlines than the state's, and the shared code reads only the state's | [tools/outlines.py](../tools/outlines.py) joins the two. Patches 0001, 0003 and 0004 let the pages name both | A second outline source in the profile |
+| The street and transit pages name Medford in their text | [tools/pages.py](../tools/pages.py) changes the words as it copies them, and stops if they are not found | Read them from the profile |
+| The transit map builds every parcel outline again on each scroll event, about 350 ms a time | `tools/pages.py` keeps the path and redraws once a frame | Take the change |
+| The Walk drew every rail line at street level | A list of underground routes in patch 0003 | Take the patch |
+
+## Decisions for people, not code
+
+- Burhan Azeem owns Open Cambridge. Steps 2 and 3 need his yes on issue 253.
+- Nate Aune owns OpenMedford. Taking the patches and making the Walk take a city are his call.
+- [Pull request 283](https://github.com/burhanazeem/open-cambridge/pull/283) by mterwiesch draws Somerville as scenery beyond the Cambridge line, from the same state outlines and laser scan. The two should share building heights in time instead of measuring twice.

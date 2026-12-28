@@ -1,0 +1,175 @@
+{
+ "crs": "EPSG:2249",
+ "origin": [
+  765000,
+  2966000
+ ],
+ "unit": "0.1 US survey foot",
+ "coordinates": "integers: tenths of a foot east and north of origin",
+ "source": "osm-somerville-overpass-20261228",
+ "publisher": "OpenStreetMap contributors via the Overpass API",
+ "extract_timestamp": "2026-12-28T18:23:30Z",
+ "retrieved": "2026-12-28",
+ "extract_sha256": "4953a258956f360d9de271d8a6d3ebf9862bce337a123bb6f8d9964fdb79cb89",
+ "query": "city/somerville.overpassql",
+ "license": "ODbL 1.0",
+ "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+ "attribution": "(c) OpenStreetMap contributors",
+ "notice": "Map data (c) OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright",
+ "copyright_url": "https://www.openstreetmap.org/copyright",
+ "layers": [
+  {
+   "layer": "streets",
+   "label": "Street and service ways",
+   "file": "streets.json.gz",
+   "selector": "way with highway in busway, construction, living_street, motorway, motorway_link, primary, primary_link, proposed, raceway, residential, road, secondary, secondary_link, service, tertiary, tertiary_link, track, trunk, trunk_link, unclassified, not footway=sidewalk or footway=crossing",
+   "extract_count": 2913,
+   "count": 2913,
+   "inside": 2818,
+   "kinds": {
+    "line": 2913
+   },
+   "sha256": "cd2aadc2d97fc2ca1f1401f988b170d960c473334a8d4a29ab4adf0747eb743b",
+   "bytes": 153455
+  },
+  {
+   "layer": "paths",
+   "label": "Footpaths, paths, cycleways and steps",
+   "file": "paths.json.gz",
+   "selector": "way with any other highway value, not footway=sidewalk or footway=crossing",
+   "extract_count": 1073,
+   "count": 1073,
+   "inside": 1047,
+   "kinds": {
+    "line": 1073
+   },
+   "sha256": "43537fade6322bd5d4ebf4e7f053a994739cccb7684c14198d4c7ea8af239f45",
+   "bytes": 50617
+  },
+  {
+   "layer": "sidewalks",
+   "label": "Mapped sidewalks",
+   "file": "sidewalks.json.gz",
+   "selector": "way with highway=footway or highway=path and footway=sidewalk",
+   "extract_count": 3273,
+   "count": 3273,
+   "inside": 3182,
+   "kinds": {
+    "line": 3273
+   },
+   "sha256": "60d485f03b83de619afa6d778d20fbfbf484756e95d6eb61f4f697dfdfde74a7",
+   "bytes": 101779
+  },
+  {
+   "layer": "crossings",
+   "label": "Mapped crossings",
+   "file": "crossings.json.gz",
+   "selector": "way with footway=crossing, or node with highway=crossing",
+   "extract_count": 4434,
+   "count": 4434,
+   "inside": 4433,
+   "kinds": {
+    "line": 2015,
+    "point": 2419
+   },
+   "sha256": "7b01fe86f7d7a449763e2a503c60bc53222d884a65df07e57c17a69be80d3327",
+   "bytes": 90183
+  },
+  {
+   "layer": "signals",
+   "label": "Traffic signals",
+   "file": "signals.json.gz",
+   "selector": "node with highway=traffic_signals",
+   "extract_count": 260,
+   "count": 260,
+   "inside": 260,
+   "kinds": {
+    "point": 260
+   },
+   "sha256": "34979ecd6bec13ee337aff23cbb7ecc0bb170de9ea6837bb4030c80778d23c18",
+   "bytes": 3933
+  },
+  {
+   "layer": "parks",
+   "label": "Parks, playgrounds, pitches and reservations",
+   "file": "parks.json.gz",
+   "selector": "any element with leisure in park, playground, pitch, nature_reserve, or boundary=protected_area",
+   "extract_count": 199,
+   "count": 199,
+   "inside": 194,
+   "kinds": {
+    "area": 196,
+    "point": 3
+   },
+   "sha256": "81b9da452f405e8d9712f093ac73200a6be5f1699d652160b86a876a1ab9b9ed",
+   "bytes": 43037
+  },
+  {
+   "layer": "water",
+   "label": "Water areas and waterways, for context",
+   "file": "water.json.gz",
+   "selector": "way or relation with natural=water, or way with waterway in river, stream, canal, riverbank",
+   "extract_count": 17,
+   "count": 17,
+   "inside": 11,
+   "kinds": {
+    "area": 6,
+    "line": 11
+   },
+   "sha256": "13d0c94ca6d5cd0dbc8534288192ca64e0baf5f1c23b9c5bde767ea68d7aee82",
+   "bytes": 27232
+  },
+  {
+   "layer": "pools",
+   "label": "Outdoor swimming pools",
+   "file": "pools.json.gz",
+   "selector": "way or relation with leisure=swimming_pool, not location=indoor",
+   "extract_count": 23,
+   "count": 23,
+   "inside": 23,
+   "kinds": {
+    "area": 23
+   },
+   "sha256": "b4583fb4c88b5260c3c0c3630b595c54a9899d8769b89384019e9789d44c01a0",
+   "bytes": 2039
+  },
+  {
+   "layer": "sand",
+   "label": "Sand areas, such as ball-field infields",
+   "file": "sand.json.gz",
+   "selector": "way or relation with natural=sand",
+   "extract_count": 4,
+   "count": 4,
+   "inside": 4,
+   "kinds": {
+    "area": 4
+   },
+   "sha256": "a0047e1ebfdd622ae16830f1a340ba5a313a7320bacdd661469bf5720d0e7073",
+   "bytes": 1322
+  },
+  {
+   "layer": "boundary",
+   "label": "Somerville boundary as mapped in OpenStreetMap",
+   "file": "boundary.json.gz",
+   "selector": "relation 1933746",
+   "extract_count": 1,
+   "count": 1,
+   "inside": 1,
+   "kinds": {
+    "area": 1
+   },
+   "sha256": "cc19a8b519ec2d0261079fb7d4dc2f4bd0698b4bac6661a035330066cfdae8a1",
+   "bytes": 3471
+  }
+ ],
+ "highway_ways": {
+  "extract": 9274,
+  "written": 9274,
+  "note": "every way with a highway tag is in exactly one of streets, paths, sidewalks or crossings"
+ },
+ "places": {
+  "file": "places.json",
+  "count": 12,
+  "sha256": "8f79401d5834ddb187d43dfd316f99f2a47a4f5a9ae46b07765191659a2d47f5"
+ }
+}

@@ -1,0 +1,687 @@
+diff --git a/medford/walk/src/app.mjs b/medford/walk/src/app.mjs
+index 65c6103..5d38517 100644
+--- a/medford/walk/src/app.mjs
++++ b/medford/walk/src/app.mjs
+@@ -237,7 +237,7 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.q
+ // ---------- test hooks and the frame time report ----------
+ 
+ W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
+-  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() &&
++  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() && modules.buildings.settled() &&
+     // --- green.mjs (trees): settled waits for the trees; stats report them ---
+     (!modules.green.settled || modules.green.settled()),
+   green: modules.green.stats ? modules.green.stats() : null,
+@@ -267,6 +267,7 @@ async function start() {
+   modules.pace = createPace(ctx);
+   // --- end light builder ---
+   modules.ground = createGround(ctx);
++  ctx.retile = dropTile; // pump() builds it again
+   modules.buildings = createBuildings(ctx);
+   modules.green = createGreen(ctx);
+   modules.life = createLife(ctx);
+@@ -300,6 +301,7 @@ async function start() {
+   requestAnimationFrame(frame);
+   await data.loadLayers(ctx.state.city);
+   ctx.emit("layers");
++  await modules.buildings.ready(); // the fronts and models a tile is drawn from
+   layersIn = true;
+   faceTarget();
+   if (here) here.then(fix => {
+diff --git a/medford/walk/src/buildings.mjs b/medford/walk/src/buildings.mjs
+index a40ee69..fcf321c 100644
+--- a/medford/walk/src/buildings.mjs
++++ b/medford/walk/src/buildings.mjs
+@@ -15,6 +15,8 @@
+ // structure on a parcel with assessor storeys, which is raised from them as labelled illustration
+ // (record.drawnFrom); the inspector says so.
+ //
++// A structure with a finished model (models.mjs) is drawn as that model instead.
++//
+ // Interface: createBuildings(ctx) -> {tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
+ //   tile(t)        a Group for the tile, with userData.records for picking and collisions
+ //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
+@@ -24,6 +26,7 @@ import {classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls,
+ import {shellMeshes} from "./shell.mjs";
+ import {createWallMaterials} from "./walls.mjs";
+ import {reliefSteps} from "./relief.mjs";
++import {createModels} from "./models.mjs";
+ import {art} from "../../../viewer/architecture.js";
+ import CITY from "./city.mjs";
+ 
+@@ -69,6 +72,8 @@ export function createBuildings(ctx) {
+       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
+   ]);
+ 
++  const models = createModels(ctx, {materials: () => (walls ??= createWallMaterials(THREE, ctx.renderer)), sky: () => windowSky()});
++
+   // ---------- relief near the walker ----------
+   const relief = {group: null, at: [Infinity, Infinity], job: null, dirty: true, ms: 0, counts: null};
+   const range = () => (ctx.phone() ? 150 : 260);
+@@ -185,19 +190,38 @@ export function createBuildings(ctx) {
+     ctx.emit("block", {relief: true});
+   }
+ 
++  /** The record of a structure drawn as a finished model: the same facts, and what the model is. */
++  function modelRecord(b, box) {
++    const info = fronts ? fronts.get(b[0]) : null, xs = [], ys = [];
++    for (const poly of b[5]) for (let k = 0; k < poly[0].length; k += 2) xs.push(poly[0][k] / 10), ys.push(poly[0][k + 1] / 10);
++    const area = Math.abs(b[5].reduce((sum, [r]) => {
++      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) sum += (r[j] * r[i + 1] - r[i] * r[j + 1]) / 200;
++      return sum;
++    }, 0));
++    return {row: b[0], struct: b[1], imageryDate: b[2], imagery: b[3], type: b[4], ...box,
++      bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], rings: b[5], address: info?.address || "",
++      front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
++        use: info.useDesc, useCode: info.use, main: info.main, cls: classOf(info, area)} : null, model: models.entry(b)};
++  }
++
+   // ---------- tiles ----------
+   function tile(t) {
+     if (!t.data.b.length) return null;
+     const style = ctx.style();
+     const ground = data.terrain.surface;
+     const group = new THREE.Group();
+-    let planned = [];
++    let planned = [], modeled = [];
+     let rest = t.data.b;
++    if (style.name === "illustrated") {
++      modeled = rest.filter(b => models.entry(b));
++      if (modeled.length) rest = rest.filter(b => !models.entry(b));
++    }
++    const plain = rest;
+     if (style.name === "illustrated" && fronts) {
+       walls ??= createWallMaterials(THREE, ctx.renderer);
+       index ??= data.streets ? streetIndex(data.streets.paths) : null;
+       rest = [];
+-      for (const b of t.data.b) {
++      for (const b of plain) {
+         const box = boxOf(b, data.heights, ground);
+         const p = plan(b, box, fronts.get(b[0]), ground, index);
+         if (!p) {
+@@ -260,9 +284,15 @@ export function createBuildings(ctx) {
+       if (fronts) for (const r of b.records) r.address = fronts.get(r.row)?.address || "";
+       recs = recs.concat(b.records);
+     }
++    for (const b of modeled) {
++      const rec = modelRecord(b, boxOf(b, data.heights, ground));
++      recs.push(rec);
++      models.add(group, t.key, b, rec);
++    }
+     group.userData.records = recs;
+     byTile.set(t.key, recs);
+     group.userData.dispose = () => {
++      group.userData.gone = true; // a model still on its way is not added
+       byTile.delete(t.key);
+       plansByTile.delete(t.key);
+     };
+@@ -282,7 +312,8 @@ export function createBuildings(ctx) {
+       index = null;
+       dropRelief();
+     },
+-    ready: () => frontsReady,
++    ready: () => Promise.all([frontsReady, models.ready()]),
++    settled: () => models.loading() === 0,
+     plans: () => [...plansByTile.values()].flat(),
+     // [integration r1] A tap on near relief (bays, doors, stoops, porches, shopfronts) reads the structure it
+     // stands on or against: the record whose outline holds the point, else the nearest outline within 8 ft.
+diff --git a/medford/walk/src/ground.mjs b/medford/walk/src/ground.mjs
+index ab8196f..33691d7 100644
+--- a/medford/walk/src/ground.mjs
++++ b/medford/walk/src/ground.mjs
+@@ -26,7 +26,7 @@ const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in
+ const WATER_FT = 0.3;
+ // Swimming pools: the water's depth below the deck and the deck's width around a mapped pool (illustration).
+ const POOL_FT = 0.5, DECK_FT = 10;
+-const SINK = 0.6;
++export const SINK = 0.6;
+ const DROP = 0.14; // [ground r4] ft a dropped kerb's flare starts above the road (a lip at a driveway)   // ft the far raster ground sits below the street section, so the block always covers it
+ 
+ // A dropped kerb: viewer/ground.js curb() profile (granite, rounded arris) with its top at `top` ft
+diff --git a/medford/walk/src/models.mjs b/medford/walk/src/models.mjs
+new file mode 100644
+index 0000000..8530cfe
+--- /dev/null
++++ b/medford/walk/src/models.mjs
+@@ -0,0 +1,212 @@
++// Finished building models, drawn in Illustrated mode in place of the front the Walk would make up.
++// medford_walk/models.py packs them from the saved records and GLB files and describes the format; the
++// manifest names the index when a town has any. A model must match its structure's row and STRUCT_ID.
++// Geometry mode never draws one. If a model cannot load, its structure is drawn the usual way.
++//
++// Interface: createModels(ctx, {materials(), sky()}) -> {ready(), entry(b), add(group, b, record), loading()}
++import {SINK} from "./ground.mjs";
++import {instanceRooms, HOME, OFFICE} from "../../../viewer/rooms.js";
++import CITY from "./city.mjs";
++
++/** The packed file as typed arrays. Throws when it is not the file its entry describes. */
++export function readModel(data, entry) {
++  if (data.byteLength !== entry.bytes) throw new Error("incomplete model file");
++  const shape = new Int16Array(data, 0, entry.vertices * 3);
++  let at = Math.ceil(shape.byteLength / 4) * 4;
++  const corners = new Uint32Array(data, at, entry.groups.reduce((n, g) => n + g[2], 0) * 3);
++  at += corners.byteLength;
++  const panes = new Float32Array(data, at, entry.panes * 7);
++  if (at + panes.byteLength !== data.byteLength) throw new Error("the model file does not match its index");
++  for (const c of corners) if (c >= entry.vertices) throw new Error("the model file has a bad corner");
++  return {shape, corners, panes};
++}
++
++/** One flat-shaded geometry per finish: {kind, position, normal, uv, color}, in the scene's axes (y up, north -z). */
++export function modelParts(model, entry, linear) {
++  const {shape, corners} = model, {scale, origin: [X, Y, Z]} = entry;
++  const kinds = new Map();
++  for (const [kind, , n] of entry.groups) kinds.set(kind, (kinds.get(kind) || 0) + n);
++  const parts = new Map([...kinds].map(([kind, n]) => [kind, {kind, at: 0, position: new Float32Array(n * 9),
++    normal: new Float32Array(n * 9), uv: new Float32Array(n * 6), color: new Float32Array(n * 9)}]));
++  let c = 0;
++  const p = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
++  for (const [kind, paint, count] of entry.groups) {
++    const out = parts.get(kind), rgb = linear(kind, paint);
++    for (let t = 0; t < count; t++) {
++      for (const v of p) {
++        const i = corners[c++] * 3;
++        v[0] = X + shape[i] / scale, v[1] = Y + shape[i + 1] / scale, v[2] = Z + shape[i + 2] / scale;
++      }
++      const [a, b, d] = p;
++      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
++      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
++      const len = Math.hypot(nx, ny, nz) || 1;
++      nx /= len, ny /= len, nz /= len;
++      const flat = Math.hypot(nx, ny), lies = Math.abs(nz) > 0.7 || flat < 1e-6;
++      // Along the wall and up it, so courses line up round a corner. On a pitched roof, along the eave and up the slope.
++      const ex = flat > 1e-6 ? -ny / flat : 1, ey = flat > 1e-6 ? nx / flat : 0;
++      for (const [x, y, z] of p) {
++        const i = out.at++;
++        out.position.set([x, z, -y], i * 3);
++        out.normal.set([nx, nz, -ny], i * 3);
++        out.color.set(rgb, i * 3);
++        const along = x * ex + y * ey;
++        out.uv.set(kind === "roof" ? (flat < 0.05 ? [x / 10, y / 8] : [along / 10, z / Math.max(flat, 0.2) / 8])
++          : lies ? [x / 8.1, y / 10.5] : [along / 8.1, (z - Z) / 10.5], i * 2);
++      }
++    }
++  }
++  return [...parts.values()];
++}
++
++/** The wall under a model where the ground drops below it: [x, y, z] triangles round the outline. */
++export function footing(rings, low, ground) {
++  const out = [];
++  for (const poly of rings)
++    for (const r of poly)
++      for (let k = 0; k + 1 < r.length; k += 2) {
++        const n = (k + 2) % r.length, a = [r[k] / 10, r[k + 1] / 10], b = [r[n] / 10, r[n + 1] / 10];
++        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
++        const steps = Math.ceil(len / 20);
++        for (let s = 0; s < steps; s++) {
++          const at = t => [a[0] + (b[0] - a[0]) * t / steps, a[1] + (b[1] - a[1]) * t / steps];
++          const p = at(s), q = at(s + 1), gp = ground(...p) - 0.5, gq = ground(...q) - 0.5;
++          if (gp >= low && gq >= low) continue;
++          const pl = [...p, Math.min(gp, low)], ql = [...q, Math.min(gq, low)], ph = [...p, low + 0.05], qh = [...q, low + 0.05];
++          out.push(pl, ql, qh, pl, qh, ph);
++        }
++      }
++  return out;
++}
++
++export function createModels(ctx, look) {
++  const {THREE, data} = ctx;
++  const ref = data.manifest.models;
++  const yard = (x, y) => data.terrain.surface(x, y) - SINK; // the grass is drawn this far below the paving
++  const folder = CITY.root + CITY.data + "/walk/models/";
++  const files = new Map(), failed = new Set();
++  let rows = {}, loading = 0;
++  const ready = !ref ? Promise.resolve() : fetch(CITY.root + ref.path + "?v=" + ref.sha256.slice(0, 12))
++    .then(res => {
++      if (!res.ok) throw new Error(res.status);
++      return res.json();
++    }).then(index => (rows = index.rows))
++    .catch(err => console.warn("Building models not loaded; drawing every structure from its outline.", err));
++
++  // A finish's average colour in linear light, so a wall comes out the paint its record gives once it is textured.
++  const averages = new Map();
++  function average(map) {
++    if (!map || !map.image) return [1, 1, 1];
++    if (averages.has(map)) return averages.get(map);
++    const image = map.image, px = image.data || (image.getContext && image.getContext("2d").getImageData(0, 0, image.width, image.height).data);
++    const sum = [0, 0, 0], c = new THREE.Color();
++    let n = 0;
++    for (let i = 0; px && i + 3 < px.length; i += 4 * 7, n++) {
++      c.setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, map.colorSpace || THREE.LinearSRGBColorSpace);
++      sum[0] += c.r, sum[1] += c.g, sum[2] += c.b;
++    }
++    const out = n ? sum.map(v => Math.max(v / n, 0.02)) : [1, 1, 1];
++    averages.set(map, out);
++    return out;
++  }
++
++  function load(row, entry) {
++    if (!files.has(row)) {
++      loading++;
++      files.set(row, fetch(folder + entry.file).then(res => {
++        if (!res.ok) throw new Error(res.status);
++        return res.arrayBuffer();
++      }).then(buffer => readModel(buffer, entry)).finally(() => loading--));
++    }
++    return files.get(row);
++  }
++
++  function build(model, packed, b, record) {
++    // The Walk's ground is averaged over a wide area, so the model stands on it as other structures do (boxOf),
++    // not at its surveyed elevation, which could leave it floating or sunk.
++    const [cx, cy] = packed.origin, entry = {...packed, origin: [cx, cy, yard(cx, cy)]};
++    const mats = look.materials(), sky = look.sky();
++    const material = {brick: mats.plain("brick"), boards: mats.plain("boards"), roof: mats.roof, paint: mats.trim};
++    const c = new THREE.Color();
++    const linear = (kind, paint) => {
++      const by = average(material[kind].map);
++      c.set(paint);
++      return [c.r / by[0], c.g / by[1], c.b / by[2]];
++    };
++    const group = new THREE.Group();
++    group.name = "building model " + b[0];
++    const mesh = (g, mat, name) => {
++      g.computeBoundingSphere();
++      const m = new THREE.Mesh(g, mat);
++      m.name = name;
++      m.castShadow = m.receiveShadow = true;
++      m.userData = {kind: "structures", source: "a saved building model", starts: [0], records: [record], illustration: "building model"};
++      group.add(m);
++    };
++    for (const part of modelParts(model, entry, linear)) {
++      const g = new THREE.BufferGeometry();
++      for (const [name, n] of [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]]) g.setAttribute(name, new THREE.BufferAttribute(part[name], n));
++      // The boards darken toward the ground, so each point needs the ground beside it: on a slope the middle's is too high.
++      const seat = new Float32Array(part.position.length / 3);
++      for (let i = 0; i < seat.length; i++) seat[i] = Math.min(entry.origin[2], yard(part.position[i * 3], -part.position[i * 3 + 2]));
++      g.setAttribute("wallBase", new THREE.BufferAttribute(seat, 1));
++      g.setAttribute("wallInfo", new THREE.BufferAttribute(new Float32Array(seat.length * 2), 2));
++      mesh(g, material[part.kind], `building model ${part.kind} ${b[0]}`);
++    }
++    const foot = footing(b[5], entry.origin[2] + entry.low, yard);
++    if (foot.length) {
++      const g = new THREE.BufferGeometry();
++      g.setAttribute("position", new THREE.Float32BufferAttribute(foot.flatMap(([x, y, z]) => [x, z, -y]), 3));
++      c.set("#a29c91");
++      g.setAttribute("color", new THREE.Float32BufferAttribute(foot.flatMap(() => [c.r, c.g, c.b]), 3));
++      g.computeVertexNormals();
++      mesh(g, mats.trim, "building model footing " + b[0]);
++    }
++    if (entry.panes) {
++      const geo = new THREE.PlaneGeometry(), glass = new THREE.InstancedMesh(geo, mats.glassFor(sky), entry.panes);
++      const m = new THREE.Matrix4(), tone = new THREE.Color("#c3ced2"), rooms = [], at = [];
++      const kind = /^(house|threedecker|apartment)$/.test(record.front?.cls || "") ? HOME : OFFICE;
++      const [X, Y, Z] = entry.origin;
++      for (let i = 0; i < entry.panes; i++) {
++        const [x, y, low, nx, ny, w, h] = model.panes.subarray(i * 7, i * 7 + 7);
++        m.set(-ny * w, 0, nx, X + x + nx * 0.02, 0, h, 0, Z + low + h / 2, -nx * w, 0, -ny, -(Y + y + ny * 0.02), 0, 0, 0, 1);
++        glass.setMatrixAt(i, m);
++        glass.setColorAt(i, tone);
++        const sill = h > 7.5 ? 0.4 : Math.max(0.6, Math.min(2.5, 8.3 - h));
++        rooms.push(w > 0.2 && h > 0.2 ? [Math.max(w * 1.25, w + 4.2), Math.max(9, sill + h + 0.9), Math.abs(Math.sin(x * 0.731 + y * 1.37 + low * 0.217)) * 61, kind] : [0, 0, 0, -1]);
++        at.push([0, sill + h / 2, w, h]);
++      }
++      const {room, pane} = instanceRooms(rooms, at);
++      geo.setAttribute("room", room);
++      geo.setAttribute("pane", pane);
++      glass.computeBoundingSphere();
++      glass.name = "building model glass " + b[0];
++      glass.receiveShadow = true;
++      glass.userData = {illustration: "window glass and rooms"};
++      glass.raycast = () => {}; // a tap reaches the model's wall behind the glass
++      group.add(glass);
++    }
++    return group;
++  }
++
++  return {
++    ready: () => ready,
++    loading: () => loading,
++    /** The model of a tile's structure, or null. */
++    entry(b) {
++      const e = rows[b[0]];
++      return e && e.id === b[1] && !failed.has(b[0]) ? e : null;
++    },
++    /** Put the model in a tile's group, now or once it has loaded. */
++    add(group, key, b, record) {
++      const entry = rows[b[0]];
++      load(b[0], entry).then(model => {
++        if (!group.userData.gone) group.add(build(model, entry, b, record));
++      }).catch(err => {
++        console.warn(`The model of structure ${b[1]} could not be drawn; drawing its outline.`, err);
++        failed.add(b[0]);
++        if (!group.userData.gone) ctx.retile(key);
++      });
++    },
++  };
++}
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+index b4bca9e..19edcc1 100644
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -707,6 +707,15 @@ export function createUI(ctx) {
+       `${f.stories ? ", " + f.stories + " storeys" : ""}${f.year ? ", built " + f.year : ""}` +
+       `${f.use ? "; " + esc(f.use) : ""}${f.main ? "" : ". Not the largest structure on the parcel."}</dd>` : "";
+     const illustrated = rec.illustration ? `<dt>Illustration</dt><dd>${esc(rec.illustration)}</dd>` : "";
++    // A finished model (models.mjs): what it was made from, and that it is not a record of the building.
++    const mo = rec.model, parts = mo ? Object.entries(mo.basis).filter(([, n]) => n) : [];
++    const BASIS = {laser: "measured from the laser scan", photo: "read from a photo", record: "from the assessor record",
++      reported: "reported by a person", guess: "guessed"};
++    const modeled = mo ? `<dl class="height"><dt>Model</dt><dd>Illustration made${mo.built ? " " + esc(mo.built) : ""} from the outline` +
++      `${mo.photos.length ? ` and a photo${mo.photos[0] ? " taken " + esc(mo.photos[0]) : " with no date"}` : ", with no photo"}.` +
++      `<small>${esc(parts.map(([k, n]) => `${n} ${n === 1 ? "part" : "parts"} ${BASIS[k] || k}`).join(", "))}. ` +
++      `${Number.isFinite(mo.median_ft) ? `Half of the laser points on it are within ${mo.median_ft} ft of the model.` : "Not compared with the laser scan."} ` +
++      `Choose Geometry for the record.</small></dd></dl>` : "";
+     const loc = parcelOf(rec), drawn = CITY.outlines.types[rec.type]; // drawn: an outline that is not MassGIS
+     // [gauntlet buildings] The rank 1 parcel's assessor site address titles the card when there is one;
+     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
+@@ -723,7 +732,7 @@ export function createUI(ctx) {
+       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
+       row("Built", f && f.year ? esc(String(f.year)) : "") +
+       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
+-      `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
++      `</dl>${modeled}<dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
+       <details class="fold"><summary>Record details</summary><dl>
+       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
+       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
+diff --git a/medford/walk/walk.test.mjs b/medford/walk/walk.test.mjs
+index 9fd9537..b8c3956 100644
+--- a/medford/walk/walk.test.mjs
++++ b/medford/walk/walk.test.mjs
+@@ -1892,3 +1892,25 @@ test("no car parks in a bus's lane: busLane finds a body that would overlap one"
+   assert.equal(hit(-9, 200, 3.6), false, "the other side is the other direction's lane, not this one");
+   assert.equal(hit(5.5, 450, 3.6), false, "past the line's end");
+ });
++
++test("a packed building model: whole files only, its own paint, courses level, and a footing where the ground drops", async () => {
++  const {readModel, modelParts, footing} = await import("./src/models.mjs");
++  // One upright wall 10 ft wide and 8 ft high facing south, and one pane.
++  const entry = {vertices: 4, panes: 1, scale: 200, origin: [100, 50, 20], groups: [["boards", "#808080", 2]]};
++  const buffer = new ArrayBuffer(24 + 24 + 28);
++  new Int16Array(buffer, 0, 12).set([0, 0, 0, 2000, 0, 0, 2000, 0, 1600, 0, 0, 1600]);
++  new Uint32Array(buffer, 24, 6).set([0, 1, 2, 0, 2, 3]);
++  new Float32Array(buffer, 48, 7).set([5, 0, 3, 0, -1, 3, 4]);
++  entry.bytes = buffer.byteLength;
++  const model = readModel(buffer, entry);
++  const [wall] = modelParts(model, entry, () => [0.2, 0.3, 0.4]);
++  assert.deepEqual([...wall.position.slice(0, 9)], [100, 20, -50, 110, 20, -50, 110, 28, -50]);
++  assert.deepEqual([...wall.normal.slice(0, 3)].map(v => v + 0), [0, 0, 1], "it faces south, which is +z in the scene");
++  assert.ok(Math.abs(wall.uv[5] - 8 / 10.5) < 1e-6 && wall.uv[1] === 0, "height sets the course");
++  assert.throws(() => readModel(buffer.slice(0, 60), entry), /incomplete/);
++  new Uint32Array(buffer, 24, 6)[0] = 9;
++  assert.throws(() => readModel(buffer, entry), /bad corner/);
++  const ring = [[[0, 0, 100, 0, 100, 100, 0, 100]]];
++  assert.equal(footing(ring, 20, () => 25).length, 0);
++  assert.ok(footing(ring, 20, x => (x > 5 ? 15 : 25)).every(p => p[2] <= 20.05));
++});
+diff --git a/medford_walk/models.py b/medford_walk/models.py
+new file mode 100644
+index 0000000..19930b1
+--- /dev/null
++++ b/medford_walk/models.py
+@@ -0,0 +1,265 @@
++"""Pack finished building models for the Walk.
++
++A model is two files with the building's source row as their name, as building-models/ makes them:
++  <specs>/<row>.json   the saved record: snapshot, row, struct_id, frame, sources, check, spec
++  <glbs>/<row>.glb     the model, in the building's own frame
++
++pack() writes <out>/<row>.bin and <out>/index.json. A model whose snapshot, row or STRUCT_ID is not the
++town's current one, or that does not stand on its outline, is refused: a row alone changes meaning.
++
++The Walk draws the packed model in Illustrated mode in place of the front it would make up (src/models.mjs).
++Geometry mode, heights and outlines are not touched.
++
++<row>.bin: vertices (int16 x, y, z from the entry's origin and typical ground, `scale` to the foot), padding to 4 bytes,
++triangles (uint32 corners, in the order of the entry's groups), then panes of glass (float32 x, y, bottom,
++outward normal x and y, width, height).
++"""
++import gzip
++import hashlib
++import json
++from pathlib import Path
++import struct
++
++FOOT = 0.3048006        # a US survey foot in metres, as building-models/build.py exports
++KINDS = {"brick": "brick", "wood": "boards", "wall": "boards", "shingle": "boards", "roof": "roof", "slate": "roof"}
++MOST_FT = 1200          # a model larger than this is a mistake in its units
++COVER = 0.7             # the least share of the outline a model must stand on
++TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
++
++
++class Refused(SystemExit):
++    pass
++
++
++def sha(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def glb(data):
++    """[(material name, "#rrggbb", vertices in metres, triangles)] for every mesh in a binary glTF file."""
++    import numpy as np
++    if data[:4] != b"glTF":
++        raise ValueError("not a GLB file")
++    at, chunks = 12, {}
++    while at < len(data):
++        size, kind = struct.unpack_from("<I4s", data, at)
++        chunks[kind] = data[at + 8:at + 8 + size]
++        at += 8 + size
++    doc, binary = json.loads(chunks[b"JSON"]), chunks.get(b"BIN\0", b"")
++    if doc.get("extensionsRequired"):
++        raise ValueError(f"needs {doc['extensionsRequired']}")
++
++    def read(i):
++        a = doc["accessors"][i]
++        view, kind, n = doc["bufferViews"][a["bufferView"]], np.dtype(TYPES[a["componentType"]]), {"SCALAR": 1, "VEC3": 3}[a["type"]]
++        start, step = view.get("byteOffset", 0) + a.get("byteOffset", 0), view.get("byteStride") or kind.itemsize * n
++        return np.ndarray((a["count"], n), kind, binary, start, (step, kind.itemsize)).copy()
++
++    def matrix(node):
++        if "matrix" in node:
++            return np.array(node["matrix"], float).reshape(4, 4).T
++        x, y, z, w = node.get("rotation", (0, 0, 0, 1))
++        m = np.eye(4)
++        m[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
++                              [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
++                              [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * node.get("scale", (1, 1, 1))
++        m[:3, 3] = node.get("translation", (0, 0, 0))
++        return m
++    out = []
++
++    def visit(i, above):
++        node = doc["nodes"][i]
++        m = above @ matrix(node)
++        for p in doc["meshes"][node["mesh"]]["primitives"] if "mesh" in node else ():
++            if p.get("mode", 4) != 4:
++                raise ValueError("a mesh is not made of triangles")
++            v = read(p["attributes"]["POSITION"]).astype(float)
++            f = read(p["indices"]).reshape(-1, 3).astype(int) if "indices" in p else np.arange(len(v)).reshape(-1, 3)
++            look = doc["materials"][p["material"]] if "material" in p else {}
++            rgb = look.get("pbrMetallicRoughness", {}).get("baseColorFactor", (.5, .5, .5, 1))[:3]
++            paint = "#" + "".join(f"{round(255 * (12.92 * c if c <= .0031308 else 1.055 * c ** (1 / 2.4) - .055)):02x}" for c in rgb)
++            out.append((look.get("name", ""), paint, v @ m[:3, :3].T + m[:3, 3], f))
++        for child in node.get("children", ()):
++            visit(child, m)
++    for root in doc["scenes"][doc.get("scene", 0)]["nodes"]:
++        visit(root, np.eye(4))
++    return out
++
++
++def pieces(v, f):
++    """The separate bodies in one mesh: one glass part can hold several panes."""
++    import numpy as np
++    _, same = np.unique(np.round(v, 3), axis=0, return_inverse=True)
++    same = same.reshape(-1)
++    up = list(range(same.max() + 1))
++
++    def top(i):
++        while up[i] != i:
++            up[i] = up[up[i]]
++            i = up[i]
++        return i
++    for a, b, c in same[f]:
++        up[top(a)] = top(b)
++        up[top(b)] = top(c)
++    of = np.array([top(i) for i in same[f[:, 0]]])
++    return [f[of == k] for k in np.unique(of)]
++
++
++def pane(v, f, outline):
++    """An upright slab of glass as one rectangle on its outer face, or None when it leans or is not flat."""
++    import numpy as np
++    import shapely
++    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
++    size = np.linalg.norm(n, axis=1)
++    if not size.max():
++        return None
++    n = n[size.argmax()] / size.max()
++    if abs(n[2]) > .02:
++        return None
++    n = n[:2] / np.linalg.norm(n[:2])
++    p = v[np.unique(f)]
++    side = np.array([-n[1], n[0]])
++    along, out = p[:, :2] @ side, p[:, :2] @ n
++    if np.ptp(out) > 1:
++        return None
++    middle = (along.min() + along.max()) / 2 * side + (out.min() + out.max()) / 2 * n
++    # The outer face is the one with less of the building in front of it.
++    ahead, behind = (shapely.LineString([middle, middle + s * 12 * n]).intersection(outline).length for s in (1, -1))
++    if ahead > behind:
++        n, side, along, out = -n, -side, -along, -out
++    return [*((along.min() + along.max()) / 2 * side + out.max() * n), p[:, 2].min(), *n, np.ptp(along), np.ptp(p[:, 2])]
++
++
++def one(record, data, structure, origin):
++    """(packed bytes, index entry) for one model. structure: (STRUCT_ID, rings in tenths of a foot from origin)."""
++    import numpy as np
++    import shapely
++    row, frame = record["row"], record["frame"]
++
++    def refuse(why):
++        raise Refused(f"Model {row} is refused: {why}")
++    if frame.get("epsg") != 2249:
++        refuse(f"its frame is EPSG {frame.get('epsg')}, not 2249")
++    outline = shapely.union_all([shapely.make_valid(shapely.Polygon(*(lambda r: (r[0], r[1:]))(
++        [np.reshape(ring, (-1, 2)) / 10 for ring in poly]))) for poly in structure[1]])
++    a = np.radians(frame["x_axis_deg"])
++    turn = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
++    middle = np.array(frame["origin"], float) - origin
++    z0 = float(frame["z0_navd88_ft"])
++    groups, panes, faces = {}, [], []
++    for name, paint, v, f in glb(data):
++        if name == "ground":
++            continue
++        v = v / FOOT
++        v = np.c_[np.c_[v[:, 0], -v[:, 2]] @ turn, v[:, 1]]  # glTF is y up; the building's z is up
++        if abs(v).max() > MOST_FT:
++            refuse(f"a part is {abs(v).max():,.0f} ft from its middle")
++        if name == "glass":
++            here = shapely.transform(outline, lambda p: p - middle)
++            rest = []
++            for g in pieces(v, f):
++                flat = pane(v, g, here)
++                rest.append(g) if flat is None else panes.append(flat)
++            if not rest:
++                continue
++            f = np.concatenate(rest)
++        groups.setdefault((KINDS.get(name, "paint"), paint), []).append(v[f])
++        faces.append(v[f])
++    if not groups:
++        refuse("it has no parts")
++    every = np.concatenate(faces)
++    n = np.cross(every[:, 1] - every[:, 0], every[:, 2] - every[:, 0])
++    flat = every[n[:, 2] > 1e-3][:, :, :2] + middle
++    seen = shapely.union_all(shapely.polygons(np.round(flat, 2))) if len(flat) else shapely.Polygon()
++    cover = seen.intersection(outline).area / outline.area
++    if cover < COVER:
++        refuse(f"it stands on {cover:.0%} of structure {structure[0]}'s outline, less than {COVER:.0%}. Check its frame")
++    scale = min(200, int(32700 / abs(every).max()))
++    vertices, corners, listed, count = [], [], [], 0
++    for (kind, paint), parts in sorted(groups.items()):
++        q = np.round(np.concatenate(parts) * scale).astype(int)
++        q = q[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 0]
++        if not len(q):
++            continue
++        v, f = np.unique(q.reshape(-1, 3), axis=0, return_inverse=True)
++        listed.append([kind, paint, len(q)])
++        vertices.append(v)
++        corners.append(f.reshape(-1) + count)
++        count += len(v)
++    v = np.concatenate(vertices)
++    shape = v.astype("<i2").tobytes()
++    packed = (shape + bytes(-len(shape) % 4) + np.concatenate(corners).astype("<u4").tobytes()
++              + np.array(panes, "<f4").reshape(-1, 7).tobytes())
++    box = v / scale
++    made = record.get("made_with", {})
++    # The kit counts parts once its short forms are written out, so "fill" counts as every window it guesses.
++    basis = dict(record.get("check", {}).get("parts_by_source") or {})
++    if not basis:
++        for part in record["spec"].get("parts", []):
++            basis[part.get("from", "guess")] = basis.get(part.get("from", "guess"), 0) + 1
++    photos = [p.get("taken") for p in record.get("sources", {}).get("photos", [])]
++    entry = dict(id=structure[0], file=f"{row}.bin?v={sha(packed)[:12]}", bytes=len(packed), scale=scale,
++                 origin=[round(float(c), 3) for c in middle], ground_navd88_ft=round(z0, 2),
++                 bbox=[round(float(c), 1) for c in (*(box[:, :2].min(0) + middle), *(box[:, :2].max(0) + middle))],
++                 low=round(float(box[:, 2].min()), 2), vertices=len(v), panes=len(panes), groups=listed,
++                 title=record["spec"].get("title") or record.get("address", ""), built=made.get("built"),
++                 photos=photos, basis=basis, median_ft=record.get("check", {}).get("model", {}).get("median_ft"))
++    return packed, entry
++
++
++def structures(folder):
++    """{row: (STRUCT_ID, rings)} from the Walk's own tiles."""
++    out = {}
++    for path in Path(folder).glob("*.json.gz"):
++        with gzip.open(path) as stream:
++            out |= {b[0]: (b[1], b[5]) for b in json.load(stream)["b"]}
++    return out
++
++
++def pack(specs, glbs, out, tiles, origin, snapshot):
++    """Pack every model with a record. Returns the index. Files of models that are gone are removed."""
++    specs, glbs, out = Path(specs), Path(glbs), Path(out)
++    records = sorted(specs.glob("*.json"), key=lambda p: int(p.stem))
++    known = structures(tiles) if records else {}
++    rows, files = {}, {}
++    for path in records:
++        text = path.read_bytes()
++        record, row = json.loads(text), int(path.stem)
++        if record.get("row") != row:
++            raise Refused(f"{path.name} is the record of row {record.get('row')}")
++        if record.get("snapshot") != snapshot:
++            raise Refused(f"Model {row} was made for {record.get('snapshot')}, not {snapshot}. Match it to its building again")
++        if row not in known or record.get("struct_id") != known[row][0]:
++            raise Refused(f"Model {row} is of structure {record.get('struct_id')}, not {known.get(row, ['no structure'])[0]}")
++        model = glbs / f"{row}.glb"
++        if not model.is_file():
++            raise Refused(f"Model {row} has a record but no {model.name}")
++        data = model.read_bytes()
++        files[f"{row}.bin"], rows[row] = one(record, data, known[row], origin)
++        rows[row] |= dict(record_sha256=sha(text), glb_sha256=sha(data))
++    out.mkdir(parents=True, exist_ok=True)
++    for path in out.glob("*.bin"):
++        if path.name not in files:
++            path.unlink()
++    for name, data in files.items():
++        (out / name).write_bytes(data)
++    index = dict(about="Building models packed by medford_walk/models.py. Illustration on the record's outline.",
++                 snapshot=snapshot, rows=rows)
++    (out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n")
++    return index
++
++
++def check(specs, glbs, out, snapshot):
++    """Every packed model is the one in its record and GLB. Standard library only. Returns how many."""
++    specs, glbs, out = Path(specs), Path(glbs), Path(out)
++    index = json.loads((out / "index.json").read_text())
++    if index["snapshot"] != snapshot or set(index["rows"]) != {p.stem for p in specs.glob("*.json")}:
++        raise SystemExit("FAIL the packed models are not the saved ones; pack them again")
++    if {p.name for p in out.glob("*.bin")} != {f"{row}.bin" for row in index["rows"]}:
++        raise SystemExit("FAIL the packed models and their index differ")
++    for row, e in index["rows"].items():
++        packed = (out / f"{row}.bin").read_bytes()
++        if (sha((specs / f"{row}.json").read_bytes()) != e["record_sha256"] or sha((glbs / f"{row}.glb").read_bytes()) != e["glb_sha256"]
++                or len(packed) != e["bytes"] or not e["file"].endswith(sha(packed)[:12])):
++            raise SystemExit(f"FAIL model {row} changed since it was packed; pack it again")
++    return len(index["rows"])

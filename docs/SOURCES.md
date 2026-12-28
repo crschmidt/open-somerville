@@ -1,0 +1,54 @@
+# Somerville sources
+
+Checked December 28, 2026. Public downloads only, with no sign-in or key. Digests and row counts are in [city/somerville.py](../city/somerville.py), [city/layers.json](../city/layers.json) and [data/lidar-source.json](../data/lidar-source.json).
+
+## Used now
+
+| Source | Publisher | Edition | Count | Terms |
+| --- | --- | --- | ---: | --- |
+| Tax parcels and assessor table | MassGIS with the City | Fiscal year 2025, published February 28, 2025 | 13,414 parcels, 19,013 records | "In the public domain", not to be resold beyond copying costs |
+| Building outlines | City of Somerville | July 5, 2024 | 16,719, of which 16,582 are used | Public Domain |
+| More building outlines | MassGIS | May 20, 2026 | 14,606 in Somerville, of which 80 are used. 186 more in the file are counted in Medford, Cambridge or Boston | Use limit "None" |
+| Town boundary | MassGIS | April 15, 2024 | 1 | Not a legal line |
+| Zoning districts | City of Somerville | April 4, 2025, amended through December 12, 2024 | 1,469 | Public Domain |
+| Laser scan | USGS | Flown spring 2021 | 235,202,539 points read for heights. Tree crowns: 24,199 | Public domain |
+| Streets, sidewalks, crossings, signals, shop names, parks, water (Walk) | OpenStreetMap contributors | December 28, 2026, 18:23 UTC | 36,290 elements | [Open Database License](https://www.openstreetmap.org/copyright). Credit required, and a database made from it must stay open |
+| Ground height (Walk) | USGS 3DEP | Fetched December 28, 2026 | -5.3 to 145.8 ft | Public domain |
+| Routes, stations and stops (Walk) | MBTA schedule feed | Winter 2027, version D | 26 rail shapes, 6 stations, 14 bus routes, 205 stops | MassDOT developer terms |
+| Where rail is underground or elevated (transit map) | MassGIS, `mbta_rapid_transit.zip` | November 2025 | | Use limit "None" |
+| Sound effects (Walk) | OpenMedford | | AI-generated clips, not recordings | [Stability AI Community License](../walk/assets/audio/sfx/SOURCES.md). Read it before commercial use |
+| Car models (Walk) | blender-vehicles | | 3 | [CC0](../walk/assets/tour/traffic/README.md) |
+
+The OpenStreetMap query is [city/somerville.overpassql](../city/somerville.overpassql). The extract's digest is in [city/walk.json](../city/walk.json). OpenStreetMap changes all the time, so running the query again gives a different file and digest. The MBTA feed is `MBTA_GTFS.zip` from cdn.mbta.com, saved in `sources/mbta/`. A later download is a later edition.
+
+## Available and not used yet
+
+| Source | Edition | Count | Terms |
+| --- | --- | ---: | --- |
+| City street centerlines | April 27, 2026 | 2,290 | Public Domain |
+| City open space | files dated June 16, 2022 | 90 | Public Domain |
+| City limits | files dated September 20, 2023 | 1 | Public Domain |
+| City 1 ft contours, wards, fire stations, parking meters | listed on [data.somervillema.gov](https://data.somervillema.gov), not downloaded | not counted | Listed as Public Domain |
+| City impervious surfaces | listed there, not downloaded | not counted | No license stated |
+| Permits, crashes, 311 | listed there, not downloaded | not counted | Mostly Open Database License. Read each one for personal details first |
+
+The City states its terms. That is the main difference from [Medford's audit](https://www.openmedford.org/docs/medford/AUDIT.md), where 19 of 46 sources wait on an answer about reuse.
+
+## What to know before relying on it
+
+- **Outlines: the City's are used wherever the two sets differ, with 80 exceptions.** The state's are used for 63 buildings the City's file does not draw and the state added after 2011, for 15 drawn from photos newer than the City's file that show something else, and for 2 beside those. Another 208 state outlines, all from 2011 or before, are left out because the City draws no building there. Some of those may still stand. [data/outlines.csv](../data/outlines.csv) lists every outline from both sets and why it was used or not. The City does not say when it drew each outline: July 5, 2024 is the date it gives the file.
+- **Heights are measured, not published.** No Somerville source gives heights to compare with. The method matched Medford's City heights within 0.156 m at the median. Reading the scan our way gave the same result as Medford's on a test cell of 148 Medford buildings, within 0.010 m. 14,704 of the 16,662 buildings have a height. The other 1,958 are drawn flat, and [data/lidar-heights.csv](../data/lidar-heights.csv) gives a reason for each. Most are small sheds: 99.2% of outlines of 60 square meters or more have a height. In one map cell, 2 buildings were left out because the scan and the outlines did not line up well enough. The 3,179 flat roofs are less certain. A building finished after spring 2021 has no height, or the height of what stood there before.
+- **Ball Square station is not drawn.** The MBTA's feed lists it under Medford. MassGIS puts its station point 13.4 m inside Somerville. The transit map says so.
+- **Rail grade is matched within 300 ft on the transit map.** The MBTA's and MassGIS's lines are up to 270 ft apart. The shared limit of 150 ft left part of the Red Line without a grade.
+- **Sidewalk coverage is OpenStreetMap's.** 619 of 665 named streets have a mapped sidewalk. Not mapped does not mean there is none.
+- **In the Walk, windows, wall finishes, colors, roofs, cars and people are illustration.** So are the lettering and sign boards on shops. The shop names are OpenStreetMap's and can be out of date. The Display panel lists what is drawn and not recorded, and Geometry mode shows only records.
+- **A building model is illustration too.** It replaces the drawn front in the Walk's Illustrated mode only. Its card says which parts were measured, read from a photo or guessed. A model must match its building's row and ID and cover at least 70% of its outline. That does not catch a model turned back to front, so look at each one. It stands on the Walk's smoothed ground, not at its surveyed elevation.
+- **Bridges and Green Line viaducts are drawn at ground level.** No deck heights were read. Transit paths are approximate.
+- **The Red Line is underground here.** Davis station and its departures are shown, with no train or track.
+- **Tree crowns come from a leaf-off scan in 2021.** Trees planted or cut since are wrong, and no species is known.
+- **Departures and moving trains ask the MBTA from the visitor's browser** when the visitor opens the board or turns on live vehicles.
+- **Parcels are a year behind Medford's.** Fiscal year 2025 is the newest Somerville package MassGIS serves at that address.
+- **Zoning is the City's published map, not a legal determination.** The largest district on each parcel matches the assessor's own code on 11,169 of the 11,294 parcels that have one. The other 125 are counted in [data/zoning-validation.json](../data/zoning-validation.json) and not resolved.
+- **The recorded lot size** assumes the assessor's unit code "A" means acres, as in Medford's build.
+- Owner names, mailing addresses, values, sale prices and deeds are in the state file and are never read.
+- Nothing has been checked on the ground, and no one from the City has reviewed it.
