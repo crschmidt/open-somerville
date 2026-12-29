@@ -102,7 +102,8 @@ Do this before reading the photo. The draft is where Somerville differs most fro
 
    The survey labels many one-story roofs here as vegetation, so the draft misses them or stretches the main roof over them. The City also publishes no porches, steps or decks for the kit to use. A flat patch is a roof only if the outline, the sketch or the photo also shows one there. Hedges and cars make patches too.
 3. **Compare the outline with the laser roof.** City outlines follow the roof edge and can sit a foot or two off. `survey.py` prints the roof's x and y ranges: if they are shifted from the outline, trust the laser.
-4. **Correct the parts in the reading**, not in `spec.json`:
+4. **Look below the main roof too.** Listing the returns in `points.npy` by height, whatever their label, can show porch floors, the slope of the front steps, back decks and stairs that `low_roofs.py` misses. Take the foot of the steps from that slope: a guessed position there can throw the camera off by 100 px.
+5. **Correct the parts in the reading**, not in `spec.json`:
    - `set` replaces fields of a drafted part, such as `area`, `top` or `overhang` of wing `A`.
    - `drop` removes a wrong part. `parts` adds one, with the plane from `low_roofs.py` as `"top": {"planes": [[a, b, c]]}`.
    - Put walls at the sketch's size, centered under the laser's roof, and give the difference as `overhang`.
