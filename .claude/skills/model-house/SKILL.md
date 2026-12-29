@@ -93,7 +93,33 @@ Read the SUMMARY and look at `DIR/review.png`. Passing the gate is not the goal.
 
 Fix everything you found in one go, then apply again. Open one of the full pictures (`compare`, `drape`, `views`, `openings`, `windows`, `paint`) only where the small one leaves a doubt. If something will not come right, read [FAULTS.md](FAULTS.md). Two to four rounds are normal. Stop when what is left is smaller than a window frame, or the photo cannot settle it.
 
-## 5. The back of the house
+## 5. Yard walls and fences
+
+A front fence or yard wall is a large part of how a house meets the street, so model what the photo shows of it: walls and their piers, picket, iron, chain-link and board fences, and closed gates. Do it once the camera is right.
+
+```sh
+PY models/lot.py <row>                                    # the lot line in house feet, and lot.png: that line on the photo
+PY models/photo.py <row> feet x=-37.2 705,1195 780,925     # y and z of a post's foot and top, on the plane the fence stands in
+```
+
+Most fences stand on the lot line or just inside it. Compare the fence's foot with the red line, choose its plane, then read posts, corners, heights and gate openings with `feet`. Do not place a fence with `z=0`: the ground is seen edge-on and slopes. The laser often caught the top of a fence or board: `PY models/laser.py <row> box -38 -27 -20 20 1 7` finds its plane and height, which beats the lot line. If the foot is hidden, the plane is unsure: check it against a picket's width or the laser. Under `parts`:
+
+```json
+{"type": "fence", "name": "front fence", "from": "photo", "style": "picket", "line": [[-31, 14], [-31, 3]], "h": 3.2, "material": "trim"},
+{"type": "fence", "name": "yard wall", "from": "photo", "style": "wall", "line": [[-36.7, 20.8], [-36.7, 14]], "z": ["ground", 1.75], "thick": 0.8, "material": "brick", "cap": {"h": 0.17, "out": 0.12, "material": "stone"}},
+{"type": "fence", "name": "yard iron", "from": "photo", "style": "iron", "line": [[-36.7, 20.8], [-36.7, 14]], "z": [1.72, 3.3], "post": 0},
+{"type": "block", "name": "yard pier", "from": "photo", "area": [-37.2, -35.95, 20.7, 21.95], "z": ["ground", 3.55], "material": "brick", "cap": {"h": 0.17, "out": 0.1, "material": "stone"}}
+```
+
+- `style` is `picket`, `iron`, `chain`, `board` or `wall`. `h` follows the ground. `z` is level, for a wall with a level top or iron standing on one. `post` is feet between posts, `gap` from the middle of one picket to the next, and `wide` a picket's width.
+- The model's ground is smoothed, so it runs low at the sidewalk and buries a retaining wall's foot. Where the photo shows a fence's top, give the measured heights: `"z": ["ground", [3.1, 3.6]]`, one for each point of the line.
+- Color it with `"trim on front fence"` or `"metal on front fence"` in `colors`. Brick has one color for the whole model.
+- Leave the way to the front steps and the driveway open. A gate is a short fence of its own, named as a gate, shut or open as in the photo.
+- A fence often runs on out of the photo. Carry it to the likely corner or gate as a separate part, `"from": "guess"`, and say so in `unresolved`.
+- Only this lot's. Leave out a neighbor's fence, hedges and plants, and never guess a fence in a back yard. One there that the photo shows in part and the laser gives a line for may be drawn. If you cannot tell whose a side fence is, draw it when it stands on or inside the lot line.
+- If the photo shows none, add none.
+
+## 6. The back of the house
 
 People see the back, and no photo shows it. It counts as much as the front. Do it as its own step once the front fits. Think about how people live in this house. Use the sketch, the laser, the number of units and floors, and what you now know of the front and sides. Zoom in on the photo's far edges too: a sliver of a back deck or porch often shows there, with its railing and color. Then answer:
 
@@ -108,14 +134,14 @@ Do the same for a side no photo shows. Build the likeliest ordinary house and in
 
 Apply, read OUT OF SIGHT at the end of the output, and open the full `views.png` for the two back views. Each `<<` is a question to answer, not a box to tick. Would someone who lives on this street believe it?
 
-## 6. Say what is not known
+## 7. Say what is not known
 
 - `notes`: every disagreement between sources, anything left out on purpose, and odd conditions such as scaffolding or damage, which are not modeled.
 - `unresolved`: everything a visitor could mistake for a fact. Name the walls no photo shows and what you guessed there and why, rough positions, and anything that may have changed since the laser scan of spring 2021. Say the photo's date is not known, unless the picture carries one. `server_date` is not it.
 
 Check both against the model. Claim nothing it does not have.
 
-## 7. Save and report
+## 8. Save and report
 
 ```sh
 PY models/model.py save <row> && PY models/model.py check

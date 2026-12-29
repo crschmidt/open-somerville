@@ -129,6 +129,23 @@ def guards(parts, z):
     return shapely.union_all(out) if out else Polygon()
 
 
+def on_neighbors(parts, neighbors):
+    """Masses that stand on another building's outline, as (part, its square feet there, that outline's bounds). The Walk draws
+    that building too, so the two would stand in one place. A foot or two over the line, as between row houses, is normal."""
+    for p in parts:
+        if p["type"] == "fence":
+            for n in map(shape, neighbors):
+                if LineString(p["line"]).intersection(n).length > 1:
+                    yield p["name"], 0, n.bounds
+        if p["type"] != "mass" or "area" not in p:
+            continue
+        a = shape(p["area"])
+        for n in map(shape, neighbors):
+            h = a.intersection(n).area
+            if h > 40 and h > 0.25 * min(a.area, n.area):
+                yield p["name"], h, n.bounds
+
+
 def main(row):
     from shorthand import expand
     d = kit.WORK / row
@@ -151,6 +168,11 @@ def main(row):
             marks.append(mark)
 
     print("OUT OF SIGHT: does it make sense as a house? See 'The back of the house' in the model-house skill")
+    for name, h, (nx0, ny0, nx1, ny1) in on_neighbors(parts, facts["around"]["neighbors"]):
+        if not h:
+            say(f"{name}: it runs through the building at x {nx0:.0f} to {nx1:.0f}, y {ny0:.0f} to {ny1:.0f}", "end the fence there")
+            continue
+        say(f"{name}: {h:.0f} sq ft of it is on the outline at x {nx0:.0f} to {nx1:.0f}, y {ny0:.0f} to {ny1:.0f}", "the City has that as another building, and the Walk draws it too. Leave the part out and say so in unresolved")
     sills = sorted(z for kind, _, _, _, z, _, src in holes if kind == "window" and src == "photo")
     levels = []  # floors, by the sills of the windows measured in the photo
     for z in sills:

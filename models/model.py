@@ -69,16 +69,83 @@ def start(args):
         print(f"No photo. The draft in {d}/spec.json has walls and roof only. See 'Without a photo' in WORKFLOW.md.")
 
 
+def porches_fit(d):
+    """Stop with a reason where a "porches" entry leaves too little floor. The kit drops strips under 1.9 ft and then fails on the empty shape."""
+    import shapely
+    from shorthand import shape
+    spec = json.loads((d / "spec.json").read_text())
+    for name, o in spec.get("porches", {}).items():
+        area = o.get("area") or next((p["area"] for p in spec["parts"] if p["name"] == name), None)
+        if not area:
+            continue
+        solid = shapely.union_all([shape(p["area"]) for p in spec["parts"] if p["type"] == "mass" and "base" not in p and p["name"] != name] or [shapely.Polygon()])
+        if shape(area).difference(solid).buffer(-0.95, join_style=2).is_empty:
+            sys.exit(f'porches: "{name}" is under 1.9 ft deep outside the walls, or inside them. Draw its floor as a block and its railing as a rail')
+
+
+def doubled(d):
+    """Guessed windows that landed on openings given by hand, and which wall to put in "blank"."""
+    from shorthand import expand
+    spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
+    parts = expand(spec, facts, solved["boxes"])
+    mine = [(p, p.get("box") or solved["boxes"].get(p["name"])) for p in parts if p["type"] in ("window", "door") and not p.get("hidden") and "turn" not in p]
+    out = {}
+    for g in (p for p in parts if p["type"] == "fill"):
+        for p, b in mine:
+            if b and p["wall"] == g["wall"] and abs(p["at"] - g["at"]) < 1 and b[2] < g["z"][1] and b[3] > g["z"][0] and any(c - g["width"] / 2 < b[1] and c + g["width"] / 2 > b[0] for c in g["centers"]):
+                out.setdefault(g["name"].rsplit(" ", 1)[0], []).append(p["name"])
+    for wall, names in out.items():
+        print(f'Guessed windows on "{wall}" overlap yours ({", ".join(dict.fromkeys(names))}). Put "{wall}" in "blank".')
+
+
+def true_sides(d):
+    """The gate scores window boxes as if every side were upright in the photo. Where that fails, score the sides as the camera
+    sees them, which is the fair test for a tilted photo or a steep wall. The limit is higher, 0.65 for 0.60: with every box moved
+    0.8 ft on purpose, one house of five still scored 0.62."""
+    import cv2
+    import gate
+    from panes import corners
+    from shorthand import expand
+    f = d / "gate.json"
+    g = json.loads(f.read_text())
+    reason = "window boxes do not sit on edges in the photo"
+    if reason not in g["why"]:
+        return
+    spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
+    score = []
+    for name, cam in solved["cameras"].items():
+        slopes = gate.slope(cv2.imread(str(d / f"{name}.png")))
+        for p in expand(spec, facts, solved["boxes"]):
+            if "px" not in p or p["px"][0] != name or p.get("hidden") or "turn" in p or p["name"] not in solved["boxes"]:
+                continue
+            q = np.array(corners(p, solved["boxes"][p["name"]], cam), float)
+            for a, b in zip(q, np.roll(q, -1, 0)):
+                n = np.array([b[1] - a[1], a[0] - b[0]])
+                t = np.linspace(0.1, 0.9, 15)[:, None]
+                score.append(gate.rank(slopes, a * (1 - t) + b * t, np.tile(n / (np.hypot(*n) + 1e-9), (15, 1))).mean())
+    now = round(float(np.mean(score)), 2) if len(score) >= 12 else 0
+    if now < 0.65:
+        print(f"Window boxes: {g['boxes']} as upright boxes, {now} along their true sides. Look at openings.png. Sunlit white trim on pale siding can score low when the boxes are right: if so, say it in your report and leave the gate stopped.")
+        return
+    g.update(boxes_upright=g["boxes"], boxes=now, why=[w for w in g["why"] if w != reason])
+    g["pass"] = not g["why"]
+    f.write_text(json.dumps(g, indent=1))
+    print(f"Window boxes: {g['boxes_upright']} as upright boxes, but {now} along their true sides, so the photo is only tilted. " + ("The gate passes." if g["pass"] else "The gate still stops: " + "; ".join(g["why"])))
+
+
 def finish(row):
     d = kit.WORK / row
+    porches_fit(d)
     built = run("solve", d), run("builder", d)
     print(*built, sep="\n", flush=True)
     together(d, "look", "panes", "drape", "paint", "check")  # each reads the built model and writes its own files
     print(run("gate", d))
+    true_sides(d)
     import backs
     import review
     review.main(row)
     backs.main(row)
+    doubled(d)
     if why := re.search(r"^(Not watertight|Touches nothing).*", built[1], re.M | re.S):
         print("The gate does not check this:", why[0], sep="\n")
 
@@ -107,12 +174,22 @@ def in_sheet_pixels(d, r):
 
 
 def named(d, r):
-    """Let drop and set use * for several drafted parts, as part.py does. The kit takes exact names and skips others without a word."""
-    if not r.get("drop") and not r.get("set"):
+    """Let drop, set and blank use * for several parts, and let blank take a part's name for all its walls. The kit takes exact
+    names and skips others without a word."""
+    if not r.get("drop") and not r.get("set") and not r.get("blank"):
         return r
     import draft
     with contextlib.redirect_stdout(io.StringIO()):
         have = [p["name"] for p in draft.main(d, write=False)["parts"]]
+    if r.get("blank"):
+        walls = [f"{w} {n}" for n in dict.fromkeys(have + [p["name"] for p in r.get("parts", []) if "name" in p]) for w in ("front", "back", "left", "right")]
+        full = []
+        for b in r["blank"]:
+            got = [w for w in walls if w == b or w.split(" ", 1)[1] == b] or fnmatch.filter(walls, b)
+            if not got:
+                print(f'"blank" names {b!r}, which is no wall or part, so it does nothing. A wall is a side and a part, such as "left A".')
+            full += got or [b]
+        r["blank"] = list(dict.fromkeys(full))
     match = lambda w: [w] if w in have else fnmatch.filter(have, w)  # noqa: E731
     for key in ("drop", "set"):
         for w in r.get(key, []):

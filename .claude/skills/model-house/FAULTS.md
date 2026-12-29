@@ -10,8 +10,10 @@
 | Roof fits, door too tall, sill too low | No mark near the ground | Mark the foot of the steps |
 | Floor area far above the assessor's | The check adds up `BAS` only and the model's slice includes enclosed porches | Add `UEP`, `FEP` and similar by hand and compare |
 | Windows named "off the wall" | Wrong wall name, or a wall in the wrong place | Check the wall's `area` |
-| Guessed windows on top of yours | An added mass is not in `blank` | Name each added mass whose windows you list by hand |
-| A roof plane rises through the main roof | A flared skirt or bay roof with sloped `planes` | Give it a `cap` |
+| Guessed windows on top of yours | The wall is not in `blank`. Windows you give under `parts` do not stop the guesses, only `openings` do | Put the wall in `blank`: the output names it. A part's name alone means all its walls, and `*` works. For no guesses at all, `"fill": false` |
+| A corner or strip of a small roof shows through the main roof. The commonest fault: 6 houses of 20 | A bay, porch, skirt or dormer roof carries its overhang back under the main roof and comes out of it | Add the main roof's own `planes` to the small roof's, 0.1 ft lower. Or end the small roof at the wall, as a part of its own. A `cap` does for a flared skirt |
+| A nick or bump where two ridges meet | One roof runs a little past the other's ridge | End it at that ridge, 0.1 ft lower |
+| A back wing stands on another outline | The City drew the wing as a building of its own, and the Walk draws that too | Leave the wing out, end your walls where that outline begins, and say so in `unresolved` |
 | A loose `rail` | `rail` starts 0.3 ft above its line | Lower the line, or add posts |
 | Not watertight, or a loose piece | Two parts share only an edge, or a lattice's own bars do | The output names them. Move or thicken one by 0.03 ft. For a lattice alone, change its height by 0.05 ft |
 | A dark strip or ragged patch on a wall | A roof ends exactly in the plane of that wall | End it 0.4 ft inside the wall |
@@ -28,6 +30,9 @@
 - `read.png` is shown to you scaled. Read pixels from its printed grid labels.
 - A wall seen nearly edge-on needs two or more marks at its far end, or distances along it stretch.
 - In a row, the neighbors' chimneys, stoops and siding seams make good far marks, and their spacing finds the shared walls.
+- Marks on one side only can fit to 5 px and leave the far end of a porch 65 px off. Add evenly spaced porch posts as `edges`, or a mark at the far end.
+- Low laser returns on steps and railings make good marks. Use one even if the gate already passes: a camera can be 0.8 ft off near the ground.
+- "misses over 2 ft" in the scores can mean a dormer or porch you have not drawn.
 - A photo may carry a date stamp. Record that date. The sketch can be blank.
 - Check the depth of a wall behind a porch against its far corner in the photo before trusting the sketch.
 
@@ -39,13 +44,15 @@
 - `panes.py` crashes if the first `px` window is very wide. Split a long band of windows.
 - `trim`: `"sill"` draws a tan stone sill. If `"casing"` leaves the glass too small, mark `px` around the outside of the trim, not the opening.
 - A single shutter is made by hand, from a thin `block`.
-- `glass_from` must be under 1, or the build crashes. On a door in `openings` it is ignored: add that door under `parts`.
+- `glass_from` on a door in `openings` is ignored: add that door under `parts`.
 - On a steep wall, give `px` as the window's true top-left and bottom-right corners, not a box around it. Mark the glass, not a white casing.
 - Windows that share one casing are one entry, with `panes` and `post`.
 - `"shutters": true` on a paired window makes them too wide. Use thin blocks.
 - A window behind a `block` counts as buried. Build its surround from separate strips.
 - Doors share one color, and so do window frames, trim and lattices, unless `colors` has a key for the part. See step 3.
-- A door 1 ft wide or less crashes the build. So does a one-word window name in `solve`.
+- A one-word window name crashes `solve`.
+- A window set in a thin `block` does not show. Use a `mass` with a `base`.
+- On an angled wall that no photo shows, `on` cannot help, because it needs `px`. Place the window by hand with `turn` and `box`. For a bay on the right side, the front slant turns by 45 and the back slant by 135 from the front wall: check with the formula above.
 - For an opening you know is there but cannot measure, add a `fill` part and say so in `unresolved`.
 
 ## Parts
@@ -53,7 +60,6 @@
 - Give an added `mass` `"roof": "roof"`, a `thick` and an `overhang`, or its roof takes the wall color and has no edge.
 - `paint` ranges on one part must not overlap, or the later one may not show.
 - `lattice` and `column` take numbers for `z`, not `"ground"`. A lattice ignores its own `material`: color it with `"lattice on NAME"` in `colors`.
-- `blank` needs each added mass by name. `["*"]` fails.
 - An added `mass` gets an overhang unless you set it to 0. Give a roof that runs into another none on that side. A list of overhangs is ignored where `area` is a polygon.
 - Mansard: one `mass` with four steep planes, a `cap` and a `base`, with separate masses for the lower eave and the top roof. A dormer's face stands at the mansard's foot or beyond.
 - Steep gambrel sides need `thick` near 0.06. A flared tower roof is two masses.
@@ -63,6 +69,14 @@
 - White boards along roof edges are not automatic. Add them as `coping` where the photo shows them.
 - A curved wall edge has no part of its own. Stack thin blocks, and say so in `unresolved`.
 - A gutter drawn as a full slab covers the deck.
+- `porches` is for a floor at least 1.9 ft deep outside the walls. For a landing or a recessed balcony, use a `block` and a `rail`.
+- A `rail` takes exactly two points: one part for each side. Decks one above another need posts drawn.
+- A flat `mass` under an overhanging floor needs its `roof` in the wall's color. Slate goes on each mass as `"roof": "slate"`.
+- `trim on back *` in `colors` also paints window casings there. Name the parts.
+- `panel` on a wall is dark red unless you give it a color.
+- `colors` has no "roof on NAME" or "wood on NAME". Give that part its own `material` or `roof`.
+- `from` on a `porches` entry is ignored and its parts are called photo. Say in `unresolved` which are guesses.
+- One City outline can cover two attached houses. Model both, and say which one the photo shows.
 - Eaves can differ by a foot between front and sides. A white band under a roof edge can be a flat frieze.
 - Wall returns high up can lie 0.6 ft inside the real wall. Use the lower ones.
 - On a dark flat roof most returns can be labeled vegetation, so it looks unmeasured. Look at `laser.py <row> draw` before giving up.

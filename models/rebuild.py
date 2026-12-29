@@ -41,8 +41,8 @@ LIBRARIES = ("numpy", "scipy", "shapely", "trimesh", "manifold3d", "mapbox_earcu
 def inputs(d):
     """What a record must keep of work folder d, so the model can be built without it."""
     sys.path.insert(1, str(kit.SCRIPTS))
-    from build import Building
-    b, facts = Building(d), json.loads((d / "facts.json").read_text())
+    import build
+    b, facts = builder.install(build).Building(d), json.loads((d / "facts.json").read_text())
     line = lambda v: [round(float(v[0]), 4), round(float(v[-1]), 4), len(v)]  # noqa: E731
     return dict(boxes=b.boxes, footprint=facts["footprint"], neighbors=facts["around"]["neighbors"],
                 ground=dict(x=line(b.gx), y=line(b.gy), hundredths=[" ".join(map(str, r)) for r in np.round(b.gz * 100).astype(int).tolist()]))
