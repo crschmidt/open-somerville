@@ -156,7 +156,7 @@ Common faults:
 | Model floor area far above the assessor's | The check adds up `BAS` only and the model's slice includes enclosed porches | Add `UEP`, `FEP` and similar by hand and compare |
 | Windows named "off the wall" | Wrong wall name or a wall in the wrong place | Check the wall's `area` |
 
-Found while modeling Banks St, 16 houses:
+Found while modeling Banks St. 15 of 16 houses passed. 45 Banks was held back: leaves and glare hide its roofline, and its outline scored 0.57 where 0.58 is needed.
 
 - **Openings.** The gate counts only openings given as `px`. Do not turn a measured one into a `box` just to pass. A window on an angled wall does need a `box` worked out from the camera, with a note, since `solve` ignores `turn`. A door on an upper floor needs a `porches` floor under it to pass the sill check. `panes.py` crashes when the first `px` window is very wide, so split a long band.
 - **A flat roof that looks unmeasured.** `survey.py` reads only returns labeled building. On a dark flat roof most can be labeled vegetation. Plot every label before you call it blocked.
@@ -167,6 +167,8 @@ Found while modeling Banks St, 16 houses:
 - **The wall behind a porch.** Check its depth against its far corner in the photo before trusting the sketch.
 - **Upper wall returns** can lie 0.6 ft inside the real wall. Use the lower ones.
 - **Parts.** Sloped `planes` on a flared skirt or a bay need a `cap`, or they rise through the roof. `blank` must name each added mass whose windows you list by hand. `paint` ranges on one part must not overlap. A gutter drawn as a full slab covers the deck.
+- **An eave tip behind leaves.** Extend the two visible eave edges until they cross. Marking the last visible point was 15 px off.
+- **A door** 1 ft wide or less crashes the build.
 - **Passing conditions.** Leave out damage, scaffolding and props, and say so in `notes`.
 
 **Stop** when the remaining differences are smaller than a window frame, or when the photo cannot answer them. Two to four rounds are normal. If the camera will not settle, or the house has turrets or several roofs, hand it to a stronger model or a person.
