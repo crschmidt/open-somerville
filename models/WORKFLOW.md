@@ -207,7 +207,7 @@ A base shape is not a finished model. It gives the Walk the measured roof, eaves
 PY models/shapes.py --street "Banks St" --skip 103050
 python3 models/shape_tiles.py add models/shapes && rm models/shapes/*[0-9].json
 .venv/bin/python tools/walk.py --models
-.venv/bin/python tools/make.py              # the 3D atlas draws the same shapes
+.venv/bin/python tools/make.py              # the 3D atlas loads the same shapes, tile by tile, when zoomed in
 python3 tools/check.py
 ```
 

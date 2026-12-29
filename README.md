@@ -2,7 +2,7 @@
 
 An open 3D map of Somerville, Massachusetts: tax parcels, buildings and zoning districts, each with the public record it came from, and a street-level Walk. It is a sister to [Open Cambridge](https://github.com/burhanazeem/open-cambridge) and [Open Medford](https://github.com/natea/OpenMedford).
 
-[Build the pages](#build-the-pages) first. Then `atlas.html`, the flat parcel map in `map/index.html` and `transit/index.html` open in a browser with no server and no network. The Walk and the street map need a server:
+[Build the pages](#build-the-pages) first. Then `atlas.html`, the flat parcel map in `map/index.html` and `transit/index.html` open in a browser with no server and no network. The atlas then shows plain blocks: it needs a server to load the measured roofs as you zoom in. The Walk and the street map need a server:
 
 ```sh
 python3 -m http.server 8274 --bind 127.0.0.1

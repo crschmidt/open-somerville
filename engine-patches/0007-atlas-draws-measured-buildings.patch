@@ -1,21 +1,152 @@
+diff --git a/viewer/atlas-tiles.mjs b/viewer/atlas-tiles.mjs
+new file mode 100644
+index 0000000..1f73e62
+--- /dev/null
++++ b/viewer/atlas-tiles.mjs
+@@ -0,0 +1,44 @@
++// Which map tiles of a city atlas show measured roofs. The page starts with every building as a plain block. Zoomed in far
++// enough to tell a roof, it asks for the tiles on screen, nearest the middle first, and each one takes over when it is in.
++// A tile that cannot load keeps its blocks.
++export const NEAR = 0.35, FAR = 0.28; // px a foot: roofs from NEAR on (a house is about 12 px wide), blocks again under FAR
++export const TALL = 400, REACH = 150; // ft a building may rise, and stand out of its tile
++const AT_ONCE = 6, TRIES = 3, REST = 8000; // ms before a failed tile is asked for again
++
++/** Zoomed in or not. Between FAR and NEAR it stays as it was, so a small zoom does not flicker. */
++export const close = (k, was) => k >= (was ? FAR : NEAR);
++
++/** Whether any of a tile [x0, y0, x1, y1] can show in a window, with a margin in px. project(x, y, z) gives px. */
++export function shows([x0, y0, x1, y1], project, width, height, margin = 0) {
++  const at = [];
++  for (const x of [x0 - REACH, x1 + REACH]) for (const y of [y0 - REACH, y1 + REACH]) for (const z of [0, TALL]) at.push(project(x, y, z));
++  const u = at.map((p) => p[0]), v = at.map((p) => p[1]);
++  return Math.max(...u) >= -margin && Math.min(...u) <= width + margin && Math.max(...v) >= -margin && Math.min(...v) <= height + margin;
++}
++
++/**
++ * Loads tiles as they are wanted. get(tile) resolves when a tile is in. want(tiles) replaces what is wanted, first come first
++ * asked, so tiles passed on the way are dropped if they were not asked for yet. Sets tile.state: "asked", "in" or "failed".
++ */
++export function loader(get, { now = () => performance.now(), later = setTimeout } = {}) {
++  let wanted = [], busy = 0;
++  const pump = () => {
++    for (const t of wanted) {
++      if (busy >= AT_ONCE) return;
++      if (t.state === "asked" || t.state === "in" || (t.state === "failed" && (t.tries >= TRIES || now() < t.again))) continue;
++      t.state = "asked";
++      busy++;
++      get(t).then(
++        () => (t.state = "in"),
++        (err) => {
++          t.state = "failed";
++          t.tries = (t.tries || 0) + 1;
++          t.again = now() + REST;
++          console.warn(`Measured roofs of tile ${t.name} not loaded; its buildings stay blocks.`, err);
++          if (t.tries < TRIES) later(pump, REST + 50);
++        },
++      ).then(() => (busy--, pump()));
++    }
++  };
++  return { want: (tiles) => ((wanted = tiles), pump()) };
++}
+diff --git a/viewer/atlas-tiles.test.mjs b/viewer/atlas-tiles.test.mjs
+new file mode 100644
+index 0000000..5ecdbe0
+--- /dev/null
++++ b/viewer/atlas-tiles.test.mjs
+@@ -0,0 +1,50 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++import { close, loader, shows } from "./atlas-tiles.mjs";
++
++const tick = () => new Promise((r) => setImmediate(r));
++
++test("roofs come and go at two zooms, so a small zoom does not flicker", () => {
++  assert.deepEqual([close(0.3, false), close(0.36, false), close(0.3, true), close(0.2, true)], [false, true, true, false]);
++});
++
++test("a tile shows when any of it, or a tall building in it, is in the window", () => {
++  const project = (x, y, z) => [x, 500 - y - z];
++  assert.ok(shows([0, 0, 1000, 1000], project, 800, 500));
++  assert.ok(!shows([2000, 0, 3000, 1000], project, 800, 500));
++  assert.ok(shows([2000, 0, 3000, 1000], project, 800, 500, 1100));
++  assert.ok(shows([0, -1300, 1000, -300], project, 800, 500), "its towers reach up into the window");
++});
++
++test("at most six at once, in the order wanted, and tiles no longer wanted are never asked for", async () => {
++  const asked = [], done = [], tiles = [...Array(10)].map((_, i) => ({ name: i }));
++  const l = loader((t) => (asked.push(t.name), new Promise((r) => done.push(r))));
++  l.want(tiles);
++  assert.deepEqual(asked, [0, 1, 2, 3, 4, 5]);
++  l.want([tiles[9], tiles[0]]);
++  done[0]();
++  await tick();
++  assert.deepEqual(asked, [0, 1, 2, 3, 4, 5, 9]);
++  l.want(tiles.slice(0, 1));
++  assert.equal(asked.length, 7, "one that is in is not asked for again");
++  assert.equal(tiles[0].state, "in");
++});
++
++test("a tile that fails rests, is tried three times, and does not hold up the others", async (t) => {
++  t.mock.method(console, "warn", () => {});
++  let clock = 0, n = 0;
++  const timers = [], bad = { name: "bad" }, good = { name: "good" };
++  const l = loader((x) => (x === bad ? (n++, Promise.reject(new Error("no"))) : Promise.resolve()), { now: () => clock, later: (f) => timers.push(f) });
++  l.want([bad, good]);
++  await tick();
++  assert.deepEqual([bad.state, good.state, n], ["failed", "in", 1]);
++  l.want([bad]);
++  assert.equal(n, 1, "not before its rest is over");
++  for (let i = 0; i < 4; i++) {
++    clock += 9000;
++    timers.splice(0).forEach((f) => f());
++    l.want([bad]);
++    await tick();
++  }
++  assert.equal(n, 3);
++});
+diff --git a/viewer/city-atlas.html b/viewer/city-atlas.html
+index 44494e5..f7f0896 100644
+--- a/viewer/city-atlas.html
++++ b/viewer/city-atlas.html
+@@ -1,6 +1,6 @@
+ <!doctype html><html lang="en"><head><meta charset="utf-8">
+ <title>@@TITLE@@ 3D Atlas</title><meta name="viewport" content="width=device-width,initial-scale=1">
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+ <style>
+ :root{--ink:#263752;--quiet:#5b6878;--rule:#d8d2c4;--paper:#eff4e9;--teal:#176e7b;--accent:#c4521f}
+ *{box-sizing:border-box}
 diff --git a/viewer/city-atlas.js b/viewer/city-atlas.js
+index ef8a30d..f75e34f 100644
 --- a/viewer/city-atlas.js
 +++ b/viewer/city-atlas.js
-@@ -11,7 +11,7 @@
+@@ -1,6 +1,8 @@
+ // A city atlas built from embedded data: parcels, structures and the town outline.
+-// Written by massgis/atlas.py. Draws with WebGL 2 and never makes a network request.
++// Written by massgis/atlas.py. Draws with WebGL 2. The one thing it asks its own site
++// for, and only where a town has them, is the measured roofs of the map tiles it is zoomed in on (atlas-tiles.mjs).
+ import earcut from "earcut-atlas";
++import { close, loader, shows } from "./atlas-tiles.mjs";
+ 
+ const $ = (id) => document.getElementById(id);
+ const map = $("map"),
+@@ -11,7 +13,9 @@ const esc = (v) =>
  const fmt = (v, d = 0) => Number(v).toLocaleString("en-US", { maximumFractionDigits: d });
  const BUILDING_ID = 1 << 20; // ids at or above this name a structure; below, a parcel
  
 -let M, P, B, line, extra;
-+let M, P, B, S, F, line, extra; // by building row, when the town has any: S measured shapes, F finished models
++let M, P, B, T, F, line, extra; // when the town has any: T each building's tile of measured shapes or -1, F finished models by row
++let tiles = [], roofs, near = false, last = 0;
++const FADE = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250; // ms from blocks to roofs
  let width = 1, height = 1, ratio = 1;
  let x = 0, y = 0, k = 0.05, turn = -20, tilt = 50;
  let selected = null; // ["p", index] or ["b", index]
-@@ -85,6 +85,68 @@
+@@ -85,8 +89,72 @@ function walls(out, poly, h, rgb, id) {
    }
  }
  
 +/** A measured shape in place of the raised outline: its own wall tops, dormers, roof faces and chimneys, lit by the way each faces. */
-+function shaped(out, s, rgb, id) {
++function shaped(out, s, rgb, id, [dx, dy]) {
 +  const face = (points) => {
 +    // Newell's normal, turned up for a roof. The light matches walls(), whose rings run clockwise. A level face has the plain colour.
 +    let nx = 0, ny = 0, nz = 0;
@@ -34,12 +165,14 @@ diff --git a/viewer/city-atlas.js b/viewer/city-atlas.js
 +    out.push(ax, ay, foot, ...c, id, bx, by, foot, ...c, id, bx, by, bz, ...c, id);
 +    out.push(ax, ay, foot, ...c, id, bx, by, bz, ...c, id, ax, ay, az, ...c, id);
 +  };
-+  for (const [foot, runs] of s.sections) for (const [ax, ay, az, bx, by, bz] of runs) side(ax, ay, az, bx, by, bz, foot ?? 0);
-+  for (const f of s.roof) {
++  for (const [foot, runs] of s.sections) for (const [ax, ay, az, bx, by, bz] of runs) side(ax + dx, ay + dy, az, bx + dx, by + dy, bz, foot ?? 0);
++  for (const face_ of s.roof) {
++    const f = face_.map(([X, Y, Z]) => [X + dx, Y + dy, Z]);
 +    const c = face(f);
 +    for (const i of earcut(f.flatMap((p) => [p[0], p[1]]))) out.push(f[i][0], f[i][1], f[i][2], ...c, id);
 +  }
-+  for (const c of s.chimneys) {
++  for (const box of s.chimneys) {
++    const c = box.map((v, i) => (i > 7 ? v : v + (i % 2 ? dy : dx)));
 +    const top = [];
 +    for (let i = 0; i < 4; i++) {
 +      const j = (i + 1) % 4;
@@ -77,40 +210,159 @@ diff --git a/viewer/city-atlas.js b/viewer/city-atlas.js
 +}
 +
  function build() {
-   const ground = [], edges = [], solid = [];
+-  const ground = [], edges = [], solid = [];
++  const ground = [], edges = [], solid = [], blocks = tiles.map(() => []);
    P.forEach((p, i) => {
-@@ -105,6 +167,8 @@
+     const rgb = hex(PARCEL[p[6]] || PARCEL.FEE);
+     for (const poly of p[10]) {
+@@ -105,13 +173,58 @@ function build() {
      const h = b[2];
      const id = BUILDING_ID + i;
      const rgb = hex(h ? heightColor(h) : FLAT);
 +    if (F[b[0]]) return modeled(solid, F[b[0]], rgb, id);
-+    if (S[b[0]]) return shaped(solid, S[b[0]], rgb, id);
++    const out = blocks[T[i]] ?? solid;
      const top = h || 0.6; // a structure without a height is drawn flat, just above the ground
      for (const poly of b[5]) {
-       polygon(solid, poly, top, rgb, id);
-@@ -325,6 +389,7 @@
+-      polygon(solid, poly, top, rgb, id);
+-      if (h) walls(solid, poly, h, rgb, id);
++      polygon(out, poly, top, rgb, id);
++      if (h) walls(out, poly, h, rgb, id);
+     }
+   });
+   meshes = { ground: new Mesh(ground, gl.TRIANGLES), edges: new Mesh(edges, gl.LINES), solid: new Mesh(solid, gl.TRIANGLES) };
++  tiles.forEach((t, i) => (t.blocks = new Mesh(blocks[i], gl.TRIANGLES)));
++}
++
++/** Fetch one tile's shapes and make its mesh. Its buildings are the ones T puts there; one missing from the file stays a block. */
++async function roof(t) {
++  const res = await fetch(t.url, { signal: AbortSignal.timeout(20000) });
++  if (!res.ok) throw new Error(res.status);
++  const doc = JSON.parse(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text());
++  if (doc.snapshot !== M.snapshot) throw new Error("it is of another edition");
++  const out = [];
++  for (const i of t.members) {
++    const b = B[i], s = doc.rows[b[0]], h = b[2], rgb = hex(h ? heightColor(h) : FLAT), id = BUILDING_ID + i;
++    if (s && s.id === b[1]) shaped(out, s, rgb, id, M.shapes.shift);
++    else for (const poly of b[5]) polygon(out, poly, h || 0.6, rgb, id), h && walls(out, poly, h, rgb, id);
++  }
++  t.roofs = new Mesh(out, gl.TRIANGLES);
++  schedule();
++}
++
++/** Say which tiles are on screen and should show roofs, ask for those not in yet, and move each toward what it should show. */
++function detail() {
++  const now = performance.now(), step = FADE ? Math.min(now - last, 50) / FADE : 1;
++  last = now;
++  if (!tiles.length) return;
++  near = close(k, near);
++  const off = (t) => {
++    const [a, b] = project((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2);
++    return Math.hypot(a - width / 2, b - height / 2);
++  };
++  // A quarter of a window beyond the edge, so a short pan finds its roofs there.
++  if (near) roofs.want(tiles.filter((t) => shows(t.box, project, width, height, Math.max(width, height) / 4)).sort((a, b) => off(a) - off(b)));
++  else roofs.want([]);
++  let moving = false;
++  for (const t of tiles) {
++    const goal = near && t.roofs ? 1 : 0;
++    const seen = t.seen;
++    t.seen = shows(t.box, project, width, height);
++    if (!t.seen || !seen) t.mix = goal; // nobody watches it change
++    else if (t.mix !== goal) t.mix = goal ? Math.min(1, t.mix + step) : Math.max(0, t.mix - step);
++    moving ||= t.mix !== goal;
++  }
++  document.documentElement.dataset.roofs = String(tiles.filter((t) => t.seen && t.mix === 1).length);
++  if (moving) schedule();
+ }
+ 
+ function program() {
+@@ -127,7 +240,15 @@ void main(){
+   tint = picking ? vec3(float(a & 255), float((a >> 8) & 255), float((a >> 16) & 255)) / 255. : colour;
+ }`;
+   const fs = `#version 300 es
+-precision highp float; in vec3 tint; out vec4 frag; void main(){ frag = vec4(tint, 1.); }`;
++precision highp float; in vec3 tint; uniform vec2 share; out vec4 frag;
++void main(){
++  // While a tile changes, its blocks and its roofs each take their share of the pixels.
++  if (share != vec2(0., 1.)) {
++    float n = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
++    if (n < share.x || n >= share.y) discard;
++  }
++  frag = vec4(tint, 1.);
++}`;
+   prog = gl.createProgram();
+   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+     const sh = gl.createShader(type);
+@@ -139,7 +260,7 @@ precision highp float; in vec3 tint; out vec4 frag; void main(){ frag = vec4(tin
+   gl.linkProgram(prog);
+   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
+   gl.useProgram(prog);
+-  for (const name of ["center", "scale", "yaw", "pitch", "picking", "lift"]) u[name] = gl.getUniformLocation(prog, name);
++  for (const name of ["center", "scale", "yaw", "pitch", "picking", "lift", "share"]) u[name] = gl.getUniformLocation(prog, name);
+   gl.enable(gl.DEPTH_TEST);
+   gl.depthFunc(gl.LEQUAL);
+ }
+@@ -185,6 +306,7 @@ function render(picking = false) {
+   else gl.clearColor(0.91, 0.92, 0.89, 1);
+   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+   uniforms(picking);
++  gl.uniform2f(u.share, 0, 1);
+   gl.uniform1f(u.lift, 0);
+   meshes.ground.draw();
+   if (!picking) {
+@@ -193,6 +315,11 @@ function render(picking = false) {
+   }
+   gl.uniform1f(u.lift, 0.0008);
+   meshes.solid.draw();
++  for (const t of tiles) {
++    if (!t.seen) continue;
++    if (t.mix < 1) gl.uniform2f(u.share, t.mix, 1), t.blocks.draw();
++    if (t.mix > 0) gl.uniform2f(u.share, 0, t.mix), t.roofs.draw();
++  }
+ }
+ 
+ function overlay() {
+@@ -235,6 +362,7 @@ function overlay() {
+ 
+ function frame() {
+   pending = false;
++  detail();
+   render(false);
+   overlay();
+ }
+@@ -325,6 +453,7 @@ function showBuilding(i) {
      (o ? row("Outline", esc(b[1])) + row("Edition", esc(o.edition)) : row("Outline type", esc(b[4])) + row("Imagery date", esc(b[3] || "Unknown")) + row("Imagery", esc(b[8]))) +
      row("Height", h ? fmt(h, 1) + " ft" : "No height: drawn flat") +
      (h && M.heights ? row("Height basis", esc(M.heights.basis)) : "") +
-+    (F[b[0]] ? row("Shape", esc(F[b[0]].note)) : S[b[0]] ? row("Shape", "Roof and walls fitted by a program to the laser scan. Not checked on the ground.") : "") +
++    (F[b[0]] ? row("Shape", esc(F[b[0]].note)) : T[i] >= 0 ? row("Shape", "Roof and walls fitted by a program to the laser scan. Not checked on the ground.") : "") +
      `<p class="note">${o ? esc(o.note) : "The imagery date is when the outline was drawn from aerial imagery. It is not a construction date."}${
        h && M.heights ? " " + esc(M.heights.note ?? `The height comes from ${M.heights.credit}, matched by outline overlap. Its unit, method and date are not stated and its reuse terms are unconfirmed.`) : ""
      }</p>` +
-@@ -511,7 +576,7 @@
+@@ -511,7 +640,7 @@ function text() {
    const c = M.counts;
    $("lede").textContent =
      `${fmt(c.parcels)} tax parcels and ${fmt(c.structures)} structures from ${M.structures_from ?? "MassGIS"}, snapshot ${M.snapshot}. ` +
 -    (M.heights ? `${fmt(c.heights)} structures are raised to a height from ${M.heights.credit}; the rest are drawn flat.` : "No structure has a height, so all are drawn flat.");
-+    (M.heights ? `${fmt(c.heights)} structures are raised to a height from ${M.heights.credit}; the rest are drawn flat.` + (Object.keys(S).length ? ` ${fmt(Object.keys(S).length)} have a roof and walls measured from a laser scan.` : "") + (Object.keys(F).length ? ` Finished models with windows and doors: ${fmt(Object.keys(F).length)}.` : "") : "No structure has a height, so all are drawn flat.");
++    (M.heights ? `${fmt(c.heights)} structures are raised to a height from ${M.heights.credit}; the rest are drawn flat.` + (M.shapes ? ` ${fmt(M.shapes.count)} have a roof and walls measured from a laser scan, shown as you zoom in.` : "") + (Object.keys(F).length ? ` Finished models with windows and doors: ${fmt(Object.keys(F).length)}.` : "") : "No structure has a height, so all are drawn flat.");
    if (M.heights && M.heights.warning !== null) {
      const tag = document.createElement("span");
      tag.className = "tag warn";
-@@ -539,7 +604,7 @@
+@@ -539,7 +668,17 @@ async function main() {
      return;
    }
    const data = await unpack();
 -  ({ meta: M, p: P, b: B, line, a: extra } = data);
-+  ({ meta: M, p: P, b: B, s: S = {}, m: F = {}, line, a: extra } = data);
++  ({ meta: M, p: P, b: B, t: T = [], m: F = {}, line, a: extra } = data);
++  // A page opened from a disk may not read the files beside it, so it keeps its blocks.
++  if (M.shapes && location.protocol !== "file:") {
++    const { path, shift, tile_ft: ft } = M.shapes;
++    tiles = M.shapes.tiles.map(([i, j, file, version]) => {
++      const x0 = i * ft + shift[0], y0 = j * ft + shift[1];
++      return { name: `${i}_${j}`, url: `${path}/${file}?v=${version}`, box: [x0, y0, x0 + ft, y0 + ft], members: [], mix: 0 };
++    });
++    T.forEach((t, i) => t >= 0 && tiles[t].members.push(i));
++    roofs = loader(roof);
++  }
    program();
    build();
    index();

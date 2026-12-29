@@ -113,6 +113,7 @@ def shapes(footprints):
     atlas = json.loads((DATA / "atlas-validation.json").read_text())
     finished = len({p.stem for p in (home / "specs").glob("*.json")} - saved)  # the atlas draws a shape before a model
     assert (atlas.get("shapes"), atlas.get("models")) == (len(saved), finished), "the atlas has other shapes or models than models/. Run tools/make.py"
+    assert atlas["shape_tiles"] == [[t["file"], t["sha256"][:12]] for t in listed["tiles"]], "the atlas would ask for other tile files than the Walk has. Run tools/make.py"
     return len(saved)
 
 

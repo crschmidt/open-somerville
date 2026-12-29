@@ -44,21 +44,19 @@ def tables():
 
 
 def shapes(origin):
-    """The Walk's packed base shapes by building row, moved from the Walk's origin to the atlas's. Empty when there are none."""
+    """What the atlas needs to load the Walk's packed base shapes by map tile, and {row: which tile} for those that have one.
+
+    The page starts with plain blocks and asks for a tile's file, data/walk/shapes/<i>_<j>.json.gz, when it is zoomed in on it."""
     manifest = ROOT / "data/walk/manifest.json"
     walk = json.loads(manifest.read_text()) if manifest.is_file() else {}
     if not walk.get("shapes"):
-        return {}
-    dx, dy = (a - b for a, b in zip(walk["origin"], origin))
-    x, y = (lambda v: round(v + dx, 1)), (lambda v: round(v + dy, 1))
-    rows = {}
-    for tile in walk["shapes"]["tiles"]:
-        rows |= json.loads(gzip.decompress((ROOT / walk["shapes"]["path"] / tile["file"]).read_bytes()))["rows"]
-    return {row: dict(
-        sections=[[foot, [[x(a), y(b), round(c, 1), x(d), y(e), round(f, 1)] for a, b, c, d, e, f, _ in walls]] for foot, walls in s["sections"]],
-        roof=[[[x(a), y(b), round(c, 1)] for a, b, c, _ in face] for face in s["roof"]],
-        chimneys=[[*(m(v) for m, v in zip([x, y] * 4, c)), *c[8:]] for c in s["chimneys"]])
-        for row, s in sorted(rows.items(), key=lambda r: int(r[0]))}
+        return None, {}
+    listed, rows = walk["shapes"], {}
+    for n, tile in enumerate(listed["tiles"]):
+        rows |= dict.fromkeys(json.loads(gzip.decompress((ROOT / listed["path"] / tile["file"]).read_bytes()))["rows"], n)
+    assert len(rows) == listed["count"], "data/walk/shapes differs from its manifest. Run tools/walk.py --models"
+    return dict(path=listed["path"], count=len(rows), tile_ft=walk["tile_ft"], shift=[round(a - b, 2) for a, b in zip(walk["origin"], origin)],
+                tiles=[[*t["tile"], t["file"], t["sha256"][:12]] for t in listed["tiles"]]), rows
 
 
 def models(origin, simple):
@@ -131,11 +129,14 @@ def pages():
                 [r["zone_code"], r["zone_name"], round(float(r["parcel_share_pct"]), 1)])
     for i, p in enumerate(data["p"], 1):
         p.append(shown.get(i))
-    data["s"] = shapes(meta["origin"])
-    data["m"] = models(meta["origin"], data["s"])
+    listed, tile = shapes(meta["origin"])
+    if listed:
+        meta["shapes"] = listed
+        data["t"] = [tile.get(str(b[0]), -1) for b in data["b"]]
+    data["m"] = models(meta["origin"], tile)
     path, raw = atlas.page(data, town)
     common.write_json(ROOT / "data/atlas-validation.json", dict(
-        snapshot=town.snapshot, page=town.page, counts=meta["counts"], shapes=len(data["s"]), models=len(data["m"]), data_bytes=raw,
+        snapshot=town.snapshot, page=town.page, counts=meta["counts"], shapes=len(tile), shape_tiles=[t[2:] for t in listed["tiles"]] if listed else [], models=len(data["m"]), data_bytes=raw,
         page_sha256=common.sha256(path.read_bytes())))
     print(town.page, path.stat().st_size, "bytes", meta["counts"])
     print("== parcel map", flush=True)
