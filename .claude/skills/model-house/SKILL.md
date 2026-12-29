@@ -113,11 +113,14 @@ Most fences stand on the lot line or just inside it. Compare the fence's foot wi
 
 - `style` is `picket`, `iron`, `chain`, `board` or `wall`. `h` follows the ground. `z` is level, for a wall with a level top or iron standing on one. `post` is feet between posts, `gap` from the middle of one picket to the next, and `wide` a picket's width.
 - The model's ground is smoothed, so it runs low at the sidewalk and buries a retaining wall's foot. Where the photo shows a fence's top, give the measured heights: `"z": ["ground", [3.1, 3.6]]`, one for each point of the line.
-- Color it with `"trim on front fence"` or `"metal on front fence"` in `colors`. Brick has one color for the whole model.
+- Color it with `"trim on front fence"` or `"metal on front fence"` in `colors`. `wood` and `deck` cannot be colored for one part, so give a wood fence the material `trim`. Brick has one color for the whole model.
+- For horizontal boards, open rails or a flat top board, use thin `wall` fences with `z` from the bottom to the top of each board. A `column` needs numbers in `z`, not `"ground"`; use a `block`.
+- Stone or concrete steps that lead up from the sidewalk through an opening in a yard wall go with the wall, as their own flight apart from the porch steps. `block`s work best, because the smoothed ground can cover a `steps` part.
 - Leave the way to the front steps and the driveway open. A gate is a short fence of its own, named as a gate, shut or open as in the photo.
 - A fence often runs on out of the photo. Carry it to the likely corner or gate as a separate part, `"from": "guess"`, and say so in `unresolved`.
 - Only this lot's. Leave out a neighbor's fence, hedges and plants, and never guess a fence in a back yard. One there that the photo shows in part and the laser gives a line for may be drawn. If you cannot tell whose a side fence is, draw it when it stands on or inside the lot line.
 - If the photo shows none, add none.
+- A piece of wall only a few feet long that runs on into the neighbor's lot is better left out: alone it looks like a loose block.
 
 ## 6. The back of the house
 
