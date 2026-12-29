@@ -1,0 +1,397 @@
+diff --git a/medford/walk/green-plan.test.mjs b/medford/walk/green-plan.test.mjs
+new file mode 100644
+index 0000000..d858117
+--- /dev/null
++++ b/medford/walk/green-plan.test.mjs
+@@ -0,0 +1,54 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++import * as THREE from "../../viewer/node_modules/three/build/three.module.js";
++import {generateTrees} from "../../viewer/green.js";
++import {fit, lidarDbh, segmentGrid, standOff} from "./src/green-plan.mjs";
++
++test("standOff shifts an on-road crown perpendicular to the nearest street edge with inset", () => {
++  // Street runs north-south along x = 0; road spans x in [-10, 10].
++  const streets = segmentGrid([["way/1", [0, -1000, 0, 1000], false]]);
++  const blocked = (x) => Math.abs(x) <= 10;
++  const moved = standOff({x: 6, y: 20, w: 40}, blocked, streets);
++  assert.ok(moved);
++  assert.equal(moved.y, 20, "moves perpendicular to the north-south street");
++  assert.equal(moved.x, 12.5, "clears x = 10 at r = 5 (x = 11) and steps 1.5 ft past the edge");
++  assert.equal(moved.dist, 6.5);
++});
++
++test("standOff prefers soft ground over driveway/hard ground, falling back to hard ground when needed", () => {
++  const blocked = (x) => x >= -10 && x <= 10;
++  const prefer = (x) => blocked(x) || (x > 10 && x <= 15);
++  const soft = standOff({x: 8, y: 0, w: 40}, blocked, null, 20, prefer);
++  assert.ok(soft && soft.x > 15, "picks the soft ground past the driveway");
++  const hardOnly = standOff({x: 8, y: 0, w: 40}, blocked, null, 20, () => true);
++  assert.ok(hardOnly && hardOnly.x > 10 && hardOnly.x <= 15, "falls back to paved clear ground");
++});
++
++test("standOff returns null when no clear spot lies within maxDist", () => {
++  const moved = standOff({x: 0, y: 0, w: 30}, () => true, null, 15);
++  assert.equal(moved, null);
++});
++
++test("fit keeps mature tight-clearance crowns broad and lowers their crown base below 28 ft", () => {
++  const h = 62.6, w = 51.6, clear = 11.8, form = "vase";
++  const batch = generateTrees(THREE, [[0, 0, lidarDbh({w}), false, form, 0]], 0, false);
++  const res = fit({wood: batch.wood, leaves: batch.leaves}, () => ({x: 0, z: 0, y: 0, s: 1, h, w, form, clear}), () => 0);
++  const drawn = res.get(0);
++  assert.ok(drawn.w >= 0.75 * w, `expected width >= 75% of ${w}, got ${drawn.w}`);
++  assert.ok(drawn.base <= 16.5, `expected crown base <= 16.5 ft, got ${drawn.base}`);
++});
++
++test("fit applies trunk shift and crown lean while keeping the trunk base upright", () => {
++  const h = 50, w = 45, form = "rounded";
++  const batch = generateTrees(THREE, [[0, 0, lidarDbh({w}), false, form, 0]], 0, false);
++  fit({wood: batch.wood, leaves: batch.leaves}, () => ({x: 0, z: 0, y: 0, s: 1, h, w, form, clear: 20, shift: [10, 0], lean: [-10, 0]}), () => 0);
++  const P = batch.wood.pos;
++  let lowX = [], highX = [];
++  for (let i = 0; i < P.length; i += 3) {
++    if (P[i + 1] < 4) lowX.push(P[i]);
++    if (P[i + 1] > 32) highX.push(P[i]);
++  }
++  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
++  assert.ok(Math.abs(mean(lowX) - 10) < 1.5, `trunk base should stand near x=10, got ${mean(lowX)}`);
++  assert.ok(Math.abs(mean(highX)) < 5, `upper crown should lean back toward x=0, got ${mean(highX)}`);
++});
+diff --git a/medford/walk/src/green-plan.mjs b/medford/walk/src/green-plan.mjs
+index e06f715..ea7379e 100644
+--- a/medford/walk/src/green-plan.mjs
++++ b/medford/walk/src/green-plan.mjs
+@@ -319,6 +319,34 @@ export function dropReason(t, onRoad, onFoot = null) {
+   return t.lidarOnly ? "carriageway" : "city on carriageway";
+ }
+ 
++/**
++ * Find the nearest clear trunk position for a lidar-only crown whose recorded top falls on a road,
++ * sidewalk or other blocked ground. Searches perpendicular to the nearest street segment first, then
++ * radially, stepping a short inset past the edge when clear. Returns `{x, y, dist}` or null.
++ */
++export function standOff(t, blocked, streets = null, maxDist = Math.min(22, Math.max(8, 0.5 * (t.w || 20))), prefer = null) {
++  const seg = streets ? nearestSegment(streets, t.x, t.y, 80) : null;
++  const dirs = [];
++  if (seg) dirs.push([-seg[1], seg[0]], [seg[1], -seg[0]]);
++  for (let i = 0; i < 8; i++) {
++    const a = (i * Math.PI) / 4;
++    dirs.push([Math.cos(a), Math.sin(a)]);
++  }
++  const search = (reject) => {
++    for (let r = 1; r <= maxDist; r += 1) {
++      for (const [dx, dy] of dirs) {
++        const px = t.x + dx * r, py = t.y + dy * r;
++        if (reject(px, py)) continue;
++        // Step 1.5 ft past the curb/walk edge when still clear so the trunk is not flush on the edge.
++        const ix = px + dx * 1.5, iy = py + dy * 1.5;
++        return reject(ix, iy) ? {x: px, y: py, dist: r} : {x: ix, y: iy, dist: r + 1.5};
++      }
++    }
++    return null;
++  };
++  return (prefer && search(prefer)) || search(blocked);
++}
++
+ /** True when a disc of radius r at (x, y) touches none of the tests (each (x, y) -> boolean). */
+ export function clearOf(tests, x, y, r) {
+   const pts = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]];
+@@ -529,17 +557,18 @@ export function fit(batches, place, under) {
+     // branches stop at the wall instead of passing through it (at least 7 ft across).
+     const W0 = p.w > 0 ? p.w : 2 * R * (s < 1 ? Math.sqrt(s) / s : 1);
+     const tight = p.clear != null ? Math.max(7, 2 * p.clear + 3) : Infinity;
+-    // [round 4] A tall tree beside a house (40 ft and more) carries its crown over the roof, as such trees
+-    // do: its crown starts above the eaves (28 ft at most) and keeps at least 60% of its recorded width.
+-    const over = tight < W0 && H >= 40;
+-    const W = over ? Math.min(W0, Math.max(tight, 0.6 * W0)) : Math.min(W0, tight);
+-    const B = over ? Math.max(crownBase(H, p.form), Math.min(0.55 * H, 28)) : crownBase(H, p.form), up = (H - B) / Math.max(1, T - b);
++    const base = crownBase(H, p.form);
++    // Trees 30 ft and taller keep a fuller crown above porches/eaves instead of pinching into bare poles.
++    const over = tight < W0 && H >= 30;
++    const floor = H >= 30 ? 0.78 * W0 : 0.6 * W0;
++    const W = tight < W0 ? Math.min(W0, Math.max(tight, floor)) : W0;
++    const B = over ? Math.max(base, Math.min(0.32 * H, 16)) : base, up = (H - B) / Math.max(1, T - b);
+     // Card centres spread by kx and cards scaled by cf, so that centres plus card reach the width.
+-    // [round 4] Cards grow at most 1.45 times (they streaked when seen edge-on at 1.9); the spread does the rest.
+-    let kx = Math.min(3.2, Math.max(0.3, W / 2 / R)), cf = s;
++    // Subtract only part of the leaf-card overhang so wood branches still spread across the crown.
++    let kx = Math.min(3.2, Math.max(0.55, W / 2 / R)), cf = s;
+     for (let it = 0; it < 3; it++) {
+-      cf = s * Math.min(1.45, Math.max(0.55, Math.sqrt(kx * up))) * (p.h > 0 ? 1.12 : 1);
+-      kx = Math.min(3.2, Math.max(0.3, (W / 2 - cf * hc) / Math.max(1, rc * s)));
++      cf = s * Math.min(1.35, Math.max(0.6, Math.sqrt(kx * up))) * (p.h > 0 ? 1.08 : 1);
++      kx = Math.min(3.2, Math.max(0.55, (W / 2 - 0.45 * cf * hc) / Math.max(1, rc * s)));
+     }
+     sizes.set(rec, {p, s, b, T, B, H, kx, up, cf});
+     out.set(rec, {base: B, h: H, w: 2 * (kx * rc * s + cf * hc)});
+diff --git a/medford/walk/src/green.mjs b/medford/walk/src/green.mjs
+index bd8b9b3..d05ee43 100644
+--- a/medford/walk/src/green.mjs
++++ b/medford/walk/src/green.mjs
+@@ -28,7 +28,7 @@ import {tilesNear} from "./geo.mjs";
+ import {canopyLight} from "../../../viewer/avenue-verge.mjs";
+ import {finishNow} from "../../../viewer/slices.mjs";
+ import {edgeGrid} from "./streets.mjs";
+-import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
++import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, standOff, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+ import CITY from "./city.mjs";
+ 
+ const CANOPY = CITY.root + CITY.data + "/walk/green/canopy.json.gz";
+@@ -181,37 +181,45 @@ export function createGreen(ctx) {
+   function* build(x, y) {
+     const b = budget(), cast = shadows();
+     const chosen = chooseTrees(grid, x, y, b);
+-    // [round 4] A lidar crown whose top falls on the carriageway the Walk draws (fitted to the kerbs) is
+-    // not drawn: the lidar gives the crown top, not the trunk, and moving the tree would put a guessed
+-    // trunk on the ground. The row stays in canopy.json.gz and in the Geometry markers; stats count it.
++    // [round 4] A lidar crown whose top falls on the carriageway or sidewalk is set back to the nearest
++    // clear edge so its trunk stands off the pavement while its crown leans toward the recorded top.
++    // If no clear spot lies within half a crown width (capped at 22 ft), it is dropped (Geometry mode still shows it).
+     const road = carriageway(x, y, b.reach + 40);
++    const tiles = new Set(), rings = [], hard = [];
++    for (const w of tilesNear(x, y, b.reach + 60)) {
++      const t = ctx.W && ctx.W.tiles.get(w.key);
++      if (!t || !t.data || !t.data.b) continue;
++      tiles.add(w.key);
++      for (const bl of t.data.b) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
++      hard.push(...(t.data.v || [])); // mapped hard ground on private lots
++    }
++    const buildingAt = polygonTest(rings);
++    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
++    const hardGrid = edgeGrid(hard), hardAt = (px, py) => hardGrid.within(px * 10, py * 10) >= 0; // with holes: often a house and its beds
+     // A City tree is a record of where the trunk stands, so it stays even where the drawn carriageway
+     // (an illustration) runs over it; stats count those for the ground.
+-    let offRoad = 0, cityOnRoad = 0;
++    let offRoad = 0, shifted = 0, cityOnRoad = 0;
++    const shifts = new Map();
+     pathAt ??= polygonTest(hardGround(data.streets));
+     const onFoot = (px, py) => onWalk(px, py) || pathAt(px, py);
++    const blocked = (px, py) => road(px, py) || onFoot(px, py) || buildingAt(px, py);
++    const prefer = (px, py) => blocked(px, py) || driveAt(px, py) || hardAt(px, py);
+     const keep = p => {
+       const t = table[p[5]], why = dropReason(t, road, onFoot);
+       if (why === "city on carriageway") cityOnRoad++;
+       if (why !== "carriageway" && why !== "path") return true;
++      const moved = standOff(t, blocked, streetGrid, undefined, prefer);
++      if (moved) {
++        shifts.set(p[5], moved);
++        shifted++;
++        return true;
++      }
+       offRoad++;
+       return false;
+     };
+     const near = chosen.near.filter(keep), distant = chosen.distant.filter(keep);
+     yield;
+     const lawns = (data.streets && data.streets.lawns) || [];
+-    // [round 4] Shrubs along the street side of houses, on the planted strip by the foundation, from the
+-    // footprints of the tiles loaded so far (a tile that arrives later rebuilds the block).
+-    const tiles = new Set(), rings = [], hard = [];
+-    for (const w of tilesNear(x, y, b.shrubReach + 60)) {
+-      const t = ctx.W && ctx.W.tiles.get(w.key);
+-      if (!t || !t.data || !t.data.b) continue;
+-      tiles.add(w.key);
+-      for (const bl of t.data.b) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
+-      hard.push(...(t.data.v || [])); // mapped hard ground on private lots
+-    }
+-    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
+-    const hardGrid = edgeGrid(hard), hardAt = (px, py) => hardGrid.within(px * 10, py * 10) >= 0; // with holes: often a house and its beds
+     const front = (px, py, nx, ny) => {
+       const d0 = streetDistance(streetGrid, px, py, 90);
+       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
+@@ -246,9 +254,18 @@ export function createGreen(ctx) {
+       yield;
+     }
+     const base = record => {
+-      const t = table[record];
+-      return {x: t.x, z: -t.y, y: ground(t.x, t.y), s: t.lidarOnly ? 1 : youngScale(t.dbh > 0 ? t.dbh : UNRECORDED_DBH),
+-        h: t.h, w: t.w, form: t.form, clear: t.clear};
++      const t = table[record], sh = shifts.get(record);
++      const tx = sh ? sh.x : t.x, ty = sh ? sh.y : t.y;
++      let shift, lean;
++      if (sh) {
++        const dx = tx - t.x, dz = -(ty - t.y);
++        shift = [dx, dz];
++        const d = Math.hypot(dx, dz), cap = Math.min(16, 0.38 * (t.h || 35));
++        const f = d > cap ? cap / d : 1;
++        lean = [-dx * f, -dz * f];
++      }
++      return {x: t.x, z: -t.y, y: ground(tx, ty), s: t.lidarOnly ? 1 : youngScale(t.dbh > 0 ? t.dbh : UNRECORDED_DBH),
++        h: t.h, w: t.w, form: t.form, clear: t.clear, shift, lean};
+     };
+     // Each tree is fitted to its recorded height and crown width (lidar) or kept at its generated height
+     // with a lower crown; the stem below the crown is illustration.
+@@ -321,7 +338,10 @@ export function createGreen(ctx) {
+     // A soft dark foot under every near tree that has no pit: a mulch ring at a City tree in a lawn or
+     // verge, a contact shade at a lidar tree (illustration).
+     const pitted = new Set(pitList.map(p => p[0] + "," + p[1]));
+-    const foot = footMesh(near.map(p => table[p[5]]).filter(t => !pitted.has(t.x + "," + t.y)));
++    const foot = footMesh(near.map(p => {
++      const t = table[p[5]], sh = shifts.get(p[5]);
++      return sh ? {...t, x: sh.x, y: sh.y} : t;
++    }).filter(t => !pitted.has(t.x + "," + t.y)));
+     if (foot) g.add(foot);
+     const stakes = stakeMesh(near.map(p => table[p[5]]).filter(t => !t.lidarOnly && t.dbh > 0 && t.dbh <= 4));
+     if (stakes) g.add(stakes);
+@@ -330,8 +350,9 @@ export function createGreen(ctx) {
+     const wood = g.children.find(m => m.userData.kind === "trees" && !m.material.userData.crownSun && !m.userData.shrubs);
+     if (wood) {
+       wood.userData.trunks = near.map(p => {
+-        const t = table[p[5]], z = sizes.get(p[5]);
+-        return [t.x, -t.y, ground(t.x, t.y), z ? z.base : 8, p[5]];
++        const t = table[p[5]], sh = shifts.get(p[5]), z = sizes.get(p[5]);
++        const tx = sh ? sh.x : t.x, ty = sh ? sh.y : t.y;
++        return [tx, -ty, ground(tx, ty), z ? z.base : 8, p[5]];
+       });
+       wood.raycast = trunkRaycast;
+     }
+@@ -340,8 +361,8 @@ export function createGreen(ctx) {
+       yield;
+     }
+     const lidarDrawn = [...near, ...distant].filter(p => table[p[5]].lidar != null).length;
+-    return {tiles, group: g, pits: pits ? pits.geometry.index.count / 12 : 0, near: near.length, distant: distant.length, shrubs: shrubs.length, shadows: cast,
+-      far: far.reduce((a, m) => a + (m.material.userData.crownSun ? m.count : 0), 0), lidar: lidarDrawn, offRoad, cityOnRoad, stakes: stakes ? stakes.userData.count : 0};
++    return {tiles, shifts, group: g, pits: pits ? pits.geometry.index.count / 12 : 0, near: near.length, distant: distant.length, shrubs: shrubs.length, shadows: cast,
++      far: far.reduce((a, m) => a + (m.material.userData.crownSun ? m.count : 0), 0), lidar: lidarDrawn, offRoad, shifted, cityOnRoad, stakes: stakes ? stakes.userData.count : 0};
+   }
+ 
+   let footSheet = null;
+@@ -437,11 +458,16 @@ export function createGreen(ctx) {
+   }
+   function* farMesh(x, y, drawn) {
+     const f = ctx.phone() ? FAR.phone : FAR.desktop;
+-    // A lidar crown on the carriageway is left undrawn here too (class widths; the fitted roads are wider).
++    pathAt ??= polygonTest(hardGround(data.streets));
++    const onRoadFar = (px, py) => roadAt(px, py) && !onWalk(px, py);
++    const onFootFar = (px, py) => onWalk(px, py) || pathAt(px, py);
++    const farShifts = new Map();
+     const list = farTrees(grid, x, y, f.to, f.max, drawn).filter(t => {
+-      pathAt ??= polygonTest(hardGround(data.streets));
+-      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => onWalk(px, py) || pathAt(px, py));
+-      return why !== "carriageway" && why !== "path";
++      const why = dropReason(t, onRoadFar, onFootFar);
++      if (why !== "carriageway" && why !== "path") return true;
++      const moved = standOff(t, (px, py) => onRoadFar(px, py) || onFootFar(px, py), streetGrid);
++      if (moved) { farShifts.set(t.i, moved); return true; }
++      return false;
+     });
+     yield;
+     if (!list.length) return [];
+@@ -458,20 +484,21 @@ export function createGreen(ctx) {
+       const meshes = tmp.children.map(m => new THREE.InstancedMesh(m.geometry, m.material, list.length));
+       const [wood, leaves] = meshes[0].material.userData.crownSun ? [meshes[1], meshes[0]] : meshes;
+       for (let n = 0; n < list.length; n++) {
+-        const t = list[n], h = t.h || 38, w = t.w || 28, hash = ((t.i * 2654435761) >>> 0) / 4294967296;
++        const t = list[n], sh = farShifts.get(t.i), tx = sh ? sh.x : t.x, ty = sh ? sh.y : t.y;
++        const h = t.h || 38, w = t.w || 28, hash = ((t.i * 2654435761) >>> 0) / 4294967296;
+         // The crown fills crownBase..h (lidar) and its width; the trunk runs up into it.
+         const base = Math.min(13, Math.max(4.5, (k.cone ? 0.12 : 0.26) * h));
+-        const sy = (h - base) / (k.y1 - k.y0), sxz = w / k.w, gy = data.terrain.surface(t.x, t.y);
++        const sy = (h - base) / (k.y1 - k.y0), sxz = w / k.w, gy = data.terrain.surface(tx, ty);
+         q.setFromAxisAngle(yAxis, hash * 6.283);
+         v.set(-k.cx * sxz, 0, -k.cz * sxz).applyQuaternion(q);
+-        v.x += t.x; v.z -= t.y; v.y = gy + base - k.y0 * sy;
++        v.x += tx; v.z -= ty; v.y = gy + base - k.y0 * sy;
+         mat.compose(v, q, sc.set(sxz, sy, sxz));
+         leaves.setMatrixAt(n, mat);
+         if (wood) {
+           // The stem: from the ground to the middle of the crown, a little thicker for a wider crown.
+-          const tw = Math.min(1.5, Math.max(0.7, sxz)), ty = (base + (h - base) * 0.45) / ((k.y0 + k.y1) / 2);
+-          v.set(t.x - k.cx * tw, gy, -t.y - k.cz * tw);
+-          mat.compose(v, q, sc.set(tw, ty, tw));
++          const tw = Math.min(1.5, Math.max(0.7, sxz)), ty2 = (base + (h - base) * 0.45) / ((k.y0 + k.y1) / 2);
++          v.set(tx - k.cx * tw, gy, -ty - k.cz * tw);
++          mat.compose(v, q, sc.set(tw, ty2, tw));
+           wood.setMatrixAt(n, mat);
+         }
+         // Each crown its own tone, as near (green-plan fit): a little lighter or darker, warmer or cooler.
+@@ -546,14 +573,16 @@ export function createGreen(ctx) {
+   // so one tap shows one card, with the inspector's close button.
+   function inspect(hit) {
+     if (!block || hit.object.userData.kind !== "trees" || !hit.object.userData.treeRanges) return null;
+-    const t = record(recordAt(hit.faceIndex, hit.object.userData.treeRanges));
++    const idx = recordAt(hit.faceIndex, hit.object.userData.treeRanges), t = record(idx);
+     if (!t) return null;
+     const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+     const flown = (canopyDoc && canopyDoc.flown || []).join(", ");
+     const sized = t.height ? `<p>USGS 3DEP lidar, flown ${esc(flown)} (leaf off): crown top ${esc(t.height)} ft above the ground, ` +
+       `crown about ${esc(t.crown)} ft across, as detected.</p>` : "";
++    const sh = block.shifts && block.shifts.get(idx);
++    const movedNote = sh ? ` Trunk shifted ${Math.round(sh.dist)} ft to the nearest clear edge because lidar records the crown top, not the trunk.` : "";
+     if (t.lidar === true) return {selected: {lidar: [Math.round(t.x), Math.round(t.y)]}, html: `<h2>${esc(t.name)}</h2>` + sized +
+-      `<p>${data.trees && data.trees.length ? "Not in the City tree inventory. " : ""}Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.</p>`};
++      `<p>${data.trees && data.trees.length ? "Not in the City tree inventory. " : ""}Illustration: the species is unknown, so the trunk, branches and leaves follow a ${esc(t.habit)} habit.${movedNote}</p>`};
+     return {selected: {tree: t.id}, html: `<h2>${esc(t.name)}</h2>` +
+       `<p>City of ${CITY.name} tree inventory, object ${esc(t.id)}. ` +
+       (t.dbh > 0 ? `Trunk diameter at breast height: ${esc(t.dbh)} in, as recorded.` : "Trunk diameter not recorded; drawn at 11 in.") +
+@@ -630,7 +659,7 @@ export function createGreen(ctx) {
+         compiling = false;
+         if (job !== done) return release(value.group);
+         const old = block;
+-        block = {x: done.x, y: done.y, group: value.group, tiles: value.tiles};
++        block = {x: done.x, y: done.y, group: value.group, tiles: value.tiles, shifts: value.shifts};
+         ctx.world.add(value.group);
+         if (old) release(old.group);
+         finish(done, value);
+@@ -649,15 +678,15 @@ export function createGreen(ctx) {
+     stats = {x: done.x, y: done.y, warmMs, pits: value.pits, near: value.near, distant: value.distant, shrubs: value.shrubs,
+       shadows: value.shadows, wallMs: Math.round(performance.now() - done.t0), workMs: Math.round(done.work),
+       triangles: value.group.children.reduce((a, m) => a + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * (m.count || 1), 0),
+-      far: value.far, lidar: value.lidar, stakes: value.stakes, offRoad: value.offRoad, cityOnRoad: value.cityOnRoad};
++      far: value.far, lidar: value.lidar, stakes: value.stakes, offRoad: value.offRoad, shifted: value.shifted, cityOnRoad: value.cityOnRoad};
+     job = null;
+     ctx.emit("green", stats);
+   }
+ 
+-  // [round 4] A building tile near the block that arrives after it was built brings its foundation shrubs.
++  // [round 4] A building tile near the block that arrives after it was built brings footprints and foundation shrubs.
+   ctx.on("tile", key => {
+     if (!block || block.stale || !block.tiles || block.tiles.has(key)) return;
+-    if (tilesNear(block.x, block.y, budget().shrubReach + 60).some(w => w.key === key)) block.stale = true;
++    if (tilesNear(block.x, block.y, budget().reach + 60).some(w => w.key === key)) block.stale = true;
+   });
+   ctx.on("layers", () => {
+     drop();
+diff --git a/viewer/green.js b/viewer/green.js
+index 1170e94..3db2adf 100644
+--- a/viewer/green.js
++++ b/viewer/green.js
+@@ -468,13 +468,13 @@ function treeGeometry(T, curb, castShadows) {
+     limb(trunk, widths, 12, r, true);
+     if (form === "cone") return conifer();
+     const bearing = r() * TAU;
+-    const branchCount = d > 20 ? 8 : d > 11 ? 7 : 5;
++    const branchCount = d > 22 ? 10 : d > 14 ? 8 : d > 9 ? 7 : 5;
+     for (let i = 0; i < branchCount; i++) {
+       const a = bearing + 2.4 * i + (r() - 0.5) * 0.7;
+       const f = i / branchCount;
+       const start = trunk[5 + Math.round(5 * f)];
+       const fork = pt(
+-        x + sx * 0.45 + Math.sin(a) * size * 0.39,
++        x + sx * 0.45 + Math.sin(a) * size * 0.48,
+         bottom - 1.9 + size * (f * 0.87 + r() * 0.24),
+         z + sz * 0.45 + Math.cos(a) * size * 0.39,
+       );
+@@ -497,10 +497,10 @@ function treeGeometry(T, curb, castShadows) {
+         7,
+         r,
+       );
+-      const count = d > 10 ? 3 : 2;
++      const count = d > 22 ? 4 : d > 10 ? 3 : 2;
+       for (let j = 0; j < count; j++) {
+         const az = a + (j - (count - 1) / 2) * 0.56 + (r() - 0.5) * 0.31;
+-        const outward = j === 0 ? 0.83 : j === 1 ? 0.68 : 0.49;
++        const outward = j === 0 ? 0.92 : j === 1 ? 0.76 : j === 2 ? 0.58 : 0.44;
+         const v = outward * (0.86 + 0.26 * r()) * size;
+         const top = bottom + size * (0.41 + f * 0.81 + j * 0.27 + (r() - 0.5) * 0.26);
+         const end = pt(x + sx + Math.sin(az) * v, top, z + sz + Math.cos(az) * v);
+@@ -558,7 +558,7 @@ function treeGeometry(T, curb, castShadows) {
+       }
+     }
+     // Inner crown and uppermost shoots fill the gaps without a solid shell.
+-    for (let k = 0; k < 14; k++) {
++    for (let k = 0; k < (d > 16 ? 20 : 14); k++) {
+       const a = bearing + k * 2.4;
+       const c = pt(
+         x + sx + Math.sin(a) * size * 0.21,
