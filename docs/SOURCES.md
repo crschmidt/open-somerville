@@ -11,6 +11,7 @@ Checked December 28, 2026. Public downloads only, with no sign-in or key. Digest
 | More building outlines | MassGIS | May 20, 2026 | 14,606 in Somerville, of which 80 are used. 186 more in the file are counted in Medford, Cambridge or Boston | Use limit "None" |
 | Town boundary | MassGIS | April 15, 2024 | 1 | Not a legal line |
 | Zoning districts | City of Somerville | April 4, 2025, amended through December 12, 2024 | 1,469 | Public Domain |
+| Paved ground on private lots (Walk) | City of Somerville, [Imperviousness Appeals Layers](https://services7.arcgis.com/Tco18eJkayyK2DZU/arcgis/rest/services/Imperviousness_Appeals_Layers/FeatureServer) | Last edited July 16, 2025. The date of the photos behind it is not stated | 53,575 polygons, made into 17,458 pieces | None stated. This project treats City data as public domain |
 | Laser scan | USGS | Flown spring 2021 | 235,202,539 points read for heights. Tree crowns: 24,199 | Public domain |
 | Streets, sidewalks, crossings, signals, shop names, parks, water (Walk) | OpenStreetMap contributors | December 28, 2026, 18:23 UTC | 36,290 elements | [Open Database License](https://www.openstreetmap.org/copyright). Credit required, and a database made from it must stay open |
 | Ground height (Walk) | USGS 3DEP | Fetched December 28, 2026 | -10.0 to 146.4 ft, a point every 25 ft | Public domain |
@@ -30,7 +31,7 @@ The OpenStreetMap query is [city/somerville.overpassql](../city/somerville.overp
 | City open space | files dated June 16, 2022 | 90 | Public Domain |
 | City limits | files dated September 20, 2023 | 1 | Public Domain |
 | City 1 ft contours, wards, fire stations, parking meters | listed on [data.somervillema.gov](https://data.somervillema.gov), not downloaded | not counted | Listed as Public Domain |
-| City impervious surfaces | listed there, not downloaded | not counted | No license stated |
+| City impervious surfaces, the older raster | [July 17, 2020](https://data.somervillema.gov/d/yswj-3fdd), from 2017 and 2019 photos | 1 ft cells | "Public data, no access constraints" |
 | Permits, crashes, 311 | listed there, not downloaded | not counted | Mostly Open Database License. Read each one for personal details first |
 
 The City states its terms. That is the main difference from [Medford's audit](https://www.openmedford.org/docs/medford/AUDIT.md), where 19 of 46 sources wait on an answer about reuse.
@@ -45,6 +46,7 @@ The City states its terms. That is the main difference from [Medford's audit](ht
 - **In the Walk, windows, wall finishes, colors, roofs, cars and people are illustration.** So are the lettering and sign boards on shops. The shop names are OpenStreetMap's and can be out of date. The Display panel lists what is drawn and not recorded, and Geometry mode shows only records.
 - **A building model is illustration too.** It replaces the drawn front in the Walk's Illustrated mode only. Its card says which parts were measured, read from a photo or guessed. A model must match its building's row and ID and cover at least 70% of its outline. That does not catch a model turned back to front, so look at each one. It stands at its surveyed height.
 - **The assessor photos behind the building models are public government records, not subject to rights restrictions.** That is this project's position. The site that serves them carries a general "All rights reserved" notice and gives no terms for the photos. The project publishes the models and links to the photos. It does not publish the photos themselves, because they can show people and license plates.
+- **Paved ground is the City's map of hard surfaces, less the buildings.** The City draws roofs, driveways, walks and patios as one shape, so the Walk cannot say which is a driveway, and its asphalt is illustration. [tools/paving.py](../tools/paving.py) takes out the building outlines, drops pieces under 60 square feet and strips under 3 ft wide, and moves edges up to 0.8 ft to smooth them. The layer stops at the lot line. In Illustrated mode a paved front 7 ft wide or more is carried on to a sidewalk within 16 ft, which is a guess. Geometry mode stops at the lot line. Some recent buildings are missing from the layer, such as 21 Eastman Rd, so the ground around them can be old too. Lots with a commercial or industrial use are still paved whole, by use.
 - **Bridges and Green Line viaducts are drawn at ground level.** No deck heights were read. Within 120 ft of a mapped bridge the ground is smoothed, so a street dips a little where it should cross level. Transit paths are approximate.
 - **The Red Line is underground here.** Davis station and its departures are shown, with no train or track.
 - **Tree crowns come from a leaf-off scan in 2021.** Trees planted or cut since are wrong, and no species is known.

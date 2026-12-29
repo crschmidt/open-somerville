@@ -1,7 +1,7 @@
 """Build the Walk: its street, ground and transit data, then the tiles and the page in walk/.
 
     python3 tools/walk.py --fetch     # once: the ground raster (the other downloads are in docs/SOURCES.md)
-    python3 tools/walk.py --data      # data/osm/, data/layers/ and the shop names, from sources/
+    python3 tools/walk.py --data      # data/osm/, data/layers/, data/paving.json.gz and the shop names, from sources/
     python3 tools/walk.py             # the tiles, models and page, from what is checked in
     python3 tools/walk.py --models    # only the finished building models and base shapes, after a change in models/
     python3 tools/walk.py --page      # only the page, after a change to city/walk.json
@@ -24,6 +24,7 @@ from engine import ENGINE, ROOT, load  # noqa: E402
 sys.path.insert(1, str(ROOT / "models"))
 import shape_tiles  # noqa: E402
 import outlines  # noqa: E402
+import paving  # noqa: E402
 
 CITY = json.loads((ROOT / "city/walk.json").read_text())
 RASTER = ROOT / "sources/terrain/dem.bsq"
@@ -44,6 +45,7 @@ def settings():
     sources.OSM_PLACES = tuple((key, name, [(kind, n)]) for key, name, kind, n in CITY["places"])
     walk.TOWN, walk.DATA, walk.OUT = "somerville", CITY["data"], ROOT / "data/walk"
     walk.HEIGHTS = "data/walk/heights.csv"
+    walk.PAVING = "data/paving.json.gz"
     walk.START = dict(place=CITY["start"]["key"], heading_deg=CITY["heading"], eye_ft=5.5)
 
 
@@ -136,7 +138,8 @@ def page():
     start, end = text.index("Structures are drawn from MassGIS outlines."), text.index("Transit lines and stations are approximate.")
     text = text[:start] + ("Structures are drawn from the City's 2024 outlines, with some from MassGIS. Heights were measured from the 2021 USGS "
                            "laser scan, so a newer building has no height or a wrong one. A street or path that is not drawn is not mapped, which says "
-                           "nothing about the ground. Tree crowns were found in the same scan. ") + text[end:]
+                           "nothing about the ground. Paved ground on private lots is the City's map of hard surfaces, which does not say "
+                           "what each one is and can be years old. Tree crowns were found in the same scan. ") + text[end:]
     sub('href="README.md"', 'href="../docs/SOURCES.md"')
     sub("../home/mark.svg", "data:,")
     sub("City of Medford layers", "City of Somerville layers")
@@ -147,7 +150,7 @@ def page():
     for folder in ("audio/sfx", "tour/traffic"):
         shutil.copytree(ENGINE / folder, out / "assets" / folder, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("*.py", "*.mjs"))
-    keep = {k: CITY[k] for k in ("key", "name", "root", "assets", "data", "origin", "start", "map", "mapName", "cityLayers", "outlines", "tunnels", "views")}
+    keep = {k: CITY[k] for k in ("key", "name", "root", "assets", "data", "origin", "start", "map", "mapName", "cityLayers", "outlines", "paving", "tunnels", "views")}
     subprocess.run(["node", str(ROOT / "tools/bundle_walk.mjs"), str(ENGINE), str(out / "app.js"), json.dumps(keep)], check=True)
     digest = hashlib.sha256((out / "app.js").read_bytes()).hexdigest()[:12]
     head, tail = text.split("app.js?v=", 1)
@@ -170,6 +173,7 @@ def main():
         print("== streets", flush=True)
         osm.build()
         ground_and_transit()
+        paving.data()
         signs.OUT.parent.mkdir(parents=True, exist_ok=True)
         signs.main([])
         return

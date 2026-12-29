@@ -49,6 +49,11 @@ def walk(footprints, heights):
     known = {f["source_row"]: float(f["height_ft"]) for f in footprints if f["height_ft"]}
     assert drawn.keys() == known.keys() and len(drawn) == manifest["heights"]["count"] == heights
     assert all(abs(drawn[k] - known[k]) < 0.06 for k in known), "the Walk's heights differ from footprints.csv"
+    with gzip.open(DATA / "paving.json.gz") as stream:
+        paving = json.load(stream)
+    layer = next(x for x in json.loads((ROOT / "city/layers.json").read_text()) if x["name"] == "ImperviousSurface")
+    assert paving["sha256"] == layer["sha256"], "data/paving.json.gz is from another edition. Run tools/paving.py --data"
+    assert manifest["paving"]["count"] == sum(map(len, paving["tiles"].values())) > 0
     with gzip.open(DATA / "walk/green/canopy.json.gz") as stream:
         canopy = json.load(stream)
     assert not canopy["missing"] and canopy["origin"] == manifest["origin"]

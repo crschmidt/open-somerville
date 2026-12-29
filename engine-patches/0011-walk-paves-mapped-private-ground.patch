@@ -1,0 +1,404 @@
+diff --git a/medford/walk/src/data.mjs b/medford/walk/src/data.mjs
+index a4f8846..99584bd 100644
+--- a/medford/walk/src/data.mjs
++++ b/medford/walk/src/data.mjs
+@@ -7,7 +7,7 @@
+ //   data.load()                   manifest and terrain; sets data.manifest, data.terrain, data.viewerTerrain
+ //   data.loadLayers(city)         every layer; sets data.layers, data.items, data.heights, data.trees,
+ //                                 data.stations, data.boundary, data.streets and data.nav
+-//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts}
++//   data.walkTile(key)            Promise of a walk tile {tile, b: structures, p: parcel parts, v: paved ground, if mapped}
+ //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
+ //   data.radius(mode)             loading radius in feet
+ import {createNavigator} from "../../../viewer/navigation.mjs";
+diff --git a/medford/walk/src/green.mjs b/medford/walk/src/green.mjs
+index 2e4b2bf..bd8b9b3 100644
+--- a/medford/walk/src/green.mjs
++++ b/medford/walk/src/green.mjs
+@@ -27,6 +27,7 @@ import {generateTreeSteps, greenery} from "../../../viewer/green.js";
+ import {tilesNear} from "./geo.mjs";
+ import {canopyLight} from "../../../viewer/avenue-verge.mjs";
+ import {finishNow} from "../../../viewer/slices.mjs";
++import {edgeGrid} from "./streets.mjs";
+ import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+ import CITY from "./city.mjs";
+ 
+@@ -201,22 +202,24 @@ export function createGreen(ctx) {
+     const lawns = (data.streets && data.streets.lawns) || [];
+     // [round 4] Shrubs along the street side of houses, on the planted strip by the foundation, from the
+     // footprints of the tiles loaded so far (a tile that arrives later rebuilds the block).
+-    const tiles = new Set(), rings = [];
++    const tiles = new Set(), rings = [], hard = [];
+     for (const w of tilesNear(x, y, b.shrubReach + 60)) {
+       const t = ctx.W && ctx.W.tiles.get(w.key);
+       if (!t || !t.data || !t.data.b) continue;
+       tiles.add(w.key);
+       for (const bl of t.data.b) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
++      hard.push(...(t.data.v || [])); // mapped hard ground on private lots
+     }
+     driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
++    const hardGrid = edgeGrid(hard), hardAt = (px, py) => hardGrid.within(px * 10, py * 10) >= 0; // with holes: often a house and its beds
+     const front = (px, py, nx, ny) => {
+       const d0 = streetDistance(streetGrid, px, py, 90);
+       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
+-      return !road(px, py) && !onWalk(px, py) && !driveAt(px, py);
++      return !road(px, py) && !onWalk(px, py) && !driveAt(px, py) && !hardAt(px, py);
+     };
+     const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
+       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
+-      .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2))
++      .filter(s => clearOf([road, onWalk, pathAt, driveAt, hardAt], s[1], -s[2], s[3] / 2))
+       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
+     const parts = {wood: [], leaves: [], shadows: []}, bush = {leaves: [], shadows: []};
+     const add = (into, out) => {
+diff --git a/medford/walk/src/ground.mjs b/medford/walk/src/ground.mjs
+index 1faf827..6a006f0 100644
+--- a/medford/walk/src/ground.mjs
++++ b/medford/walk/src/ground.mjs
+@@ -95,6 +95,57 @@ export function crumb(ring, lot) {
+   return true;
+ }
+ 
++/**
++ * Where mapped hard ground meets its lot line across from a sidewalk, the strip between them is paved too, so a
++ * driveway reaches the walk. The record stops at the lot line, so this is illustration. `hard` are polygons in tenths of a
++ * foot, `lots` and `walks` edgeGrids. A front under CROSS_MIN_FT wide (a front walk, a scrap) or with no sidewalk within
++ * CROSS_FT is left alone. Returns counter-clockwise quads.
++ */
++export const CROSS_MIN_FT = 7, CROSS_FT = 16;
++export function* carryToWalk(hard, lots, walks) {
++  const out = [];
++  let work = 0;
++  for (const poly of hard) {
++    const ring = poly[0], n = ring.length / 2, sgn = ringArea(ring) > 0 ? 1 : -1, edges = [];
++    for (let i = 0; i < n; i++) {
++      const j = (i + 1) % n, ax = ring[2 * i], ay = ring[2 * i + 1], bx = ring[2 * j], by = ring[2 * j + 1];
++      const len = Math.hypot(bx - ax, by - ay), nx = (sgn * (by - ay)) / (len || 1), ny = (-sgn * (bx - ax)) / (len || 1);
++      const mx = (ax + bx) / 2, my = (ay + by) / 2;
++      if (++work % 200 === 0) yield;
++      edges.push(len >= 5 && lots.within(mx - nx * 15, my - ny * 15) >= 0 && lots.within(mx + nx * 15, my + ny * 15) < 0 &&
++        walks.within(mx, my) < 0 && walks.ray(mx, my, nx, ny, CROSS_FT * 10) < Infinity ? {ax, ay, bx, by, len, nx, ny} : null);
++    }
++    // Neighbouring edges that face the same way are one front.
++    const joined = (a, b) => a && b && a.nx * b.nx + a.ny * b.ny > 0.9;
++    let start = edges.findIndex((e, i) => e && !joined(edges[(i + n - 1) % n], e));
++    if (start < 0) continue;
++    for (let k = 0, front = []; k <= n; k++) {
++      const e = k < n ? edges[(start + k) % n] : null;
++      if (front.length && !joined(front[front.length - 1], e)) {
++        if (front.reduce((s, f) => s + f.len, 0) >= CROSS_MIN_FT * 10)
++          for (const f of front) {
++            const parts = Math.ceil(f.len / 40), at = [];
++            for (let s = 0; s <= parts; s++) {
++              const x = f.ax + ((f.bx - f.ax) * s) / parts, y = f.ay + ((f.by - f.ay) * s) / parts;
++              at.push([x, y, walks.within(x, y) >= 0 ? 0 : walks.ray(x, y, f.nx, f.ny, CROSS_FT * 10)]);
++            }
++            for (let s = 0; s < parts; s++) {
++              const [px, py, d] = at[s], [qx, qy, g] = at[s + 1];
++              if (d === Infinity || g === Infinity) continue;
++              // From just inside the lot to just under the walk, which lies higher.
++              const q = [px - f.nx * 3, py - f.ny * 3, qx - f.nx * 3, qy - f.ny * 3,
++                qx + f.nx * (g + 8), qy + f.ny * (g + 8), px + f.nx * (d + 8), py + f.ny * (d + 8)].map(Math.round);
++              out.push(ringArea(q) > 0 ? [q] : [[q[6], q[7], q[4], q[5], q[2], q[3], q[0], q[1]]]);
++            }
++          }
++        front = [];
++      }
++      if (e) front.push(e);
++    }
++  }
++  return out;
++}
++
+ const boxes = new WeakMap();
+ function near(items, x, y, r, draw) {
+   if (!items.length) return;
+@@ -139,7 +190,7 @@ export function createGround(ctx) {
+   // asphalt, concrete), and leaves out the parcel lines the block does not draw, so the ground does not
+   // change colour where the block ends.
+   const FAR = {"osm:parks": "#668748", "city:parks-rec": "#668748", "city:open-space": "#62834a", "city:cemeteries": "#6b8a4e",
+-    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:driveways": "#5b5d61", "city:sidewalks": "#b7b1a4",
++    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:driveways": "#5b5d61", "lot:paving": "#5b5d61", "city:sidewalks": "#b7b1a4",
+     "osm:sidewalks": "#b7b1a4", "osm:paths": "#8f8a80", "osm:crossings-line": "#dcd8cc"};
+   let far = null;
+   const farStyle = st => {
+@@ -155,8 +206,9 @@ export function createGround(ctx) {
+     const res = RES[t.level][ctx.phone() ? 1 : 0];
+     const canvas = document.createElement("canvas");
+     canvas.width = canvas.height = res;
++    const items = t.data.v ? [...t.items, ...t.data.v.map(g => ({layer: "lot:paving", f: {g}}))] : t.items;
+     const paintStyle = t.level === 3 ? {...st, passes: []} : illustrated ? farStyle(st) : st;
+-    const drawn = paintTile(canvas.getContext("2d"), res, t.i, t.j, t.items, t.data.p, paintStyle);
++    const drawn = paintTile(canvas.getContext("2d"), res, t.i, t.j, items, t.data.p, paintStyle);
+     const tex = new THREE.CanvasTexture(canvas);
+     tex.colorSpace = THREE.SRGBColorSpace;
+     tex.anisotropy = maxAniso;
+@@ -179,12 +231,14 @@ export function createGround(ctx) {
+       return [[l, s, e, n], rings];
+     }));
+     parcels.set(t.key, t.data.p);
++    pavings.set(t.key, t.data.v || []);
+     group.userData.dispose = () => {
+       footprints.delete(t.key);
+       parcels.delete(t.key);
++      pavings.delete(t.key);
+     };
+     if (t.level === 3) {
+-      const d = drapeTile(t.i, t.j, t.items, t.data.p, st, data.terrain, triangulate, toRGBA);
++      const d = drapeTile(t.i, t.j, items, t.data.p, st, data.terrain, triangulate, toRGBA);
+       for (const m of overlayMeshes(THREE, d, st, [t.i, t.j])) group.add(m);
+       ground.userData.painted = d.passes;
+     }
+@@ -195,7 +249,7 @@ export function createGround(ctx) {
+ 
+   // Footprint rings of loaded tiles, for the contact shade along walls, and the parts of parcels whose
+   // assessed use is commercial or industrial (data/medford/walk/ground/parcel-ground.json), paved as lots.
+-  const footprints = new Map(), parcels = new Map();
++  const footprints = new Map(), parcels = new Map(), pavings = new Map(); // pavings: mapped hard ground on private lots
+   let pavedLots = new Set();
+   fetch(CITY.root + CITY.data + "/walk/ground/parcel-ground.json").then(r => (r.ok ? r.json() : {paved: []}))
+     .then(d => (pavedLots = new Set(d.paved))).catch(() => {}).finally(() => (lotsLoaded = true));
+@@ -363,6 +417,7 @@ export function createGround(ctx) {
+       return {src, cut: yield* offRoadSteps(src, cutters, 500, 4000, toTriangles)};
+     };
+     const yardCut = yield* trim(yards), lotCut = yield* trim(lots), lawnCut = yield* trim(s.lawns);
++    const hard = [...pavings.values()].flat(), hardCut = yield* trim(hard);
+     // Each yard a slightly different green (mowing, shade, care), so lot lines read on the lawn.
+     const greens = [0xffffff, 0xf1f6e4, 0xe6eed8, 0xfaf4e2, 0xdfe8d0, 0xf6f0dc].map(c => new THREE.Color(c));
+     const yardTint = p => greens[(p[0][0] * 7 + p[0][1] * 13 >>> 0) % greens.length];
+@@ -384,6 +439,13 @@ export function createGround(ctx) {
+     }
+     yield* lay(lotCut.cut.map(c => c.poly), road, 0.3);
+     yield* lay(lawnCut.cut.map(c => c.poly), grass, 0.31);
++    // Mapped hard ground on private lots (driveways, walks and patios; the record does not say which). Its place is the
++    // record's, and the asphalt is illustration.
++    yield* lay(hardCut.cut.map(c => c.poly), road, 0.335);
++    if (hardCut.src.length) {
++      const across = yield* carryToWalk(hardCut.src, edgeGrid(nearOf([...yards, ...lots])), edgeGrid(nearOf(s.walks)));
++      yield* lay((yield* offRoadSteps(across, cutters, 500, 4000, toTriangles)).map(c => c.poly), road, 0.335);
++    }
+     yield* waterways();
+     yield;
+     yield* lay(roads, road, 0);
+@@ -433,6 +495,7 @@ export function createGround(ctx) {
+     // Around buildings: on paved lots a 4 ft concrete apron with a kerb (cars stop short of the walls);
+     // in yards a 2 ft mulch bed along the foundation. Both illustration.
+     const lotGrid = lots.length ? edgeGrid(lots) : null, driveGrid = s.driveGrid, mulch = new THREE.Color(0x8a6a50);
++    const hardGrid = hardCut.src.length ? edgeGrid(hardCut.src) : null;
+     const paved = (px, py) => (lotGrid && lotGrid.within(px, py) >= 0) || (driveGrid && driveGrid.within(px, py) >= 0);
+     const aprons = [];
+     for (const ring of walls(x, y, Math.min(r, 320))) {
+@@ -445,6 +508,11 @@ export function createGround(ctx) {
+         // Paved beside this wall (a lot or a driveway 6 ft out): a concrete apron and kerb; else a mulch bed.
+         const q = quads[i][0], mx = (q[4] + q[6]) / 2, my = (q[5] + q[7]) / 2, ix = (q[0] + q[2]) / 2, iy = (q[1] + q[3]) / 2;
+         const onLot = paved(ix + (mx - ix) * 1.5, iy + (my - iy) * 1.5);
++        // Mapped hard ground runs to the wall: neither a bed nor a kerbed apron.
++        if (!onLot && hardGrid && [0.25, 0.5, 1].some(k => hardGrid.within(ix + (mx - ix) * k, iy + (my - iy) * k) >= 0)) {
++          if (run) aprons.push(run), (run = null);
++          continue;
++        }
+         walk.kind = onLot ? KIND.concrete : KIND.earth;
+         walk.plane(onLot ? quads[i] : [[q[0], q[1], q[2], q[3], (q[2] + q[4]) >> 1, (q[3] + q[5]) >> 1, (q[0] + q[6]) >> 1, (q[1] + q[7]) >> 1]],
+           onLot ? 0.39 : 0.3, onLot ? white : mulch);
+@@ -517,7 +585,8 @@ export function createGround(ctx) {
+     poolWater.mount(g, "Swimming pools");
+     const label = {
+       "Lawns and parks": "lawn texture on mapped parks and open space; yards on private parcels and unmapped ground drawn as lawn",
+-      "Roads and driveways": "asphalt texture; " + s.illustration.roads + (s.illustration.noCity ? "" : "; asphalt under City paint") + "; commercial and industrial lots paved by assessed use",
++      "Roads and driveways": "asphalt texture; " + s.illustration.roads + (s.illustration.noCity ? "" : "; asphalt under City paint") + "; commercial and industrial lots paved by assessed use" +
++        (data.manifest.paving ? "; asphalt on mapped hard ground of private lots, carried across to the sidewalk where a wide front faces one" : ""),
+       "Sidewalks and paths": "paving texture" + (s.illustration.walks ? "; " + s.illustration.walks : "") + "; " + s.illustration.footpaths +
+         (s.illustration.finish ? "; " + s.illustration.finish : ""),
+       "Kerbs, paint and water": (s.illustration.curbs ? s.illustration.curbs + " and kerb height; " : "") + s.illustration.markings +
+diff --git a/medford/walk/src/style.mjs b/medford/walk/src/style.mjs
+index e24230f..849c75b 100644
+--- a/medford/walk/src/style.mjs
++++ b/medford/walk/src/style.mjs
+@@ -10,6 +10,7 @@ export const SOURCES = {
+   OSM: "(c) OpenStreetMap contributors",
+   MBTA: "MBTA schedule feed (approximate)",
+   USGS: "USGS 3DEP terrain",
++  Paving: `Paved ground on private lots: ${CITY.paving || "not mapped"}`,
+ };
+ 
+ // OpenStreetMap street classes, widest first. Widths are illustration: OpenStreetMap rarely maps them.
+@@ -45,6 +46,7 @@ const GEOMETRY = {
+     {layer: "city:ponds", kind: "fill", color: "#7cbfc0", source: "City"},
+     {layer: "city:mystic-river", kind: "fill", color: "#7cbfc0", source: "City"},
+     {layer: "city:streams", kind: "line", color: "#4fa7a8", width: 3, source: "City"},
++    {layer: "lot:paving", kind: "fill", color: "#b9b3c9", source: "Paving"},
+     {layer: "city:driveways", kind: "fill", color: "#a9d4d0", source: "City"},
+     {layer: "city:sidewalks", kind: "fill", color: "#6fbab4", source: "City"},
+     {layer: "city:bridges", kind: "fill", color: "#0d4f6b88", source: "City"},
+@@ -88,6 +90,7 @@ const ILLUSTRATED = {
+     {layer: "osm:water-line", kind: "line", color: "#7fa9c2", width: 4, source: "OSM", illustration: "water colour"},
+     {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: isRoad, source: "OSM",
+       illustration: "street width (class default where OpenStreetMap maps none)"},
++    {layer: "lot:paving", kind: "fill", color: "#8b8a87", source: "Paving", illustration: "paving colour"},
+     {layer: "city:driveways", kind: "fill", color: "#9c9890", source: "City", illustration: "paving colour"},
+     {layer: "city:sidewalks", kind: "fill", color: "#cfcbc2", raise: 0.5, source: "City",
+       illustration: "paving colour and kerb height"},
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+index 8197f44..9c44ead 100644
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -552,6 +552,7 @@ export function createUI(ctx) {
+     key.innerHTML = `<b>Records only</b>` +
+       sw(st.building.wall, data.manifest.heights ? "structure, measured height" : "structure, City height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
+       sw("#a9aba4", "lidar tree crown") +
++      (data.manifest.paving ? sw(color("lot:paving"), "paved private ground") : "") +
+       sw(color("osm:streets"), "street centreline", 1) + (city ? sw(color("city:sidewalks"), "City sidewalk") : "") +
+       sw(color("osm:sidewalks"), "mapped sidewalk", 1) + sw(color("mbta:bus"), "bus route", 1);
+   }
+@@ -567,6 +568,7 @@ export function createUI(ctx) {
+       // --- end green.mjs ---
+       "Transit: MBTA, approximate",
+       ...(m.heights ? ["Heights: " + m.heights.credit] : []),
++      ...(m.paving ? ["Paved ground on private lots: " + m.paving.credit] : []),
+       ...(city ? [`${m.city.notice}. Credit: ${m.city.credit}`] : m.city ? [`City of ${CITY.name} layers off`] : [])];
+     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
+       (city ? `<span class="notice">${m.city.notice}</span>` : m.city ? `<span>City of ${CITY.name} layers off</span>` : "") +
+@@ -591,6 +593,7 @@ export function createUI(ctx) {
+     const seen = new Map();
+     for (const p of st.passes) {
+       if (p.source === "City" && !(state.city && data.manifest.city)) continue;
++      if (p.source === "Paving" && !data.manifest.paving) continue;
+       if (!seen.has(p.source)) seen.set(p.source, []);
+       seen.get(p.source).push(`<i style="background:${p.color}"></i>${p.layer.split(":")[1]}${p.illustration ? " *" : ""}`);
+     }
+diff --git a/medford/walk/walk.test.mjs b/medford/walk/walk.test.mjs
+index b8c3956..834af7e 100644
+--- a/medford/walk/walk.test.mjs
++++ b/medford/walk/walk.test.mjs
+@@ -17,6 +17,7 @@ import {edgeGrid, fitRoad, kerbLines, paintMarkings, pairedLines, polygonsOf, st
+ import {viewerTerrain} from "./src/data.mjs";
+ import {STYLES, roadWidth} from "./src/style.mjs";
+ import {paintTile} from "./src/paint.mjs";
++import {carryToWalk} from "./src/ground.mjs";
+ import {boxOf, buildingMeshes, groundMesh, illustrationsIn, skyDome, stationMarkers, treeMarkers} from "./src/meshes.mjs";
+ import {MAX_STOPS, NEAR_FT, STATION_FT, badge, boardKey, catalog, clock, countdown, delayStyle, departures, describe, near,
+   predictionUrl, stationBoard} from "./src/departures.mjs";
+@@ -1914,3 +1915,29 @@ test("a packed building model: whole files only, its own paint, courses level, a
+   assert.equal(footing(ring, 20, () => 25).length, 0);
+   assert.ok(footing(ring, 20, x => (x > 5 ? 15 : 25)).every(p => p[2] <= 20.05));
+ });
++
++test("paved ground on a private lot is painted from its record, with its holes, and only where a town maps it", () => {
++  const g = [[0, 0, 400, 0, 400, 400, 0, 400], [100, 100, 100, 200, 200, 200, 200, 100]];
++  for (const style of [STYLES.geometry, STYLES.illustrated]) {
++    const drawn = paintTile(recorder(), 256, 0, 0, [{layer: "lot:paving", f: {g}}], [], style).find(d => d.layer === "lot:paving");
++    assert.equal(drawn.n, 1);
++    assert.equal(!!drawn.illustration, style === STYLES.illustrated);
++    assert.ok(!paintTile(recorder(), 256, 0, 0, [], [], style).some(d => d.layer === "lot:paving"));
++  }
++  const grid = edgeGrid([g]);
++  assert.ok(grid.within(50, 50) >= 0 && grid.within(150, 150) < 0);
++});
++
++test("a driveway is carried from the lot line to the sidewalk, and a front walk or a side line is not", () => {
++  const run = it => { let r; do r = it.next(); while (!r.done); return r.value; };
++  const lots = edgeGrid([[[0, 0, 1000, 0, 1000, 1000, 0, 1000]], [[1000, 0, 2000, 0, 2000, 1000, 1000, 1000]]]);
++  const walks = edgeGrid([[[-500, -130, 2500, -130, 2500, -80, -500, -80]]]);
++  const drive = [[900, 0, 1000, 0, 1000, 800, 900, 800]]; // its east side is on the line of the next lot
++  const quads = run(carryToWalk([drive], lots, walks));
++  assert.ok(quads.length && quads.every(([q]) => ringArea(q) > 0));
++  const xs = quads.flatMap(([q]) => q.filter((_, i) => i % 2 === 0)), ys = quads.flatMap(([q]) => q.filter((_, i) => i % 2));
++  assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.max(...ys)], [900, 1000, 3]);
++  assert.ok(Math.min(...ys) < -80 && Math.min(...ys) > -130);
++  assert.deepEqual(run(carryToWalk([[[400, 0, 440, 0, 440, 300, 400, 300]]], lots, walks)), []);
++  assert.deepEqual(run(carryToWalk([drive], lots, edgeGrid([[[-500, -400, 2500, -400, 2500, -350, -500, -350]]]))), []);
++});
+diff --git a/medford_walk/__init__.py b/medford_walk/__init__.py
+index 45b0db9..78b29d4 100644
+--- a/medford_walk/__init__.py
++++ b/medford_walk/__init__.py
+@@ -20,6 +20,7 @@ TOWN = "medford"
+ DATA = "data/medford"           # the town's data folder under ROOT
+ HEIGHTS = "the City layer"      # where the view reads heights, for the skyline file's own description
+ START = dict(place="medford-square", heading_deg=108, eye_ft=5.5)
++PAVING = None                   # a file of paved ground cut into the Walk's tiles (see build.py), for a town that has one
+ OUT = ROOT / DATA / "walk"
+ TILE_FT = 1000
+ SCHEMA = 1
+diff --git a/medford_walk/build.py b/medford_walk/build.py
+index 0ec25c0..818c45f 100644
+--- a/medford_walk/build.py
++++ b/medford_walk/build.py
+@@ -25,7 +25,7 @@ from pathlib import Path
+ ROOT = Path(__file__).resolve().parent.parent
+ sys.path.insert(0, str(ROOT))
+ import cities  # noqa: E402
+-from medford_walk import (CITY_LAYERS, CITY_NOTICE, DATA, LAYERS, OSM_ATTRIBUTION, OSM_LAYERS, OUT, ROOT,  # noqa: E402
++from medford_walk import (CITY_LAYERS, CITY_NOTICE, DATA, LAYERS, OSM_ATTRIBUTION, OSM_LAYERS, OUT, PAVING, ROOT,  # noqa: E402
+                           SCHEMA, START, TILE_FT, TOWN)
+ 
+ 
+@@ -130,13 +130,21 @@ def assemble(city_on=True):
+                 if rr:
+                     tiles[(i, j)]["p"].append([r["loc_id"], squash(r["site_addr"]), r["poly_type"], rr])
+ 
++    # Paved ground on private lots, when the town names a file of it: {tile_ft, origin, credit, edition,
++    # tiles: {"i_j": [polygon, ...]}}, each polygon flat rings in tenths of a foot, cut at the tile edges.
++    paving = json.loads(gzip.decompress((ROOT / PAVING).read_bytes())) if PAVING else None
++    if paving:
++        assert paving["tile_ft"] == TILE_FT and list(paving["origin"]) == list(origin)
++        for key, polys in paving["tiles"].items():
++            tiles[tuple(map(int, key.split("_")))]["v"] = polys
++
+     files, entries = {}, []
+     for (i, j) in sorted(tiles):
+         t = tiles[(i, j)]
+         t["b"].sort()
+         t["p"].sort(key=lambda p: p[0])
+         name = f"tiles/{i}_{j}.json.gz"
+-        data = pack(dict(schema=SCHEMA, tile=[i, j], b=t["b"], p=t["p"]))
++        data = pack(dict(schema=SCHEMA, tile=[i, j], b=t["b"], p=t["p"], **({"v": t["v"]} if "v" in t else {})))
+         files[name] = data
+         entries.append(dict(tile=[i, j], file=name, sha256=sha256(data), bytes=len(data),
+                             buildings=len(t["b"]), parcels=len(t["p"])))
+@@ -175,6 +183,9 @@ def assemble(city_on=True):
+                "This is an independent open-records project, not produced or endorsed by the City of "
+                f"{city.title} or MassGIS."],
+     )
++    if paving:
++        manifest["paving"] = reference(ROOT / PAVING, count=sum(map(len, paving["tiles"].values())),
++                                       credit=paving["credit"], edition=paving["edition"])
+     files["manifest.json"] = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
+     return files
+ 
+diff --git a/medford_walk/check.py b/medford_walk/check.py
+index 31aa8ea..8732471 100644
+--- a/medford_walk/check.py
++++ b/medford_walk/check.py
+@@ -71,7 +71,7 @@ def check(out=OUT, expect_city=None):
+     parcels = {r["loc_id"] for r in read_csv(ROOT / m["massgis"]["parcels_table"]["path"])}
+     check_ref(m["massgis"]["footprints"])
+     check_ref(m["massgis"]["parcels_table"])
+-    seen_rows, seen_lots, parts = set(), set(), 0
++    seen_rows, seen_lots, parts, paved = set(), set(), 0, 0
+     for t in m["tiles"]:
+         path = Path(out) / t["file"]
+         if not path.is_file():
+@@ -108,11 +108,22 @@ def check(out=OUT, expect_city=None):
+                         fail(f"{path}: parcel {loc_id} reaches outside its tile")
+             seen_lots.add(loc_id)
+             parts += 1
++        for poly in d.get("v", []):
++            paved += 1
++            for ring in poly:
++                if len(ring) < 6 or len(ring) % 2 or min(ring[0::2]) < lo_x - 1 or max(ring[0::2]) > hi_x + 1 or min(
++                        ring[1::2]) < lo_y - 1 or max(ring[1::2]) > hi_y + 1:
++                    fail(f"{path}: a piece of paved ground is broken or reaches outside its tile")
+     if len(seen_rows) != len(foot) or m["counts"]["buildings"] != len(foot):
+         fail(f"tiles hold {len(seen_rows)} structures, footprints.csv has {len(foot)}")
+     if seen_lots != parcels or m["counts"]["parcels"] != len(parcels) or m["counts"]["parcel_parts"] != parts:
+         fail(f"tiles hold {len(seen_lots)} parcels, parcels.csv has {len(parcels)}")
+ 
++    if paved != m.get("paving", {}).get("count", 0):
++        fail(f"tiles hold {paved} pieces of paved ground, the manifest says otherwise")
++    if "paving" in m:
++        check_ref(m["paving"])
++
+     osm = m["osm"]
+     if osm["attribution"] != OSM_ATTRIBUTION or [r["key"] for r in osm["layers"]] != list(OSM_LAYERS):
+         fail("the OpenStreetMap attribution or layer list in the manifest is wrong")
