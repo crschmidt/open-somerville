@@ -156,7 +156,7 @@ Common faults:
 | Model floor area far above the assessor's | The check adds up `BAS` only and the model's slice includes enclosed porches | Add `UEP`, `FEP` and similar by hand and compare |
 | Windows named "off the wall" | Wrong wall name or a wall in the wrong place | Check the wall's `area` |
 
-Found while modeling Banks St. 15 of 16 houses passed. 45 Banks was held back: leaves and glare hide its roofline, and its outline scored 0.57 where 0.58 is needed.
+Found while modeling Banks St. 15 of 16 houses passed. 45 Banks did not: leaves and glare hide its roofline, and its outline scored 0.57 where 0.58 is needed. The project's owner chose to include it on December 28, 2026, because the parts in view match. Its record still says the gate stopped it.
 
 - **Openings.** The gate counts only openings given as `px`. Do not turn a measured one into a `box` just to pass. A window on an angled wall does need a `box` worked out from the camera, with a note, since `solve` ignores `turn`. A door on an upper floor needs a `porches` floor under it to pass the sill check. `panes.py` crashes when the first `px` window is very wide, so split a long band.
 - **A flat roof that looks unmeasured.** `survey.py` reads only returns labeled building. On a dark flat roof most can be labeled vegetation. Plot every label before you call it blocked.
