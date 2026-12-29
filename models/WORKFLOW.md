@@ -211,7 +211,7 @@ python3 models/shape_tiles.py add models/shapes && rm models/shapes/*[0-9].json
 python3 tools/check.py
 ```
 
-`shapes.py` writes `models/shapes/<row>.json` only where at least 75% of the roof returns are within 1 ft and returns cover at least 60% of the outline. The rest keep the Walk's made-up roof. That score is of the fit to the same points it was made from, so look at each one in the Walk too. A building can have both a base shape and a finished model. The Walk then draws the model, and the 3D atlas draws the shape. Run `python3 models/shape_tiles.py remove <row>` to have the atlas draw the model. 25 Banks St has both.
+`shapes.py` saves a shape in its tile file only where at least 75% of the roof returns are within 1 ft, returns cover at least 60% of the outline, the walls stand on at least 70% of it, and no roof face is nearly upright or reaches the ground. `--city FOLDER` measures every building into a folder outside Git; store those with `python3 models/shape_tiles.py add FOLDER`. The rest keep the Walk's made-up roof. That score is of the fit to the same points it was made from, so look at each one in the Walk too. A building can have both a base shape and a finished model. The Walk then draws the model, and the 3D atlas draws the shape. Run `python3 models/shape_tiles.py remove <row>` to have the atlas draw the model. 25 Banks St has both.
 
 The shapes are kept in one compressed file for each 1,000 ft tile of the Walk's grid, `models/shapes/<i>_<j>.json.gz`. [shape_tiles.py](shape_tiles.py) is the only thing that writes them, and only `<row>.json` files it has not taken in yet may stand beside them, not checked in:
 

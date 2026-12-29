@@ -18,6 +18,7 @@ page itself is never written to disk. A saved page stays where you put it, so ke
 import argparse
 import csv
 import fcntl
+import functools
 import hashlib
 import html
 import io
@@ -52,6 +53,9 @@ KEEP = {"Style": "Style", "Stories": "Number of Stories", "Occupancy": "Occupanc
         "Exterior Wall 1": "Exterior Wall Type", "Exterior Wall 2": "Second Exterior Wall", "Roof Structure": "Roof Type", "Roof Cover": "Roof Material"}
 
 
+# What is read once and kept, for a run over many buildings. Nothing may change what these return.
+
+@functools.cache
 def table(name):
     with (ROOT / "data" / name).open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -112,6 +116,7 @@ def account(accounts, pid):
 
 # ---- outlines and streets
 
+@functools.cache
 def city_reader(name):
     """One of the City's shapefiles, checked against city/layers.json."""
     layer = next(x for x in json.loads((ROOT / "city/layers.json").read_text()) if x["name"] == name)
@@ -123,10 +128,16 @@ def city_reader(name):
     return shapefile.Reader(**{e[1:]: io.BytesIO(parts[e]) for e in (".shp", ".shx", ".dbf")})
 
 
+@functools.cache
+def streets():
+    return list(city_reader("Streets").iterShapeRecords())
+
+
 def valid(g):
     return g if g.is_valid else shapely.make_valid(g)
 
 
+@functools.cache
 class Outlines:
     """The polygons behind data/footprints.csv, in EPSG 2249 feet."""
 
@@ -152,6 +163,12 @@ def polygons(g):
 
 # ---- laser
 
+@functools.lru_cache(64)
+def block(path):
+    las = laspy.read(path)
+    return [np.array(v) for v in (las.x, las.y, las.z, las.classification, las.return_number)]
+
+
 def laser(box):
     """Points in an EPSG 2249 box, from the blocks tools/fetch_lidar.py saved: easting, northing, NAVD88 ft, class, return."""
     to = Transformer.from_crs(2249, 3857, always_xy=True)
@@ -165,11 +182,10 @@ def laser(box):
         x0, y0 = cube[0] + x * s, cube[1] + y * s
         if x0 > q[2] or x0 + s < q[0] or y0 > q[3] or y0 + s < q[1]:
             continue
-        las = laspy.read(path)
-        x, y = np.asarray(las.x), np.asarray(las.y)
+        x, y, z, kind, nth = block(path)
         i = (x >= q[0]) & (x <= q[2]) & (y >= q[1]) & (y <= q[3])
         e, n = back.transform(x[i], y[i])
-        out.append(np.c_[e, n, np.asarray(las.z)[i] * 3937 / 1200, np.asarray(las.classification)[i], np.asarray(las.return_number)[i]])
+        out.append(np.c_[e, n, z[i] * 3937 / 1200, kind[i], nth[i]])
     if not out:
         sys.exit("No laser blocks here. Run python3 tools/fetch_lidar.py.")
     return np.vstack(out)
@@ -324,7 +340,7 @@ def main():
     c = np.array(g.centroid.coords[0])
     street = plain(a.street or re.sub(r"^\S*\d\S*\s+", "", address.split(";")[0]))
     near = []
-    for s in city_reader("Streets").iterShapeRecords():
+    for s in streets():
         b = s.shape.bbox
         if b[0] < g.bounds[2] + 400 and b[2] > g.bounds[0] - 400 and b[1] < g.bounds[3] + 400 and b[3] > g.bounds[1] - 400:
             h = shape(s.shape.__geo_interface__)
