@@ -30,11 +30,15 @@
 - Do not turn any other measured opening into a `box` just to pass the gate.
 - A door on an upper floor needs a `porches` floor under it, at its sill, or the gate objects. For the floor alone, use `{"raised": true, "roof": false, "rail": false, "levels": [z]}`. `set` and `drop` do not reach parts that `porches` makes: change its entry.
 - `panes.py` crashes if the first `px` window is very wide. Split a long band of windows.
+- `trim`: `"sill"` draws a tan stone sill. If `"casing"` leaves the glass too small, mark `px` around the outside of the trim, not the opening.
+- A slanted window or a single shutter is made by hand, from a `box` with `turn` or a thin `block`.
+- `glass_from` must be under 1, or the build crashes.
 - A door 1 ft wide or less crashes the build. So does a one-word window name in `solve`.
 - For an opening you know is there but cannot measure, add a `fill` part and say so in `unresolved`.
 
 ## Parts
 
+- Give an added `mass` `"roof": "roof"`, a `thick` and an `overhang`, or its roof takes the wall color and has no edge.
 - `paint` ranges on one part must not overlap, or the later one may not show.
 - `lattice` takes numbers for `z`, not `"ground"`. Some lengths come out not watertight, and a slightly different one fixes it.
 - `steps` fills in solid down to the ground or floor below. For an open flight between decks, use a thin `block` for each tread and a sloped `coping` for each side board.

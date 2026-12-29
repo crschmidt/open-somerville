@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read a photo closely, and go between its pixels and feet. PY is sources/models/venv/bin/python.
 
-    PY models/photo.py ROW zoom U0 V0 U1 V1 [U0 V0 U1 V1 ...]   zoom.png: up to six areas in one picture
+    PY models/photo.py ROW zoom U0 V0 U1 V1 [U0 V0 U1 V1 ...]   zoom-1.png and so on: up to six areas in one picture
     PY models/photo.py ROW zoom "front door" "porch*"           the same around parts of the built model, with its edges beside
     PY models/photo.py ROW feet x=-27.5 U,V [U,V ...]           pixels to feet on a plane, x=, y= or z=
     PY models/photo.py ROW pixel X,Y,Z [X,Y,Z ...]              feet to pixels
@@ -98,6 +98,12 @@ def sheet(cells, path, across=2):
     print(path)
 
 
+def fresh(d):
+    """The next free name, so that earlier close-ups stay."""
+    used = [int(m[1]) for f in d.glob("zoom-*.png") if (m := re.fullmatch(r"zoom-(\d+)\.png", f.name))]
+    return d / f"zoom-{max(used, default=0) + 1}.png"
+
+
 def camera(d, name):
     f = d / "solved.json"
     cams = json.loads(f.read_text())["cameras"] if f.exists() else {}
@@ -114,7 +120,7 @@ def zoom(row, name, args):
         v = [float(a) for a in args]
         if len(v) % 4 or not 1 <= len(v) // 4 <= 6:
             sys.exit("Give four numbers for each area, up to six areas.")
-        return sheet([close_up(im, k, v[i:i + 4]) for i in range(0, len(v), 4)], d / "zoom.png", 1 if len(v) == 4 else 2)
+        return sheet([close_up(im, k, v[i:i + 4]) for i in range(0, len(v), 4)], fresh(d), 1 if len(v) == 4 else 2)
     cam = camera(d, name)
     K = pickle.loads((d / "parts.pkl").read_bytes())
     picked = [p for p in K["parts"] if any(fnmatch.fnmatch(p[0], a) for a in args)]
@@ -139,7 +145,7 @@ def zoom(row, name, args):
             continue
         cells += [close_up(im, k, b, n), close_up(red, 1, b, f"{n}: the model's edges in red")]
     if cells:
-        sheet(cells, d / "zoom.png")
+        sheet(cells, fresh(d))
 
 
 def points(args, n):

@@ -13,7 +13,7 @@ You turn a photo, a floor sketch and laser points into `models/specs/<row>.json`
 
 **Coordinates.** Feet. `x` runs from the street to the back, `y` is + on the left seen from the street, `z` is up from typical ground.
 
-**Work in few, full turns.** Each turn rereads everything so far. Put several commands in one call and ask about several areas at once. Do not read the scripts' source or write modeling code: the two files in step 1 and this page are the whole format. A tool run without arguments prints its usage.
+**Work in few, full turns.** Each turn rereads everything so far. Put several commands in one call and ask about several areas at once. Do not read the scripts' source or write modeling code (a short script that writes a long `reading.json` is fine): the two files in step 1 and this page are the whole format. A tool run without arguments prints its usage.
 
 ## 1. Start
 
@@ -47,7 +47,7 @@ Put walls at the sketch's size, centered under the laser's roof, with the differ
 
 ## 3. Read the photo
 
-Write `DIR/reading.json` as `READING.md` describes, as one object with no row number. Keep the key `"pixels": "photo"` that `start` put there. Every pixel is then a photo pixel, as numbered on `read.png` and the close-ups.
+Write `DIR/reading.json` as `READING.md` describes, as one object with no row number. Keep the key `"pixels": "photo"` that `start` put there. Every pixel is then a photo pixel, as numbered on `read.png` and the close-ups. Each `zoom` prints the name of a new picture.
 
 ```sh
 PY models/photo.py <row> zoom 480 480 900 860  900 100 1300 560    # up to six areas in one picture

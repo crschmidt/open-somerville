@@ -11,7 +11,10 @@ Use --by-hand in place of --model and --thinking if a person read the photo or c
 The modeling is the Open Cambridge kit at the commit in kit.json, unedited. This file only calls it in order and writes
 the saved record, because the kit's own save names Cambridge's assessor pages.
 """
+import contextlib
+import fnmatch
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -99,6 +102,27 @@ def in_sheet_pixels(d, r):
     return r
 
 
+def named(d, r):
+    """Let drop and set use * for several drafted parts, as part.py does. The kit takes exact names and skips others without a word."""
+    if not r.get("drop") and not r.get("set"):
+        return r
+    import draft
+    with contextlib.redirect_stdout(io.StringIO()):
+        have = [p["name"] for p in draft.main(d, write=False)["parts"]]
+    match = lambda w: [w] if w in have else fnmatch.filter(have, w)  # noqa: E731
+    for key in ("drop", "set"):
+        for w in r.get(key, []):
+            if not match(w):
+                print(f'"{key}" names {w!r}, which the draft does not have, so it does nothing.')
+    r["drop"] = list(dict.fromkeys(n for w in r.get("drop", []) for n in match(w)))
+    fields = {}
+    for w, v in r.get("set", {}).items():
+        for n in match(w):
+            fields.setdefault(n, {}).update(v)
+    r["set"] = fields
+    return r
+
+
 def apply(row, who):
     d = kit.WORK / row
     f = d / "reading.json"
@@ -107,7 +131,7 @@ def apply(row, who):
         sys.exit(made.WHO)
     flags = ["--by-hand"] if who["by"] == "person" else ["--model", who["model"], "--thinking", who["thinking"]]
     wrapped = d / "readings.json"  # the kit takes readings of many buildings in one file
-    wrapped.write_text(json.dumps({row: in_sheet_pixels(d, json.loads(f.read_text()))}, indent=1))
+    wrapped.write_text(json.dumps({row: named(d, in_sheet_pixels(d, json.loads(f.read_text())))}, indent=1))
     print(run("apply", wrapped, row, *flags))
     finish(row)
 
