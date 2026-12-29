@@ -4,30 +4,25 @@
     PY models/gather.py "17 Maple Ave"            # or row:103220, or pid:10317
     PY models/gather.py row:103220 --find         # only say which building it is, and stop
     PY models/gather.py row:103220 --page saved.html --photo saved.jpg
-    PY models/gather.py row:103220 --fetch        # ask the assessor's site for this one record and its photo
-    PY models/gather.py row:103220 --fetch --pid 10317 --pid 10318    # condominium units in one building: each unit's record
+    PY models/gather.py row:103220 --archive      # this building's record, photo and sketch from sources/assessor/
+    PY models/gather.py row:103220 --archive --pid 10317 --pid 10318    # condominium units in one building: each unit's record
 
 Takes the place of the kit's gather.py, which reads Cambridge's own files. It writes the same things to
 sources/models/work/<row>/: facts.json, points.npy, photo-0.png, and sketch-0.png if there is one.
 
-Nothing is asked of the assessor's site without --fetch, and --fetch needs the owner of this project to have said yes to
-that record. It makes at most three requests for each account, two seconds apart: the page, the photo, the sketch. It never searches.
-The page also shows owners, addresses, values and sales. Only the fields in KEEP and AREAS are taken from it, and the
-page itself is never written to disk. A saved page stays where you put it, so keep it in sources/ or delete it.
+This asks nothing of any website. fetch.py is the only code that does, and it fills sources/assessor/.
+A saved page also shows owners, addresses, values and sales. fetch.parse() takes only the fields it names. A saved page
+stays where you put it, so keep it in sources/ or delete it.
 """
 import argparse
 import csv
-import fcntl
 import functools
 import hashlib
-import html
 import io
 import json
 import re
 import sys
 import time
-import urllib.parse
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -40,15 +35,14 @@ from pyproj import Transformer
 from shapely.geometry import Point, shape
 from shapely.ops import transform
 
+import fetch
+
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "sources/models/work"
 LIDAR = ROOT / "sources/lidar"
 CITY_ROW = 100000  # as in tools/outlines.py: a City outline is 100000 plus its row in the City file
-SITE = "https://gis.vgsi.com/somervillema/"
-UA = {"User-Agent": "building-exterior-study/0.1 (one record, 2 s between requests)"}
-WAIT = 2.0
 LASER = "USGS 2021 Central Eastern Massachusetts lidar, Mar 20 - Apr 24, 2021"
-# The assessor's field: the name the kit knows it by. Nothing else on the page is read.
+# The assessor's field: the name the kit knows it by. The archive has more.
 KEEP = {"Style": "Style", "Stories": "Number of Stories", "Occupancy": "Occupancy",
         "Exterior Wall 1": "Exterior Wall Type", "Exterior Wall 2": "Second Exterior Wall", "Roof Structure": "Roof Type", "Roof Cover": "Roof Material"}
 
@@ -75,7 +69,7 @@ def find(target):
     for r in table("building-parcel-overlaps.csv"):
         if r["rank"] == "1":
             over[r["source_row"]] = r
-    accounts = table("assessor.csv")
+    accounts = list(fetch.accounts().values())
     on = lambda loc: [r for r in over if over[r]["loc_id"] == loc]  # noqa: E731
     kind, _, value = target.partition(":")
     if kind == "row":
@@ -193,54 +187,19 @@ def laser(box):
 
 # ---- the assessor's page
 
-def get(url):
-    """One request, never sooner than WAIT after the last, even if several copies run."""
-    host = urllib.parse.urlparse(url).hostname
-    if urllib.parse.urlparse(url).scheme != "https" or host not in ("gis.vgsi.com", "images.vgsi.com"):
-        sys.exit(f"Not an address of the assessor's site, so not requested: {url}")
-    WORK.mkdir(parents=True, exist_ok=True)
-    with (WORK / ".last-request").open("a+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        lock.seek(0)
-        time.sleep(min(WAIT, max(0, float(lock.read() or 0) + WAIT - time.time())))
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-                return r.read(), r.headers.get("Last-Modified"), r.geturl()
-        except OSError as e:
-            sys.exit(f"The assessor's site did not send {url}: {e}. Stop here. Do not work around it: ask for a saved copy.")
-        finally:
-            lock.seek(0)
-            lock.truncate()
-            lock.write(str(time.time()))
-
-
-def text(s):
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
-
-
-def read_page(page, who):
-    """The few exterior facts, and the addresses of the photo and sketch. Stops if the page is another property's."""
-    span = lambda key: next((text(m) for m in re.findall(rf'(?is)<span[^>]*id="[^"]*{key}"[^>]*>(.*?)</span>', page)), "")  # noqa: E731
-    where, pid = span("lblLocation") or span("lblTab1Title"), span("lblPid")
-    if plain(where) != plain(who["site_addr"]) or (pid and pid != who["cama_id"]):
-        sys.exit(f"The page is for {where!r}, account {pid or 'not shown'}. Expected {who['site_addr']}, account {who['cama_id']}.")
-    rows = [[text(c) for c in re.findall(r"(?is)<t[hd][^>]*>(.*?)</t[hd]>", r)] for r in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", page)]
-    exterior, areas = [], []
-    for r in rows:
-        name = r[0].rstrip(": ") if r else ""
-        if len(r) == 2 and name in KEEP and r[1] and [KEEP[name], r[1]] not in exterior:
-            exterior.append([KEEP[name], r[1]])
-        if len(r) == 4 and re.fullmatch(r"[A-Z][A-Z0-9]{1,3}", r[0]) and r[2].replace(",", "").isdigit():
-            areas.append([r[0], r[1], float(r[2].replace(",", ""))])
-    if m := re.search(r'(?is)id="[^"]*lblYearBuilt"[^>]*>\s*(\d{4})', page):
-        exterior.append(["Year Built", m[1]])
-    image = lambda key: next((html.unescape(u) for tag in re.findall(r"(?is)<img[^>]+>", page) if re.search(rf'id="[^"]*{key}', tag)  # noqa: E731
-                              for u in re.findall(r'src="([^"]+)"', tag)), None)
-    buildings = len(set(re.findall(r'id="[^"]*?(ctl\d+)_lblYearBuilt"', page)))
-    if buildings > 1:
-        print(f"The page describes {buildings} buildings. Its facts and photo are the first one's: check they are this building's.")
-    photo, sketch = image("imgPhoto"), image("imgSketch")
-    return dict(pid=who["cama_id"], url=f"{SITE}Parcel.aspx?Pid={who['cama_id']}", exterior=exterior, areas=areas), photo, sketch
+def facts_for_kit(page, who):
+    """What the kit wants of a record from fetch.py: the few exterior facts and the floor areas. Stops if it is another property's."""
+    if plain(page.get("location", "")) != plain(who["site_addr"]) or page.get("pid") not in (None, "", who["cama_id"]):
+        sys.exit(f"The record is for {page.get('location')!r}, account {page.get('pid') or 'not shown'}. Expected {who['site_addr']}, account {who['cama_id']}.")
+    if not page["buildings"]:
+        sys.exit(f"The record of account {who['cama_id']} describes no building. Leave it out with --pid.")
+    if len(page["buildings"]) > 1:
+        print(f"The record describes {len(page['buildings'])} buildings. The facts and photo used are the first one's: check they are this building's.")
+    b = page["buildings"][0]
+    exterior = [[KEEP[k], v] for k, v in b["attributes"] if k in KEEP]
+    if b.get("year_built"):
+        exterior.append(["Year Built", b["year_built"]])
+    return dict(pid=who["cama_id"], url=f"{fetch.SITE}Parcel.aspx?Pid={who['cama_id']}", exterior=exterior, areas=[a[:3] for a in b["areas"]]), b["photo"], b["sketch"]
 
 
 def save_image(raw, out, name, photo):
@@ -267,7 +226,7 @@ def main():
     a.add_argument("target")
     a.add_argument("--pid", action="append", default=[], help="the assessor account, when the parcel has several. Repeat it for units of one building")
     a.add_argument("--find", action="store_true")
-    a.add_argument("--fetch", action="store_true")
+    a.add_argument("--archive", action="store_true", help="use what fetch.py saved in sources/assessor/")
     a.add_argument("--page", type=Path, help="a saved copy of the assessor's page")
     a.add_argument("--photo", type=Path, help="a saved photo")
     a.add_argument("--photo-url", default="", help="where the saved photo came from, if no page says")
@@ -281,47 +240,44 @@ def main():
           f"height {foot['height_ft'] or 'not measured'} ft. Parcel {lot['loc_id'] if lot else 'none'}, "
           f"{lot['footprint_share_pct'] + '% of the outline inside it' if lot else ''}")
     for r in accounts[:12]:
-        print(f"  account {r['cama_id']}: {r['site_addr']}, {r['style']}, {r['stories']} stories, built {r['year_built']}. {SITE}Parcel.aspx?Pid={r['cama_id']}")
+        print(f"  account {r['cama_id']}: {r['site_addr']}, {r['style']}, {r['stories']} stories, built {r['year_built']}. {fetch.SITE}Parcel.aspx?Pid={r['cama_id']}")
     if a.find:
         return
     out = a.out / row
     if (out / "spec.json").exists():
         sys.exit(f"{out}/spec.json exists. Move that folder before starting again.")
     whos = [account(accounts, p) for p in dict.fromkeys(a.pid)] or (
-        [account(accounts, None)] if a.fetch or a.page or len(accounts) == 1 else [])
+        [account(accounts, None)] if a.archive or a.page or len(accounts) == 1 else [])
     whos = [w for w in whos if w]
     if a.page and len(whos) > 1:
         sys.exit("A saved page is one account's. Give one --pid with --page.")
-    if (a.fetch or a.page) and not whos:
+    if (a.archive or a.page) and not whos:
         sys.exit("This building has no assessor account to read.")
     out.mkdir(parents=True, exist_ok=True)
 
     # assessor facts and pictures
     records, photos, sketches = [], [], []
-    for who in whos if a.fetch or a.page else ():
-        if a.fetch:
-            raw, _, final = get(f"{SITE}Parcel.aspx?Pid={who['cama_id']}")
-            if "parcel.aspx" not in final.lower():
-                sys.exit(f"The assessor's site answered with another page, {final}. Ask for a saved copy.")
+    for who in whos if a.archive or a.page else ():
+        if a.archive:
+            page = fetch.newest(who["cama_id"])
+            if not page:
+                sys.exit(f"Account {who['cama_id']} is not in sources/assessor/. It has to be in a batch that fetch.py ran.")
         else:
-            raw = a.page.read_bytes()
-        record, photo, sketch = read_page(raw.decode("utf8", "replace"), who)
-        del raw
-        if a.fetch:
-            for url, kind, kept in ((photo, "photo", photos), (sketch, "sketch", sketches)):
-                if not url:
-                    print(f"The page of account {who['cama_id']} has no {kind}.")
+            page = fetch.parse(a.page.read_bytes().decode("utf8", "replace"))
+        record, photo, sketch = facts_for_kit(page, who)
+        if a.archive:
+            for picture, kind, kept in ((photo, "photo", photos), (sketch, "sketch", sketches)):
+                if not (picture or {}).get("file"):
+                    print(f"Account {who['cama_id']} has no {kind}.")
                     continue
-                url = urllib.parse.quote(urllib.parse.urljoin(record["url"], url.replace("\\", "/")), safe=":/?=&%()+,")
-                if url in [k["url"] for k in kept]:
+                if picture["sha256"] in [k["sha256"] for k in kept]:
                     print(f"Account {who['cama_id']} shows the same {kind}.")
                     continue
-                raw, when, _ = get(url)
-                if hashlib.sha256(raw).hexdigest() in [k["sha256"] for k in kept]:
-                    print(f"Account {who['cama_id']} shows the same {kind}, at another address.")
-                    continue
+                raw = (fetch.ARCHIVE / picture["file"]).read_bytes()
+                if hashlib.sha256(raw).hexdigest() != picture["sha256"]:
+                    sys.exit(f"{picture['file']} is not the file that was fetched. Run fetch.py verify.")
                 name = f"{kind}-{len(kept)}"
-                kept.append(dict(file=f"{name}.png", url=url, server_date=when, **save_image(raw, out, name, kind == "photo")))
+                kept.append(dict(file=f"{name}.png", url=picture["url"], server_date=picture["server_date"], **save_image(raw, out, name, kind == "photo")))
         elif photo:
             a.photo_url = a.photo_url or photo
         if who["style"] and "Style" not in dict(record["exterior"]):
