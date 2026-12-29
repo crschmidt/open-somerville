@@ -1,0 +1,760 @@
+diff --git a/medford/walk/README.md b/medford/walk/README.md
+index 93fd7ad..4a7ac27 100644
+--- a/medford/walk/README.md
++++ b/medford/walk/README.md
+@@ -136,6 +136,7 @@ The modules:
+ | `streets.mjs` | Medford layers in Cambridge street shapes, pure | `streetSection(layers, trees)` returns `{roads, walks, drives, parking, footpaths, lawns, islands, markings, curbs, paths, lights, water, trees, illustration}` plus the finish the ground reads: `fitRoads(x, y, r)` (roads reaching the kerbs, fitted a block at a time), `walkKinds`, `pathKinds`, `gravel`, `plazas`, `wells`, `markingPaint`, `paintPads`, `laneMarks`, `aprons`, `apronKerbs`, `ramps` and `bands` in local tenths of a foot, as `viewer/ground.js` reads them; `paths` is the street graph `[name, line, major, fromNode, toNode]` for `viewer/navigation.mjs` |
+ | `ground.mjs` | ground and street section | `settled()`, `stats()`. Paving materials live in `surfaces.mjs`; paved lots come from `data/medford/walk/ground/parcel-ground.json` (`python3 -m medford_walk.ground`) |
+ | `buildings.mjs` | buildings and fronts | `near(x, y, r)` structure records for collisions, `count()`, `plans()`, `stats()`. Illustrated mode plans each structure in `fronts.mjs`, draws the tile shell in `shell.mjs` (wall finishes with painted windows, foundations, gables, gable, hip and flat roofs inside the recorded height, eaves and cornices) with materials from `walls.mjs`, and rebuilds `relief.mjs` near the walker (window bays, glass with rooms and a reflection of the street opposite, belts, doors with lanterns, side entries on some wood houses, foundations, stoops with sloped rails, porches with pediments, porticoes, bay windows, entrance canopies on tall blocks, and, on every street wall of a retail, mixed-use or office assessor record, a row of storefront buildings from `fronts.mjs` `frontSegments`, each with its own finish, shopfront colour, upper windows, cornice, parapet and crown, its own door bay, a window display steered by its sign's OpenStreetMap tag, sloped awnings and a sign board with gooseneck lamps over a taller ground storey). A sign board is lettered (`lettering.mjs`) only with a business name recorded in OpenStreetMap whose point is nearest it, credited to OpenStreetMap; other boards are painted signboards with no lettering. Where the assessor Style names a trade (`fronts.mjs` `TRADES`: Bakery, Restaurant, Fast Food Rest, Branch Bank, Pharmacy, Convenience Store, Supermarket, Gas Mart, Dry Cln/Laundr, Dept/Disc Store, Dispensary, the service stations and Car Wash) it steers the storefront: a bakery gets bread shelves over a pastry case and a warm awning, a restaurant a cafe curtain, a bank blinds, a service station or car wash a front at all; an OpenStreetMap tag still wins, and where OpenStreetMap records no name one board may carry the trade word from that Style ("Bakery"), a record value, never a business name. The inspector says the front is drawn from the assessor Style. Business names only: `signs.py` drops a recorded name that carries a personal title or credential or is only a given name and surname, and records the count. House numbers over front doors come from the assessor site address. A small outbuilding with no height or storeys is drawn as a labelled one-storey garage or shed. Curved runs of short walls keep one painted window rhythm round the curve; a wall standing high above a slope gets lower storeys of windows. A tapped structure is ringed at its foot, following the ground, and its card is titled with its parcel's assessor site address. Reads `data/medford/walk/fronts/fronts.json.gz` (`python3 -m medford_walk.fronts`) and `data/medford/walk/fronts/signs.json.gz` (`python3 -m medford_walk.signs`) |
++| `scenes.mjs` | street scenes: a stretch of street modelled from photos and a laser scan, drawn in Illustrated mode in place of the made-up one. The manifest lists them (`scenes`); the head of the file says what a scene holds | `hides(b)`, `about(b)`, `covers(x, y)`, `touches(poly)`, `solidsNear(x, y, r)`, `sidestep(p, off, blocked)`, `settled()`, `set(on)`, `stats()` |
+ | `light.mjs` | light, sky, shadows, fog and post | `render()`, `stats()`, `look()`, `sky()` the dome's uniforms (one sun for glass and rooms), `shade(material, kind)` (`viewer/architecture.js` wall, facade or ground shading on the shared sun, switched on in Illustrated mode), `glass(material)` (`viewer/window-sky.js` sky reflection) |
+ | `distance.mjs` | the distant skyline and ground beyond the loading range | `stats()` |
+ | `pace.mjs` | frame budget for sliced building, one slice a frame shared by the street section block, the near relief and the trees (each takes at least one step a frame) | `budget()`, `left()`, `run(it)` advances a step generator within what is left of the frame's slice, `due()` inside a step: the slice is spent, `upload(group)` steps that upload large buffers one a frame before a swap |
+diff --git a/medford/walk/scenes.test.mjs b/medford/walk/scenes.test.mjs
+new file mode 100644
+index 0000000..43e0315
+--- /dev/null
++++ b/medford/walk/scenes.test.mjs
+@@ -0,0 +1,51 @@
++// Street scenes (src/scenes.mjs): the ground they stand on, and how people pass what stands on them. Needs no town's data.
++//   node --test medford/walk/scenes.test.mjs
++import {test} from "node:test";
++import assert from "node:assert/strict";
++import {createRequire} from "node:module";
++import {createScenes, edgeDistance, levelGround, stepAside} from "./src/scenes.mjs";
++
++const THREE = createRequire(new URL("../../viewer/package.json", import.meta.url))("three");
++// A street 60 ft wide and 300 ft long, open at its south end (edge 0) and its north end (edge 2).
++const outline = [[0, 0], [60, 0], [60, 300], [0, 300]], open = [0, 2];
++const bumpy = (x, y) => 20 + y * 0.01 + Math.sin(x / 9) + Math.cos(y / 7);
++
++test("the distance to an outline is negative inside and names the nearest edge", () => {
++  assert.equal(edgeDistance(outline, 30, 10).d, -10);
++  assert.equal(edgeDistance(outline, 30, 10).edge, 0);
++  assert.equal(edgeDistance(outline, 70, 150).d, 10);
++  assert.deepEqual([edgeDistance(outline, 70, 150).x, edgeDistance(outline, 70, 150).y], [60, 150]);
++});
++
++test("a scene's ground meets the town's at its open ends and is level between them", () => {
++  const g = levelGround({outline, open}, bumpy);
++  for (const x of [3, 30, 57]) for (const y of [0, 300]) assert.ok(Math.abs(g(x, y) - bumpy(x, y)) < 1e-6, `${x}, ${y}`);
++  let steepest = 0;
++  for (let y = 20; y < 280; y += 2) for (let x = 2; x < 56; x += 2) steepest = Math.max(steepest, Math.abs(g(x + 2, y) - g(x, y)) / 2);
++  assert.ok(steepest < 0.04, "the cross slope is " + steepest);
++  assert.ok(Math.abs(g(30, 150) - 21.5) < 0.5, "it follows the long slope of the street");
++  assert.equal(g(90, 150), g(60, 150)); // the back of a building stands at the height of its front
++});
++
++test("someone walking steps round what is ahead, on the side that is free, and no further than they must", () => {
++  const at = {x: 0, y: 0, heading: 0}, planter = {x: 0.5, y: 8, h: 0, half: [4, 2]};
++  assert.equal(stepAside([], at), 0);
++  assert.ok(Math.abs(stepAside([planter], at) - -2.6) < 1e-9); // its left side is nearer
++  assert.ok(Math.abs(stepAside([planter], at, x => x < -1) - 3.6) < 1e-9); // a wall on the left
++  assert.equal(stepAside([{...planter, x: 6}], at), 0);  // beside the way, not in it
++  assert.equal(stepAside([{...planter, y: -20}], at), 0); // behind
++  const chair = {x: -3, y: 9, h: 0, half: [1, 1]};
++  assert.ok(stepAside([planter, chair], at) > 3); // the nearer side is taken by a chair
++});
++
++test("with no scenes in the manifest the module changes nothing", () => {
++  const surface = () => 1, data = {manifest: {}, terrain: {surface}};
++  const scenes = createScenes({THREE, data, on() {}, state: {mode: "illustrated"}});
++  scenes.frame();
++  scenes.mode();
++  assert.equal(data.terrain.surface, surface);
++  assert.ok(scenes.settled());
++  assert.ok(!scenes.hides([1, "a"]) && !scenes.covers(0, 0) && !scenes.touches([[0, 0], [1, 0], [1, 1]]));
++  assert.equal(scenes.sidestep({x: 0, y: 0, heading: 0}, 0), 0);
++  assert.deepEqual(scenes.solidsNear(0, 0), []);
++});
+diff --git a/medford/walk/src/app.mjs b/medford/walk/src/app.mjs
+index 16710fe..d9ce6b6 100644
+--- a/medford/walk/src/app.mjs
++++ b/medford/walk/src/app.mjs
+@@ -14,6 +14,7 @@ import {illustrationsIn} from "./meshes.mjs";
+ import {createData} from "./data.mjs";
+ import {createGround} from "./ground.mjs";
+ import {createBuildings} from "./buildings.mjs";
++import {createScenes} from "./scenes.mjs";
+ import {createLight} from "./light.mjs";
+ // --- light builder: pacing for sliced building (pace.mjs) ---
+ import {createPace} from "./pace.mjs";
+@@ -254,12 +255,12 @@ if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.q
+ // ---------- test hooks and the frame time report ----------
+ 
+ W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
+-  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() && modules.buildings.settled() &&
++  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.scenes.settled() && modules.ground.settled() && modules.buildings.settled() &&
+     // --- green.mjs (trees): settled waits for the trees; stats report them ---
+     (!modules.green.settled || modules.green.settled()),
+   green: modules.green.stats ? modules.green.stats() : null,
+   // --- end green.mjs ---
+-  block: modules.ground.stats().block, light: modules.light.stats(),
++  scenes: modules.scenes.stats(), block: modules.ground.stats().block, light: modules.light.stats(),
+   illustrations: illustrationsIn(scene), frame: frameStats(W.frameTimes.slice(-300)), work: frameStats(W.workTimes.slice(-300)),
+   calls: renderer.info.render.calls, triangles: renderer.info.render.triangles});
+ Object.assign(W, {setMode, setCity, setSources, camera, scene, ctx, modules,
+@@ -283,6 +284,7 @@ async function start() {
+   // --- light builder: pace runs before the builders that ask it for a slice ---
+   modules.pace = createPace(ctx);
+   // --- end light builder ---
++  modules.scenes = createScenes(ctx); // before the builders that ask it what it covers
+   modules.ground = createGround(ctx);
+   ctx.retile = dropTile; // pump() builds it again
+   modules.buildings = createBuildings(ctx);
+diff --git a/medford/walk/src/buildings.mjs b/medford/walk/src/buildings.mjs
+index 7fad627..b3b88aa 100644
+--- a/medford/walk/src/buildings.mjs
++++ b/medford/walk/src/buildings.mjs
+@@ -234,6 +234,10 @@ export function createBuildings(ctx) {
+     const ground = data.terrain.surface;
+     const group = new THREE.Group();
+     let planned = [], modeled = [];
++    // A street scene (scenes.mjs) draws some structures itself. They are planned like any other, for their
++    // records, shop names and street life, and left out when the meshes are made.
++    const scenes = ctx.get("scenes"), theirs = new Map(scenes ? t.data.b.filter(scenes.hides).map(b => [b[0], scenes.about(b)]) : []);
++    const inScene = [];
+     let rest = t.data.b;
+     if (style.name === "illustrated") {
+       modeled = rest.filter(b => models.entry(b));
+@@ -293,6 +297,14 @@ export function createBuildings(ctx) {
+               "point; typeface and colours are illustration.";
+           }
+       }
++      if (theirs.size) {
++        for (const p of planned) if (theirs.has(p.record.row)) {
++          Object.assign(p.record, {scene: theirs.get(p.record.row), illustration: "", drawnFrom: 0});
++          if (p.record.front) delete p.record.front.trade;
++          inScene.push(p.record);
++        }
++        planned = planned.filter(p => !theirs.has(p.record.row));
++      }
+       if (planned.length) {
+         const shell = shellMeshes(THREE, planned, mats, t.key);
+         group.add(shell);
+@@ -300,7 +312,11 @@ export function createBuildings(ctx) {
+       plansByTile.set(t.key, planned);
+       relief.dirty = true;
+     }
+-    let recs = planned.map(p => p.record);
++    let recs = planned.map(p => p.record).concat(inScene);
++    if (theirs.size) {
++      for (const b of rest) if (theirs.has(b[0])) recs.push({...modelRecord(b, boxOf(b, data.heights, ground)), scene: theirs.get(b[0])});
++      rest = rest.filter(b => !theirs.has(b[0]));
++    }
+     if (rest.length) {
+       const b = inSources() ? plainInSources({...t.data, b: rest})
+         : buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, materials);
+diff --git a/medford/walk/src/green.mjs b/medford/walk/src/green.mjs
+index bd8b9b3..e1c72db 100644
+--- a/medford/walk/src/green.mjs
++++ b/medford/walk/src/green.mjs
+@@ -190,7 +190,9 @@ export function createGreen(ctx) {
+     let offRoad = 0, cityOnRoad = 0;
+     pathAt ??= polygonTest(hardGround(data.streets));
+     const onFoot = (px, py) => onWalk(px, py) || pathAt(px, py);
++    const inScene = (px, py) => !!ctx.get("scenes")?.covers(px, py); // a street scene has its own trees
+     const keep = p => {
++      if (inScene(table[p[5]].x, table[p[5]].y)) return false;
+       const t = table[p[5]], why = dropReason(t, road, onFoot);
+       if (why === "city on carriageway") cityOnRoad++;
+       if (why !== "carriageway" && why !== "path") return true;
+@@ -219,7 +221,7 @@ export function createGreen(ctx) {
+     };
+     const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
+       // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
+-      .filter(s => clearOf([road, onWalk, pathAt, driveAt, hardAt], s[1], -s[2], s[3] / 2))
++      .filter(s => clearOf([road, onWalk, pathAt, driveAt, hardAt, inScene], s[1], -s[2], s[3] / 2))
+       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
+     const parts = {wood: [], leaves: [], shadows: []}, bush = {leaves: [], shadows: []};
+     const add = (into, out) => {
+@@ -439,6 +441,7 @@ export function createGreen(ctx) {
+     const f = ctx.phone() ? FAR.phone : FAR.desktop;
+     // A lidar crown on the carriageway is left undrawn here too (class widths; the fitted roads are wider).
+     const list = farTrees(grid, x, y, f.to, f.max, drawn).filter(t => {
++      if (ctx.get("scenes")?.covers(t.x, t.y)) return false;
+       pathAt ??= polygonTest(hardGround(data.streets));
+       const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => onWalk(px, py) || pathAt(px, py));
+       return why !== "carriageway" && why !== "path";
+@@ -659,6 +662,7 @@ export function createGreen(ctx) {
+     if (!block || block.stale || !block.tiles || block.tiles.has(key)) return;
+     if (tilesNear(block.x, block.y, budget().shrubReach + 60).some(w => w.key === key)) block.stale = true;
+   });
++  ctx.on("scenes", () => block && (block.stale = true));
+   ctx.on("layers", () => {
+     drop();
+     dropMarks();
+diff --git a/medford/walk/src/ground.mjs b/medford/walk/src/ground.mjs
+index 6a006f0..540ac05 100644
+--- a/medford/walk/src/ground.mjs
++++ b/medford/walk/src/ground.mjs
+@@ -268,6 +268,7 @@ export function createGround(ctx) {
+     return tilesNear(x, y, blockRadius()).filter(w => known.has(w.key) && !footprints.has(w.key));
+   }
+   let known = null;
++  ctx.on("scenes", () => block && (block.stale = true));
+   ctx.on("tile", key => {
+     if (!block || !block.partial || block.stale) return;
+     if (tilesNear(block.x, block.y, blockRadius()).some(w => w.key === key)) block.stale = true;
+@@ -296,9 +297,9 @@ export function createGround(ctx) {
+     const white = new THREE.Color(0xffffff), tactile = new THREE.Color(0xc0705a);
+     const paints = [new THREE.Color(0xeee9d9), new THREE.Color(0xf2c23e)];
+     let n = 0;
+-    const lay = function* (items, batch, h, color = white, kinds = null, kind = 0) {
++    const lay = function* (items, batch, h, color = white, kinds = null, kind = 0, skip = null) {
+       const list = [];
+-      near(items, x, y, r, (p, i) => list.push(i));
++      near(items, x, y, r, (p, i) => skip && skip(i) || list.push(i));
+       for (const i of list) {
+         batch.kind = kinds ? kinds[i] : kind;
+         batch.plane(items[i], h, typeof color === "function" ? color(i) : color);
+@@ -562,7 +563,8 @@ export function createGround(ctx) {
+     // [ground r4] Paint 0.07 ft up: road and paint are draped on the terrain lattice with different
+     // triangles, which disagree by a few millimetres on a slope; at 0.025 ft the asphalt cut notches
+     // into the paint (the jog in the Medford Square centre line).
+-    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0]);
++    const scenes = ctx.get("scenes"), cut = i => scenes?.touches(s.markings[i]); // a street scene has its own paint
++    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0], null, 0, cut);
+     solid.paint = false;
+     const kerbs = [];
+     near(s.curbs, x, y, r, l => kerbs.push(l));
+diff --git a/medford/walk/src/life.mjs b/medford/walk/src/life.mjs
+index 17ee0b0..fd94bd3 100644
+--- a/medford/walk/src/life.mjs
++++ b/medford/walk/src/life.mjs
+@@ -403,6 +403,8 @@ export function createLife(ctx) {
+     });
+     return runs;
+   }
++  // A street scene (scenes.mjs) has its own lamps, signs and furniture.
++  const inScene = o => !!ctx.get("scenes")?.covers(o.x, o.y);
+   function lampsIn(i, j) {
+     return plan.lamper.box(i * 1000, j * 1000, (i + 1) * 1000, (j + 1) * 1000).filter(standing);
+   }
+@@ -411,6 +413,7 @@ export function createLife(ctx) {
+   // wall, the lamp arm comes out of the facade and the wires end in mid-air. Buildings build before street
+   // life in each tile, so the records there are loaded; a lamp with no records near is kept.
+   function standing(l) {
++    if (inScene(l)) return false;
+     if (l.inside === undefined) {
+       const b = ctx.get("buildings"), recs = b && b.near ? b.near(l.x, l.y, 12) : [];
+       if (!recs.length) return true;
+@@ -484,7 +487,8 @@ export function createLife(ctx) {
+     const phone = ctx.phone();
+     const sets = [];
+     for (const s0 of plan.signalsByTile.get(t.key) || []) {
+-      const s = signalClear(s0);
++      let s = signalClear(s0);
++      if (s.approaches.some(a => inScene({x: a.post[0], y: a.post[1]}))) s = {...s, approaches: s.approaches.filter(a => !inScene({x: a.post[0], y: a.post[1]}))};
+       const c = {s0, key: s.key, tile: group, tileKey: t.key, n: 0, m: {group: new THREE.Group(), set() {}}};
+       signalChecks.push(c);
+       if (!s.approaches.length) continue;
+@@ -497,11 +501,11 @@ export function createLife(ctx) {
+     plan.counts.lamps += lampList.length;
+     const lamps = lampMeshes(THREE, lampList, ground, phone, (x0, y0, x1, y1) => plan.lamper.box(x0, y0, x1, y1).filter(standing));
+     if (lamps) group.add(lamps);
+-    const names = nameMeshes(THREE, plan.namesByTile.get(t.key) || [], ground);
++    const names = nameMeshes(THREE, (plan.namesByTile.get(t.key) || []).filter(o => !inScene(o)), ground);
+     if (names) group.add(names);
+     const stops = stopMeshes(THREE, plan.stopsByTile.get(t.key) || [], ground);
+     if (stops) group.add(stops);
+-    const fittings = fittingMeshes(THREE, plan.fittingsByTile.get(t.key) || [], ground, phone);
++    const fittings = fittingMeshes(THREE, (plan.fittingsByTile.get(t.key) || []).filter(o => !inScene(o)), ground, phone);
+     if (fittings) group.add(fittings);
+     hider.register("tile " + t.key, fittings);
+     const track = trackMeshes(THREE, trackRuns(t.i, t.j), ground, phone);
+@@ -554,7 +558,7 @@ export function createLife(ctx) {
+       // Kerbside pieces keep clear of the lamps in and beside this tile too.
+       const lampsNear = plan.lamper.box(t.i * 1000 - 40, t.j * 1000 - 40, (t.i + 1) * 1000 + 40, (t.j + 1) * 1000 + 40);
+       const items = kerbsidePlan(plan.g, [...sides.values()], {avoid: [...plan.kerbAvoid, ...lampsNear.map(o => [o.x, o.y, 3.5])], drives: plan.drives, walks: plan.walks,
+-        clear: plan.clear, taken: plan.taken, added: f.slots});
++        clear: (x, y) => plan.clear(x, y) && !inScene({x, y}), taken: plan.taken, added: f.slots});
+       for (const it of items) {
+         if (it.kind === "bench") it.detail = [Math.cos(it.axis) * 6, Math.sin(it.axis) * 6];
+         else if (it.kind === "bin") it.detail = it.seed % 3 !== 0;
+@@ -624,7 +628,7 @@ export function createLife(ctx) {
+         for (const c of plan.parkedCells.get(i + "," + j) || []) {
+           const d = Math.hypot(c.x - x, c.y - y);
+           // Never park on the walker.
+-          if (d > r || bodyGap(c, x, y) < BODY_CLEAR) continue;
++          if (d > r || bodyGap(c, x, y) < BODY_CLEAR || inScene(c)) continue;
+           // Only a hit is kept: a miss may mean the records there are not loaded yet.
+           if (!c.blocked && blockedByStructure(c)) c.blocked = true;
+           if (c.blocked) continue;
+@@ -654,6 +658,9 @@ export function createLife(ctx) {
+           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
+           set.set(counts[k]++, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), pick(c.seed).paint);
+         }
++    // Traffic steers round what stands in the road of a street scene as it does round a parked car.
++    for (const q of ctx.get("scenes")?.solidsNear(x, y, r) || []) parkedDrawn.push(q.half[0] < q.half[1]
++      ? {x: q.x, y: q.y, h: q.h + Math.PI / 2, half: q.half[1], wide: q.half[0]} : {x: q.x, y: q.y, h: q.h, half: q.half[0], wide: q.half[1]});
+     parkedMeshes.forEach((set, k) => set.count(counts[k]));
+     parkedAt = [x, y];
+     parkedTime = clock;
+@@ -680,7 +687,7 @@ export function createLife(ctx) {
+   const parkedDrawn = [];
+   const parkedTooClose = (x, y) => parkedClose.some(c => bodyGap(c, x, y) < BODY_CLEAR);
+   // The parked cars drawn within r ft of (x, y), for movement.mjs to walk round: [{x, y, h}].
+-  const parkedAround = (x, y, r = 30) => parkedClose.filter(c => Math.hypot(c.x - x, c.y - y) < r);
++  const parkedAround = (x, y, r = 30) => parkedClose.filter(c => Math.hypot(c.x - x, c.y - y) < r).concat(ctx.get("scenes")?.solidsNear(x, y, r) || []);
+ 
+   // A parked car whose body would stand inside a mapped structure is left out. Undefined until the
+   // buildings piece has the records there.
+@@ -1244,7 +1251,7 @@ export function createLife(ctx) {
+           // Across the street's line (a lot, a driveway) or nosed into an angled stall at the kerb: clear of the lane.
+           if (q.angled || Math.abs(Math.cos(q.h - pos[i].heading)) < 0.7) continue;
+           const ql = qx * Math.cos(pos[i].heading) - qy * Math.sin(pos[i].heading) + (c.dodge || 0);
+-          const clear = 3.3 + halfW + (c.bike ? 1.5 : 2);
++          const clear = (q.wide ?? 3.3) + halfW + (c.bike ? 1.5 : 2);
+           if (Math.abs(ql) >= clear) continue;
+           // Pass on the side away from the car: left of a car at the right kerb, right of one at the left.
+           const shift = ql >= 0 ? ql - clear : ql + clear;
+@@ -1410,6 +1417,7 @@ export function createLife(ctx) {
+           else if (fwd < 3.5) slow = Math.min(slow, b.v * 0.9);
+         } else want = 1.2;
+       }
++      want = ctx.get("scenes")?.sidestep(p, a.dodge || 0, (px, py) => movement.inside(px, py)) || want;
+       a.dodge = (a.dodge || 0) + (want - (a.dodge || 0)) * Math.min(1, dt * 2.5);
+       if (slow < Infinity) a.s -= Math.max(0, a.v - slow) * dt;
+       if (a.at) {
+diff --git a/medford/walk/src/movement.mjs b/medford/walk/src/movement.mjs
+index a5f5034..09a9294 100644
+--- a/medford/walk/src/movement.mjs
++++ b/medford/walk/src/movement.mjs
+@@ -419,7 +419,7 @@ export function createMovement(ctx) {
+     // Parked cars are solid too: a move may not bring the walker nearer than CAR_GAP to one's body
+     // (one already that near may still step away from it).
+     const life = ctx.get("life"), cars = life && life.parkedAround ? life.parkedAround(...from) : [];
+-    const gap = p => cars.reduce((g, car) => Math.min(g, bodyGap(car, p[0], p[1])), Infinity);
++    const gap = p => cars.reduce((g, car) => Math.min(g, bodyGap(car, p[0], p[1], car.half)), Infinity);
+     const g0 = gap(from);
+     let next = null;
+     // The smallest bend that works, in steps of about 6 degrees, at the full pace: coarse bends taken at
+diff --git a/medford/walk/src/scenes.mjs b/medford/walk/src/scenes.mjs
+new file mode 100644
+index 0000000..32c9f74
+--- /dev/null
++++ b/medford/walk/src/scenes.mjs
+@@ -0,0 +1,392 @@
++// Street scenes: a stretch of street modelled from photos and a laser scan, drawn in Illustrated mode in
++// place of what the Walk makes up there. A town may list scenes in its manifest (`scenes`): each has a
++// standard GLB file in metres, where it stands (`at`, `turn`, `scale`), the `outline` of its ground, the
++// `rows` of the structures it has its own bodies for, and `solids`, the things on it nobody can walk
++// through. A scene loads when the walker comes near and is let go again far away.
++//
++// Inside the outline of a scene that is showing:
++//   ground       the Walk's own is cut away (a mask in its materials), and data.terrain.surface levels out, so
++//                the scene, the eye, the cars and the people all stand on one ground that meets the Walk's at
++//                the open ends
++//   structures   buildings.mjs leaves out the listed rows, and keeps their records for the inspector
++//   trees, lamps, signals, kerbside furniture and parked cars   green.mjs and life.mjs ask covers(x, y)
++// Cars, the walker and people go round the solids. Geometry mode never shows a scene, and a scene that cannot
++// load leaves the street as the Walk draws it. With no scenes in the manifest nothing here does anything.
++//
++// In the file, a mesh's extras say what its shape rests on, `source` (sources.mjs PART_SOURCES, for Show
++// sources), and a material's extras what it is, `kind`: facade, wall, glass, ground, wood or leaves.
++//
++// Interface: createScenes(ctx) -> {frame(), mode(), sources(), hides(b), about(b), covers(x, y), touches(poly),
++//   solidsNear(x, y, r), sidestep(p, off, blocked), settled(), set(on), stats()}
++import {bodyGap} from "./life-streets.mjs";
++import {PART_SOURCES} from "./sources.mjs";
++import CITY from "./city.mjs";
++
++const NEAR_FT = 1300, FAR_FT = 2600; // ft from a scene's outline: load inside the first, let go past the second
++const RAMP_FT = 14;      // over how far the ground passes from the Walk's to the scene's at an open end
++const POST_FT = 8, SMOOTH_FT = 30; // the levelled ground: a post this often, averaged this widely
++const LIFT_FT = 0.47;    // the scene's sidewalks stand this far above the ground, as the Walk's do (0.39 to 0.5)
++const LAP_FT = 3;        // the Walk's ground runs this far in under the scene's, so a small step between them shows no gap
++const MASK_FT = 1, MASK_REACH = 8; // the mask holds the distance to the outline, up to this far each way
++// Street photos are exposed for the shade they were taken in and scanned colours are plain reflectance. These
++// bring both up to the Walk's own walls, paving and trees under its light.
++const GAIN = {facade: 1.75, glass: 1.5, wall: 1.45, ground: 1.25, wood: 1.5, leaves: 2.6};
++const WAIT_MS = 9000;    // the first view waits this long for a scene at most
++
++/** Distance from a point to an outline ([[x, y], ...]): negative inside. Also the nearest point on it, and its edge. */
++export function edgeDistance(outline, x, y) {
++  let best = Infinity, px = x, py = y, edge = -1, inside = false;
++  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
++    const [ax, ay] = outline[j], [bx, by] = outline[i], dx = bx - ax, dy = by - ay;
++    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
++    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
++    const qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(x - qx, y - qy);
++    if (d < best) best = d, px = qx, py = qy, edge = j;
++  }
++  return {d: inside ? -best : best, x: px, y: py, edge};
++}
++
++/** The ground under a scene: the town's own, averaged, and passing back to it over RAMP_FT at the open edges. */
++export function levelGround(scene, surface) {
++  const {outline, open = []} = scene, xs = outline.map(p => p[0]), ys = outline.map(p => p[1]);
++  const west = Math.min(...xs) - 2 * POST_FT, south = Math.min(...ys) - 2 * POST_FT;
++  const cols = Math.ceil((Math.max(...xs) - west) / POST_FT) + 3, rows = Math.ceil((Math.max(...ys) - south) / POST_FT) + 3;
++  // The average is taken along rows, then along columns, from posts that reach three widths past the edge.
++  const reach = Math.ceil((3 * SMOOTH_FT) / POST_FT), w = Float64Array.from({length: 2 * reach + 1}, (_, k) => Math.exp(-0.5 * (((k - reach) * POST_FT) / SMOOTH_FT) ** 2));
++  const total = w.reduce((a, b) => a + b, 0), W = cols + 2 * reach, H = rows + 2 * reach;
++  const raw = new Float64Array(W * H), half = new Float64Array(cols * H), posts = new Float64Array(cols * rows);
++  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) raw[r * W + c] = surface(west + (c - reach) * POST_FT, south + (r - reach) * POST_FT);
++  for (let r = 0; r < H; r++) for (let c = 0; c < cols; c++) {
++    let s = 0;
++    for (let k = 0; k < w.length; k++) s += raw[r * W + c + k] * w[k];
++    half[r * cols + c] = s / total;
++  }
++  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
++    let s = 0;
++    for (let k = 0; k < w.length; k++) s += half[(r + k) * cols + c] * w[k];
++    posts[r * cols + c] = s / total;
++  }
++  const level = (x, y) => {
++    const u = Math.max(0, Math.min(cols - 1.001, (x - west) / POST_FT)), v = Math.max(0, Math.min(rows - 1.001, (y - south) / POST_FT));
++    const c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, i = r * cols + c;
++    return (posts[i] * (1 - a) + posts[i + 1] * a) * (1 - b) + (posts[i + cols] * (1 - a) + posts[i + cols + 1] * a) * b;
++  };
++  return (x, y) => {
++    // Past the outline (the backs of the scene's buildings) the height is that of the nearest point on it.
++    const e = edgeDistance(outline, x, y);
++    if (e.d > 0) x = e.x, y = e.y;
++    let far = RAMP_FT;
++    for (const k of open) {
++      const [ax, ay] = outline[k], [bx, by] = outline[(k + 1) % outline.length], dx = bx - ax, dy = by - ay;
++      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
++      far = Math.min(far, Math.hypot(x - ax - dx * t, y - ay - dy * t));
++    }
++    const s = far / RAMP_FT, m = s * s * (3 - 2 * s);
++    return m >= 1 ? level(x, y) : m <= 0 ? surface(x, y) : surface(x, y) * (1 - m) + level(x, y) * m;
++  };
++}
++
++/**
++ * How far to the right of their own line someone must keep to pass the solids just ahead or beside them: 0
++ * when the line is clear. p is where the line runs (x, y, heading); blocked(x, y) says where nobody can go.
++ */
++export function stepAside(solids, p, blocked = () => false, look = 13, body = 1.1, most = 9) {
++  const s = Math.sin(p.heading), c = Math.cos(p.heading), spans = [];
++  for (const q of solids) {
++    const dx = q.x - p.x, dy = q.y - p.y, qs = Math.abs(Math.sin(q.h - p.heading)), qc = Math.abs(Math.cos(q.h - p.heading));
++    const ahead = dx * s + dy * c, right = dx * c - dy * s;
++    const long = q.half[0] * qc + q.half[1] * qs, wide = q.half[0] * qs + q.half[1] * qc + body;
++    if (ahead - long < look && ahead + long > -2 * body) spans.push([right - wide, right + wide, Math.max(0, ahead - long)]);
++  }
++  const clear = d => spans.every(([a, b]) => d <= a || d >= b) && (!d || !blocked(p.x + d * c, p.y - d * s));
++  if (clear(0)) return 0;
++  return spans.flatMap(([a, b]) => [a, b]).filter(d => Math.abs(d) <= most).sort((a, b) => Math.abs(a) - Math.abs(b)).find(clear) || 0;
++}
++
++export function createScenes(ctx) {
++  const {THREE, data, renderer, world} = ctx;
++  const list = (data.manifest.scenes || []).map(record => {
++    const xs = record.outline.map(p => p[0]), ys = record.outline.map(p => p[1]);
++    return {record, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], rows: new Map(record.rows),
++      solids: record.solids.map(([x, y, h, a, b]) => ({x, y, h, half: [a, b]})), group: null, loading: null, failed: false, ground: null};
++  });
++  const from = {x: Infinity, y: Infinity}, born = performance.now();
++  let on = true, shown = []; // shown: the scenes standing now
++  const base = data.terrain.surface;
++  const surface = (x, y) => {
++    for (const s of shown) if (x >= s.box[0] && x <= s.box[2] && y >= s.box[1] && y <= s.box[3] && edgeDistance(s.record.outline, x, y).d <= 0) return s.ground(x, y);
++    return base(x, y);
++  };
++  const away = (s, x, y) => Math.hypot(Math.max(s.box[0] - x, 0, x - s.box[2]), Math.max(s.box[1] - y, 0, y - s.box[3]));
++  const allowed = () => on && ctx.state.mode === "illustrated";
++
++  // ---------- the Walk's ground is cut away inside the outlines ----------
++
++  const cut = {map: {value: null}, box: {value: new THREE.Vector4(0, 0, 1, 1)}, on: {value: 0}}, cutters = new WeakSet();
++  function cutGround(root) {
++    if (root) root.traverse(o => {
++      for (const m of [].concat(o.material || [])) {
++        if (cutters.has(m)) continue;
++        cutters.add(m);
++        const before = m.onBeforeCompile, key = m.customProgramCacheKey;
++        m.onBeforeCompile = function (shader, r) {
++          before.call(this, shader, r);
++          Object.assign(shader.uniforms, {sceneCut: cut.map, sceneBox: cut.box, sceneOn: cut.on});
++          shader.vertexShader = "varying vec2 vSceneAt;\n" + shader.vertexShader.replace("#include <project_vertex>",
++            "#include <project_vertex>\n  vSceneAt = (modelMatrix * vec4(transformed, 1.)).xz;");
++          shader.fragmentShader = "uniform sampler2D sceneCut; uniform vec4 sceneBox; uniform float sceneOn; varying vec2 vSceneAt;\n" +
++            shader.fragmentShader.replace("void main() {", `void main() {
++              if (sceneOn > .5) {
++                vec2 q = (vSceneAt - sceneBox.xy) / sceneBox.zw;
++                if (min(q.x, q.y) > 0. && max(q.x, q.y) < 1. && texture2D(sceneCut, q).r < .5) discard;
++              }`);
++        };
++        m.customProgramCacheKey = function () {
++          return key.call(this) + "|scene";
++        };
++        m.needsUpdate = true;
++      }
++    });
++  }
++  const cutAll = () => {
++    for (const t of ctx.W.tiles.values()) cutGround(t.parts.ground);
++    for (const o of world.children) if (o.name === "street section") cutGround(o);
++  };
++  function drawMask() {
++    cut.on.value = shown.length ? 1 : 0;
++    if (cut.map.value) cut.map.value.dispose();
++    cut.map.value = null;
++    if (!shown.length) return;
++    const x0 = Math.min(...shown.map(s => s.box[0])) - MASK_REACH, y0 = Math.min(...shown.map(s => s.box[1])) - MASK_REACH;
++    const w = Math.max(...shown.map(s => s.box[2])) + MASK_REACH - x0, h = Math.max(...shown.map(s => s.box[3])) + MASK_REACH - y0;
++    const step = Math.max(MASK_FT, w / 2048, h / 2048), cols = Math.ceil(w / step), rows = Math.ceil(h / step), px = new Uint8Array(cols * rows).fill(255);
++    // Scene axes: z runs south, so the first row is the north edge.
++    for (const s of shown) {
++      const c0 = Math.max(0, Math.floor((s.box[0] - MASK_REACH - x0) / step)), c1 = Math.min(cols, Math.ceil((s.box[2] + MASK_REACH - x0) / step));
++      for (let r = 0; r < rows; r++) {
++        const y = y0 + h - (r + 0.5) * (h / rows);
++        if (y < s.box[1] - MASK_REACH || y > s.box[3] + MASK_REACH) continue;
++        for (let c = c0; c < c1; c++) {
++          const d = edgeDistance(s.record.outline, x0 + (c + 0.5) * (w / cols), y).d;
++          px[r * cols + c] = Math.min(px[r * cols + c], Math.round(Math.max(0, Math.min(1, 0.5 + (d + LAP_FT) / (2 * MASK_REACH))) * 255));
++        }
++      }
++    }
++    const t = new THREE.DataTexture(px, cols, rows, THREE.RedFormat);
++    t.minFilter = t.magFilter = THREE.LinearFilter;
++    t.unpackAlignment = 1;
++    t.needsUpdate = true;
++    cut.map.value = t;
++    cut.box.value.set(x0, -(y0 + h), w, h);
++  }
++
++  // ---------- loading ----------
++
++  const label = {facade: "shopfronts and windows of a street model made from street photos", wall: "part of a street model made from a laser scan and photos",
++    glass: "shopfront windows of a street model made from street photos", ground: "road and sidewalks of a street model made from a laser scan and photos",
++    wood: "a tree of a street model: its place was measured, its branches are a stock model", leaves: "a tree of a street model: its place was measured, its leaves are a stock model"};
++  function finish(m, kind) {
++    const light = ctx.get("light"), common = {name: m.name, map: m.map, color: m.color, vertexColors: m.vertexColors, side: m.side, alphaTest: m.alphaTest, emissive: m.emissive};
++    if (m.map) m.map.anisotropy = Math.min(ctx.phone() ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
++    m.color.multiplyScalar(GAIN[kind] || 1);
++    if (kind === "glass") {
++      m.envMapIntensity = 0;
++      if (light && light.glass) light.glass(m);
++      return m;
++    }
++    const out = new THREE.MeshLambertMaterial(common);
++    if (kind === "leaves") {
++      // light.mjs sets this material's colour to the look's foliage tint, so the gain goes in the shader.
++      out.userData.crownSun = new THREE.Vector3(0, 1, 0);
++      out.onBeforeCompile = shader => {
++        shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\n  diffuseColor.rgb *= ${GAIN.leaves.toFixed(2)};`);
++      };
++      out.customProgramCacheKey = () => "walk-scene-leaves";
++      return out;
++    }
++    if (light && light.shade) light.shade(out, kind === "ground" ? "ground" : "wall");
++    return out;
++  }
++
++  async function open(s) {
++    const [{GLTFLoader}, res] = await Promise.all([import("three/examples/jsm/loaders/GLTFLoader.js"), fetch(CITY.root + s.record.path + "?v=" + s.record.sha256.slice(0, 12))]);
++    if (!res.ok) throw new Error(s.record.path + " " + res.status);
++    const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), "");
++    s.ground = levelGround(s.record, base);
++    const {at: [x0, y0], turn, scale} = s.record, cos = Math.cos(turn), sin = Math.sin(turn);
++    const place = p => {
++      const x = x0 + scale * (cos * p.x + sin * p.z), y = y0 + scale * (sin * p.x - cos * p.z);
++      return p.set(x, scale * p.y + s.ground(x, y) + LIFT_FT, -y);
++    };
++    const group = new THREE.Group(), spin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), leaves = {children: []};
++    group.name = "street scene " + s.record.name;
++    gltf.scene.updateMatrixWorld(true);
++    const meshes = [], done = new Map(), p = new THREE.Vector3(), q = new THREE.Quaternion(), k = new THREE.Vector3(), mat = new THREE.Matrix4();
++    gltf.scene.traverse(o => o.isMesh && meshes.push(o));
++    for (const o of meshes) {
++      const kind = o.material.userData.kind || "wall", source = o.userData.source || "made";
++      if (!done.has(o.material)) done.set(o.material, finish(o.material, kind));
++      o.material = done.get(o.material);
++      const still = o.matrixWorld.clone();
++      if (o.isInstancedMesh) {
++        for (let i = 0; i < o.count; i++) {
++          o.getMatrixAt(i, mat);
++          mat.premultiply(still).decompose(p, q, k);
++          o.setMatrixAt(i, mat.compose(place(p), q.premultiply(spin), k.multiplyScalar(scale)));
++        }
++        o.instanceMatrix.needsUpdate = true;
++        o.computeBoundingSphere();
++      } else {
++        const g = o.geometry, a = g.attributes.position, n = g.attributes.normal, pos = new Float32Array(a.count * 3), nor = new Int8Array(a.count * 4);
++        for (let i = 0; i < a.count; i++) {
++          place(p.fromBufferAttribute(a, i).applyMatrix4(still)).toArray(pos, i * 3);
++          const nx = n.getX(i), nz = n.getZ(i);
++          nor[i * 4] = Math.round((cos * nx + sin * nz) * 127), nor[i * 4 + 1] = Math.round(n.getY(i) * 127), nor[i * 4 + 2] = Math.round((cos * nz - sin * nx) * 127);
++        }
++        g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
++        g.setAttribute("normal", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(nor, 4), 3, 0, true));
++        g.boundingSphere = g.boundingBox = null;
++        g.computeBoundingSphere();
++      }
++      o.position.set(0, 0, 0);
++      o.quaternion.identity();
++      o.scale.set(1, 1, 1);
++      o.updateMatrix();
++      o.matrixAutoUpdate = false;
++      const tree = kind === "leaves" || kind === "wood";
++      o.castShadow = kind !== "ground";
++      o.receiveShadow = true;
++      o.userData = {illustration: label[kind] || label.wall, source, look: o.material, tree: tree || kind === "ground"};
++      if (kind === "leaves") {
++        leaves.children.push(o);
++        o.raycast = () => {};
++      }
++      group.add(o);
++      if (kind === "ground") {
++        // The same ground once more, dark and half a foot down: a scanned mesh has pinholes, and its edge a step.
++        const under = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({color: 0x24262a}));
++        under.position.y = -0.5;
++        under.userData = {source, look: under.material, tree: true};
++        under.raycast = () => {};
++        group.add(under);
++      }
++      await new Promise(r => setTimeout(r)); // a mesh at a time, so no frame carries the whole street
++    }
++    const light = ctx.get("light");
++    if (light && light.tintTrees && leaves.children.length) light.tintTrees({children: leaves.children});
++    if (renderer.compileAsync) await renderer.compileAsync(group, ctx.camera, ctx.scene);
++    for (const m of new Set(done.values())) if (m.map) {
++      renderer.initTexture(m.map);
++      await new Promise(r => setTimeout(r));
++    }
++    s.group = group;
++  }
++  function release(s) {
++    s.group.traverse(o => {
++      if (!o.isMesh) return;
++      o.geometry.dispose();
++      const m = o.userData.look;
++      if (m.map) m.map.dispose();
++      m.dispose();
++      if (o.isInstancedMesh) o.dispose();
++    });
++    s.group = null;
++  }
++
++  // ---------- showing and hiding ----------
++
++  // The source view: each mesh in the colour of what its shape rests on. Ground and trees stay as they are.
++  const flat = new Map();
++  function dress() {
++    for (const s of list) if (s.group) for (const o of s.group.children) {
++      const {look, source, tree} = o.userData;
++      if (!ctx.state.sources || tree) o.material = look;
++      else {
++        if (!flat.has(source)) flat.set(source, new THREE.MeshLambertMaterial({color: PART_SOURCES[source].color, emissive: PART_SOURCES[source].color, emissiveIntensity: 0.35}));
++        o.material = flat.get(source);
++      }
++    }
++  }
++  function show(redraw = true) {
++    const next = allowed() ? list.filter(s => s.group) : [], changed = list.filter(s => next.includes(s) !== shown.includes(s));
++    if (!changed.length) return;
++    shown = next;
++    data.terrain.surface = shown.length ? surface : base;
++    for (const s of list) if (s.group) shown.includes(s) ? world.add(s.group) : world.remove(s.group);
++    dress();
++    drawMask();
++    cutAll();
++    if (redraw)
++      for (const [key, t] of [...ctx.W.tiles]) {
++        const [i, j] = key.split(/[,_]/).map(Number), size = 1000;
++        const touches = t.data.b.some(b => changed.some(s => s.rows.get(b[0]) === b[1])) ||
++          changed.some(s => s.box[0] < (i + 1) * size && s.box[2] > i * size && s.box[1] < (j + 1) * size && s.box[3] > j * size);
++        if (touches) ctx.retile(key);
++      }
++    ctx.emit("scenes", shown.map(s => s.record.name));
++    ctx.emit("block", {scenes: true}); // the shadow map is drawn again
++  }
++  ctx.on("tile", cutAll);
++  ctx.on("block", e => !(e && e.scenes) && cutAll());
++
++  function frame() {
++    if (!list.length || !ctx.state || !ctx.ready()) return;
++    const x = ctx.camera.position.x, y = -ctx.camera.position.z;
++    if (Math.hypot(x - from.x, y - from.y) < 40) return;
++    from.x = x, from.y = y;
++    for (const s of list) {
++      const d = away(s, x, y);
++      if (s.group && d > FAR_FT) {
++        const g = s.group;
++        s.group = null;
++        show();
++        s.group = g;
++        release(s);
++      } else if (!s.group && !s.loading && !s.failed && d < NEAR_FT && allowed()) {
++        s.loading = open(s).then(() => show(), err => {
++          s.failed = true;
++          console.warn(`The street scene ${s.record.name} could not load: ${err.message}`);
++        }).finally(() => (s.loading = null));
++      }
++    }
++  }
++  const owner = b => shown.find(s => s.rows.get(b[0]) === b[1]);
++
++  return {
++    frame,
++    mode() {
++      from.x = Infinity; // ask again for what is near: Geometry loads nothing
++      show(false); // app.mjs has dropped every tile
++    },
++    sources: dress,
++    /** Whether a structure of a walk tile is drawn by a scene, so the Walk leaves it out. */
++    hides: b => shown.length > 0 && !!owner(b),
++    /** What an open card says of such a structure. */
++    about: b => owner(b)?.record.about || "",
++    covers(x, y) {
++      for (const s of shown) if (x >= s.box[0] && x <= s.box[2] && y >= s.box[1] && y <= s.box[3] && edgeDistance(s.record.outline, x, y).d <= 0) return true;
++      return false;
++    },
++    /** Whether a shape painted on the ground lies on a scene or within a few feet of its edge, so it would be sliced. */
++    touches(poly) {
++      if (!shown.length) return false;
++      const ring = typeof poly[0][0] === "number" ? poly : poly[0], n = ring.length;
++      const x = ring.reduce((a, p) => a + p[0], 0) / n, y = ring.reduce((a, p) => a + p[1], 0) / n;
++      return shown.some(s => away(s, x, y) < 6 && edgeDistance(s.record.outline, x, y).d < 6);
++    },
++    solidsNear: (x, y, r = 30) => shown.flatMap(s => s.solids.filter(q => bodyGap(q, x, y, q.half) < r)),
++    /** How far to the right of their line a person at p, already `off` it, should keep to pass what stands ahead. */
++    sidestep(p, off, blocked) {
++      const line = {x: p.x - off * Math.cos(p.heading), y: p.y + off * Math.sin(p.heading), heading: p.heading};
++      return shown.length ? stepAside(this.solidsNear(p.x, p.y, 16), line, blocked) : 0;
++    },
++    /** The first view waits for a scene that is on its way, for a while. */
++    settled: () => !list.some(s => s.loading) || performance.now() - born > WAIT_MS,
++    set(value) {
++      on = value;
++      from.x = Infinity;
++      show();
++    },
++    stats: () => ({listed: list.length, shown: shown.map(s => s.record.name), loading: list.filter(s => s.loading).length, failed: list.filter(s => s.failed).length}),
++  };
++}
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+index 9c44ead..7b82df0 100644
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -168,6 +168,8 @@ export function createUI(ctx) {
+       title: "People, vehicles and kerbside furniture: illustration, simulated, not observed", onChange: on => (lifeOn = on, showLife())});
+     addSwitch({id: "showSources", label: "Show sources", checked: !!state.sources,
+       title: "Colours each part of a building by where its shape or place came from: laser, photo, map, record or guess", onChange: on => ctx.setSources(on)});
++    if (data.manifest.scenes?.length) addSwitch({id: "scenes", label: "Street models",
++      title: "Streets modelled from a laser scan and street photos: " + data.manifest.scenes.map(s => s.name).join(", "), onChange: on => ctx.get("scenes").set(on)});
+     addSwitch({id: "showMap", label: "Round map", onChange: on => ($("#map").hidden = !on)});
+     for (const d of [$("#views"), $("#display")]) {
+       d.addEventListener("toggle", () => {
+@@ -569,6 +571,7 @@ export function createUI(ctx) {
+       "Transit: MBTA, approximate",
+       ...(m.heights ? ["Heights: " + m.heights.credit] : []),
+       ...(m.paving ? ["Paved ground on private lots: " + m.paving.credit] : []),
++      ...new Set((m.scenes || []).map(s => s.credit)),
+       ...(city ? [`${m.city.notice}. Credit: ${m.city.credit}`] : m.city ? [`City of ${CITY.name} layers off`] : [])];
+     $("#credits").innerHTML = `<a href="${m.osm.copyright_url}">${m.osm.attribution}</a>` +
+       (city ? `<span class="notice">${m.city.notice}</span>` : m.city ? `<span>City of ${CITY.name} layers off</span>` : "") +
+@@ -750,7 +753,7 @@ export function createUI(ctx) {
+       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
+       row("Built", f && f.year ? esc(String(f.year)) : "") +
+       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
+-      `</dl>${modeled}<dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
++      `</dl>${rec.scene ? `<dl class="height"><dt>Street model</dt><dd>${esc(rec.scene)}</dd></dl>` : ""}${modeled}<dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
+       <details class="fold"><summary>Record details</summary><dl>
+       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
+       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
