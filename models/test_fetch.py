@@ -38,12 +38,13 @@ class Fake(BaseHTTPRequestHandler):
             body = b"\x89PNGsketch"
         elif pid == "3":
             code = 403
-        elif pid == "4":
+        elif pid in ("4", "8", "9", "10", "11", "12", "13"):
             code = 302
         elif pid == "5":
             body = body.replace("/photos//\\00\\01.jpg", "/login.html")
         self.send_response(code)
-        self.send_header("Location", "/elsewhere")
+        to = {"8": "/town/Error.aspx?code=1", "9": "/town/Error.aspx", "10": "/town/Error.aspx", "11": "/Error.aspx", "12": "http://example.com/town/Error.aspx", "13": "/town/Login.aspx?to=Error.aspx"}
+        self.send_header("Location", to.get(pid, "/elsewhere"))
         self.end_headers()
         self.wfile.write(body.encode() if isinstance(body, str) else body)
 
@@ -82,10 +83,16 @@ def main():
             fetch.account(s, base, 2, where, seen)
             assert len(hits) == 4, "a picture already here was asked for again"
             stops(lambda: site().__enter__(), "Another fetch")
-            for pid, word in ((3, "403"), (4, "302: Found, to /elsewhere"), (5, "not a picture"), (7, "not that account")):
+            for pid, word in ((3, "403"), (4, "302: Found, to /elsewhere"), (5, "not a picture"), (7, "not that account"), (11, "302"), (12, "302"), (13, "302")):
                 stops(lambda: fetch.account(s, base, pid, where, {}), word)
                 assert fetch.newest(pid, root) is None, "a stopped account left a record"
             stops(lambda: s.get("http://example.com/"), "Not an address")
+            stops(lambda: s.get(base + "Parcel.aspx?Pid=8"), "302")  # only account() may take it for a missing account
+            get = lambda _, pid: fetch.account(s, base, pid, where, {})  # noqa: E731
+            fetch.each([("1", 8), ("1", 9), ("1", 1), ("1", 10)], get)
+            stops(lambda: fetch.each([("1", 8), ("1", 9), ("1", 10), ("1", 1)], get), "3 accounts in a row")
+            assert not [p for p in (8, 9, 10) if fetch.newest(p, root)], "a missing account left a record"
+            assert fetch.absent(root / "requests.jsonl") == {"8", "9", "10"}
         gaps = [b[0] - a[0] for a, b in zip(hits, hits[1:])]
         assert min(gaps) >= 0.2, f"requests {min(gaps):.2f} s apart"
         assert not [p for _, p in hits if "elsewhere" in p], "a redirect was followed"

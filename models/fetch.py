@@ -9,6 +9,8 @@
 One process, one request at a time, WAIT seconds from the end of one to the start of the next. A lock stops a second copy.
 It asks only for accounts in a batch the project's owner approved, and no more requests than the batch allows. It stops at the
 first refusal, redirect, login page or anything else unexpected, and does not try again by itself. Run it again to go on.
+One answer is not a stop: a redirect of an account's page to the site's own Error.aspx, which it sends for an account it does not
+have. That account is noted in requests.jsonl, left out and never asked for again. MISSES of them in a row is a stop.
 
 The page also shows owners, mailing addresses, values and sales. parse() takes only the fields named below. The page is never
 written to disk or printed. What was left out is listed by the page's own element names, without its text.
@@ -34,6 +36,7 @@ BATCHES = ROOT / "models/batches"
 SITE = "https://gis.vgsi.com/somervillema/"
 HOSTS = ("gis.vgsi.com", "images.vgsi.com")
 WAIT = 2.0
+MISSES = 3
 UA = "somerville-building-study/0.2 (a short list of records, one request every 2 s)"
 
 # What is kept of a page, by its element's name after MainContent_. Everything else is only listed in "skipped".
@@ -51,6 +54,10 @@ class Stop(SystemExit):
 
 
 # ---- the page
+
+class Gone(Exception):
+    """The site has no such account."""
+
 
 class Page(HTMLParser):
     """Text by element id, tables by id as rows of cells, and image addresses by id."""
@@ -182,27 +189,30 @@ class Site:
     def __exit__(self, *_):
         self.lock.close()
 
-    def get(self, url, missing_ok=False):
-        """(bytes, Last-Modified, time), or None for a picture that is not there."""
+    def get(self, url, missing_ok=False, gone_ok=False):
+        """(bytes, Last-Modified, time), or None for a picture that is not there. Raises Gone for an account that is not, if gone_ok."""
         u = urllib.parse.urlparse(url)
         if u.scheme != self.scheme or u.hostname not in self.hosts:
             raise Stop(f"Not an address of the assessor's site, so not requested: {url}")
         if self.made >= self.most:
             raise Stop(f"Batch {self.batch} may make {self.most} requests and has made them.")
         time.sleep(max(0, self.last + self.wait - time.monotonic()))
-        at, status, raw, when, why = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), None, b"", None, ""
+        at, status, raw, when, why, gone = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), None, b"", None, "", False
         try:
             with self.opener.open(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as r:
                 raw, status, when = r.read(), r.status, r.headers.get("Last-Modified")
         except urllib.error.HTTPError as e:
             status, why = e.code, str(e)
             if to := e.headers.get("Location"):  # where it pointed, without a query. It is not followed
+                gone = gone_ok and status == 302 and urllib.parse.urljoin(url, to).partition("?")[0] == urllib.parse.urljoin(url, "Error.aspx")
                 why += f", to {urllib.parse.urlparse(to)._replace(query='', fragment='').geturl()}"
         except OSError as e:
             why = str(e)
         self.last, self.made = time.monotonic(), self.made + 1
         with self.log.open("a") as f:
-            f.write(json.dumps(dict(at=at, batch=self.batch, url=url, status=status, bytes=len(raw), ended=round(time.time(), 3), **({"error": why} if why else {}))) + "\n")
+            f.write(json.dumps(dict(at=at, batch=self.batch, url=url, status=status, bytes=len(raw), ended=round(time.time(), 3), **({"error": why} if why else {}), **({"gone": True} if gone else {}))) + "\n")
+        if gone:
+            raise Gone(url)
         if status == 404 and missing_ok:
             return None
         if status != 200:
@@ -269,7 +279,7 @@ def picture(site, page_url, src, seen):
 def account(site, base, pid, building, seen):
     """Fetch one account: its page, then its pictures. The record is written last, so a stop leaves no half record."""
     url = f"{base}Parcel.aspx?Pid={pid}"
-    raw, _, at = site.get(url)
+    raw, _, at = site.get(url, gone_ok=True)
     r = parse(raw.decode("utf8", "replace"))
     del raw
     if r.get("pid") != str(pid) or not r["buildings"] and r.get("building_count", "0") not in ("", "0"):
@@ -340,6 +350,26 @@ def verify(root):
         raise Stop("\n".join(bad[:20]))
 
 
+def absent(log):
+    """Accounts the site has said it does not have."""
+    old = [json.loads(x) for x in log.read_text().splitlines()] if log.is_file() else []
+    return {r["url"].rpartition("Pid=")[2] for r in old if "/Parcel.aspx?Pid=" in r["url"] and (r.get("gone") or r.get("error", "").endswith("to /somervillema/Error.aspx"))}
+
+
+def each(left, get):
+    """Get every account in turn, past the ones the site does not have, unless too many come in a row."""
+    row = 0
+    for item in left:
+        try:
+            get(*item)
+            row = 0
+        except Gone:
+            row += 1
+            print(f"  {item[1]}: the site has no such account. Left out.", flush=True)
+            if row >= MISSES:
+                raise Stop(f"{row} accounts in a row are missing. That may mean something else is wrong. Stopped: look at why before going on.") from None
+
+
 def run(name, limit=None):
     batch = json.loads((BATCHES / f"{name}.json").read_text())
     foot = {r["source_row"]: r for r in table("footprints.csv")}
@@ -353,15 +383,19 @@ def run(name, limit=None):
         raise Stop(f"Batch {name} has no approval from the project's owner.")
     with Site(ARCHIVE, name, batch["most_requests"]) as site:
         seen = {p["url"]: p for _, r in records(ARCHIVE) for b in r["buildings"] for p in (b["photo"], b["sketch"]) if p and p.get("file")}
-        left = [(row, pid) for row, pid in todo if not newest(pid)]
-        print(f"{len(todo) - len(left)} of {len(todo)} accounts are here. Fetching {min(len(left), limit or len(left))}, {WAIT:g} s apart.", flush=True)
+        none = absent(ARCHIVE / "requests.jsonl")
+        left = [(row, pid) for row, pid in todo if not newest(pid) and pid not in none]
+        print(f"{sum(bool(newest(pid)) for _, pid in todo)} of {len(todo)} accounts are here, and the site does not have {sum(pid in none for _, pid in todo)}. Fetching {min(len(left), limit or len(left))}, {WAIT:g} s apart.", flush=True)
+
+        def one(row, pid):
+            r = account(site, SITE, pid, dict(snapshot=foot[row]["snapshot"], source_row=row, struct_id=foot[row]["struct_id"], loc_id=parcel[row]), seen)
+            same = tidy(r.get("location", "")).upper() == tidy(known[pid]["site_addr"]).upper()
+            pictures = [kind if (b[kind] or {}).get("file") else f"no {kind}" for b in r["buildings"] for kind in ("photo", "sketch")]
+            print(f"  {pid} {r.get('location')}: {len(r['buildings'])} building, {', '.join(pictures) or 'no pictures'}"
+                  f"{'' if same else '. ADDRESS DIFFERS from data/assessor.csv: ' + known[pid]['site_addr']}", flush=True)
+
         try:
-            for row, pid in left[:limit]:
-                r = account(site, SITE, pid, dict(snapshot=foot[row]["snapshot"], source_row=row, struct_id=foot[row]["struct_id"], loc_id=parcel[row]), seen)
-                same = tidy(r.get("location", "")).upper() == tidy(known[pid]["site_addr"]).upper()
-                pictures = [kind if (b[kind] or {}).get("file") else f"no {kind}" for b in r["buildings"] for kind in ("photo", "sketch")]
-                print(f"  {pid} {r.get('location')}: {len(r['buildings'])} building, {', '.join(pictures) or 'no pictures'}"
-                      f"{'' if same else '. ADDRESS DIFFERS from data/assessor.csv: ' + known[pid]['site_addr']}", flush=True)
+            each(left[:limit], one)
         finally:
             archive(ARCHIVE)
         print(f"{site.made} of {site.most} requests made for this batch")
