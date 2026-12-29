@@ -8,46 +8,63 @@
     PY models/model.py check                                       every saved record against data/
 
 Use --by-hand in place of --model and --thinking if a person read the photo or changed spec.json.
-The modeling is the Open Cambridge kit at the commit in kit.json, unedited, built through builder.py. This file only calls it in order and writes
-the saved record, because the kit's own save names Cambridge's assessor pages.
+The modeling is the Open Cambridge kit at the commit in kit.json, unedited, built through builder.py and drawn through
+render.py. This file only calls it in order, in one process, and writes the saved record, because the kit's own save names Cambridge's assessor pages.
 """
 import contextlib
 import fnmatch
 import hashlib
+import importlib
 import io
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
+import traceback
 from pathlib import Path
 
-import numpy as np
+for _n in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):  # read when numpy loads. Ten agents share the processors
+    os.environ[_n] = "2"
 
-import kit
+import numpy as np  # noqa: E402
+
+import kit  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(1, str(kit.SCRIPTS))
 
 
 def run(name, *args):
-    """One kit script. Returns what it printed, and stops everything if it failed."""
-    t = time.time()
-    script = HERE / "builder.py" if name == "builder" else kit.SCRIPTS / f"{name}.py"
-    r = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True,
-                       env={**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2"})
-    out = (r.stdout + r.stderr).strip()
-    if r.returncode:
-        raise SystemExit(f"{name}.py stopped:\n{out}")
-    return f"[{name} {time.time() - t:.0f} s]\n{out}\n"
-
-
-def together(d, *names):
-    with ThreadPoolExecutor(3) as pool:
-        for out in pool.map(lambda n: run(n, d), names):
-            print(out, flush=True)
+    """One kit script, in this process: loading its libraries again would take longer than most of them run. Returns what it
+    printed, and stops everything if it failed."""
+    import render
+    t, out, failed = time.time(), io.StringIO(), False
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        try:
+            render.install()
+            if name == "solve":
+                render.remember_camera(Path(args[0]))
+            if name == "apply":  # it has no main() to call
+                was, sys.argv = sys.argv, ["apply.py", *map(str, args)]
+                try:
+                    runpy.run_path(str(kit.SCRIPTS / "apply.py"), run_name="__main__")
+                finally:
+                    sys.argv = was
+            else:
+                importlib.import_module(name).main(*args)
+        except SystemExit as e:
+            failed = e.code not in (None, 0)
+            if isinstance(e.code, str):
+                print(e.code)
+        except Exception:
+            failed = True
+            traceback.print_exc()
+    if failed:
+        raise SystemExit(f"{name}.py stopped:\n{out.getvalue().strip()}")
+    return f"[{name} {time.time() - t:.1f} s]\n{out.getvalue().strip()}\n"
 
 
 def start(args):
@@ -138,8 +155,8 @@ def finish(row):
     porches_fit(d)
     built = run("solve", d), run("builder", d)
     print(*built, sep="\n", flush=True)
-    together(d, "look", "panes", "drape", "paint", "check")  # each reads the built model and writes its own files
-    print(run("gate", d))
+    for name in ("look", "panes", "drape", "paint", "check", "gate"):  # the photo's view is drawn once for all of them
+        print(run(name, d), flush=True)
     true_sides(d)
     import backs
     import review

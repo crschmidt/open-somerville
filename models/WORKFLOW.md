@@ -14,6 +14,7 @@ The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.
 | [photo.py](photo.py) | Close-ups with a grid, pixels to feet and back, an opening's place on any wall, and a test of the marks that finds a wrong one |
 | [part.py](part.py) | Lists the parts and changes `reading.json` |
 | [builder.py](builder.py) | The kit's builder with colors for single parts and doors on angled walls. Names the parts where a model is not closed. `model.py` and `rebuild.py` both build through it |
+| [render.py](render.py) | Faster versions of the kit's slow functions, with the same results to the last bit. It also remembers the solved camera in `DIR/cameras.json` until a mark or its corner changes. After moving the kit's pin or changing this file, run `PY models/test_render.py ROW` on a house that still has its `parts.pkl` and `points.npy` |
 | [backs.py](backs.py) | Asks whether the walls no photo shows make sense: doors, windows, decks, railings and stairs. `model.py finish` runs it too |
 | [review.py](review.py) | One picture and one page of numbers for a built model. `model.py finish` ends with it |
 | [model.py](model.py) | Runs the steps in order, saves and checks the record |

@@ -153,25 +153,26 @@ def buried(V, up, shape, others):
     xy = xy[shapely.contains_xy(shape, xy[:, 0], xy[:, 1])]
     if not len(xy):
         return 0.0
-    from check import top
+    from render import top
     z = top(V, up, xy) + 0.08
     hidden = np.zeros(len(xy), bool)
+    px, py = xy.T
     for W, G in others:
-        crossed = np.zeros(len(xy), int)  # an odd number of faces above a point means it is inside
-        for a, b, c in W[G]:
-            D = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-            if abs(D) < 1e-9:
-                continue
-            u = ((b[0] - a[0]) * (xy[:, 1] - a[1]) - (xy[:, 0] - a[0]) * (b[1] - a[1])) / D
-            t = ((xy[:, 0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (xy[:, 1] - a[1])) / D
-            crossed += (t >= 0) & (u >= 0) & (t + u < 1) & (a[2] + t * (b[2] - a[2]) + u * (c[2] - a[2]) > z)
+        a, b, c = W[G].transpose(1, 2, 0)[..., None]  # each corner's x, y and z, a row for each face
+        D = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        flat = abs(D) < 1e-9
+        D = np.where(flat, 1, D)
+        u = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / D
+        t = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / D
+        over = ~flat & (t >= 0) & (u >= 0) & (t + u < 1) & (a[2] + t * (b[2] - a[2]) + u * (c[2] - a[2]) > z)
+        crossed = over.sum(0)  # an odd number of faces above a point means it is inside
         hidden |= crossed % 2 == 1
     return float(hidden.mean())
 
 
 def surfaces(d, P, least=8):
     """Each upward surface of at least `least` sq ft: how far it is from returns near its height, and what else is there."""
-    from check import top
+    from render import top
     parts = parts_of(d)
     first = P[(P[:, 4] == 1) & (P[:, 3] != 2)]
     body = [(n, m, s, V, *tops(V, F)) for n, m, s, V, F in parts if m not in ("glass", "frame")]

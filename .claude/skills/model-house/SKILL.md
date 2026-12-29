@@ -77,7 +77,7 @@ Change parts in the reading, never in `spec.json`.
 PY models/model.py apply <row> --model <your exact model ID> --thinking unknown
 ```
 
-This builds, compares and scores in about 20 seconds.
+This builds, compares and scores in about 10 seconds, or less if the marks stay as they were.
 
 ## 4. Make the front right
 

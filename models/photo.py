@@ -114,7 +114,8 @@ def camera(d, name):
 
 
 def zoom(row, name, args):
-    from look import edges, raster
+    from look import edges
+    from render import raster
     from solve import project
     d, im, k = load(row, name)
     if all(re.fullmatch(r"-?\d+(\.\d+)?", a) for a in args):

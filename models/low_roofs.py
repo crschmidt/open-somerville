@@ -24,7 +24,8 @@ NAMES = {1: "unlabeled", 3: "low vegetation", 4: "vegetation", 5: "high vegetati
 
 
 def main(row):
-    from check import score, top
+    from check import score
+    from render import top
     from survey import planes
     d = kit.WORK / row
     facts = json.loads((d / "facts.json").read_text())
