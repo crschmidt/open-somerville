@@ -194,6 +194,7 @@ def main():
     streets()
     transit()
     crowns, walk_tiles = walk(footprints, heights)
+    assert atlas.get("trees") == crowns, "the atlas has other tree crowns than canopy.json.gz. Run tools/make.py"
     modeled, measured = models(footprints), shapes(footprints)
     home = (ROOT / "index.html").read_text()
     for n in (len(parcels), len(footprints), heights, crowns):

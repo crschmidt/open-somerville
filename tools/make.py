@@ -93,6 +93,22 @@ def models(origin, simple):
     return out
 
 
+def trees(origin):
+    """Tree crowns from data/walk/green/canopy.json.gz, packed as flat [east, north, width, ...] in tenths of a foot."""
+    path = ROOT / "data/walk/green/canopy.json.gz"
+    if not path.is_file():
+        return None, []
+    with gzip.open(path) as stream:
+        doc = json.load(stream)
+    assert doc["unit"] == "0.1 US survey foot" and doc["fields"][:4] == ["east", "north", "height", "crown"], "unexpected canopy.json.gz format"
+    dx = round((doc["origin"][0] - origin[0]) * 10)
+    dy = round((doc["origin"][1] - origin[1]) * 10)
+    crowns = [v for r in doc["rows"] for v in (r[0] + dx, r[1] + dy, r[3])]
+    info = dict(count=len(doc["rows"]), credit=doc["credit"], source=doc["source"], license=doc["license"],
+                flown=doc["flown"], season=doc["season"], limits=doc["limits"])
+    return info, crowns
+
+
 def pages():
     outlines.use()
     common, massgis, atlas = load("massgis.common", "massgis", "massgis.atlas")
@@ -134,9 +150,13 @@ def pages():
         meta["shapes"] = listed
         data["t"] = [tile.get(str(b[0]), -1) for b in data["b"]]
     data["m"] = models(meta["origin"], tile)
+    canopy, crowns = trees(meta["origin"])
+    if canopy:
+        meta["trees"] = canopy
+        data["c"] = crowns
     path, raw = atlas.page(data, town)
     common.write_json(ROOT / "data/atlas-validation.json", dict(
-        snapshot=town.snapshot, page=town.page, counts=meta["counts"], shapes=len(tile), shape_tiles=[t[2:] for t in listed["tiles"]] if listed else [], models=len(data["m"]), data_bytes=raw,
+        snapshot=town.snapshot, page=town.page, counts=meta["counts"], shapes=len(tile), shape_tiles=[t[2:] for t in listed["tiles"]] if listed else [], models=len(data["m"]), trees=len(crowns) // 3, data_bytes=raw,
         page_sha256=common.sha256(path.read_bytes())))
     print(town.page, path.stat().st_size, "bytes", meta["counts"])
     print("== parcel map", flush=True)

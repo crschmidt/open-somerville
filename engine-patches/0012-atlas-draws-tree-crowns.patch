@@ -1,0 +1,240 @@
+diff --git a/viewer/city-atlas.html b/viewer/city-atlas.html
+index f7f0896..ab83e80 100644
+--- a/viewer/city-atlas.html
++++ b/viewer/city-atlas.html
+@@ -21,8 +21,8 @@ section{margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}
+ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}#labels{pointer-events:none}
+ .float{position:absolute;display:flex;background:#fffffcf2;border:1px solid #cfc8b8;border-radius:9px;overflow:hidden;box-shadow:0 1px 8px #26375220}
+ .float button{border:0;border-radius:0;background:none;padding:8px 11px}.float button.on{background:var(--teal);color:#fff}
+-#modes{left:14px;top:14px}#nav{right:14px;bottom:44px;flex-direction:column}#nav button{width:42px;font-size:18px;padding:5px}
+-#legend{left:14px;bottom:44px;padding:7px 10px;gap:10px;font-size:12px;flex-wrap:wrap;max-width:calc(100% - 90px)}#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
++#modes{left:14px;top:14px}#trees{border-left:1px solid #cfc8b8}#nav{right:14px;bottom:44px;flex-direction:column}#nav button{width:42px;font-size:18px;padding:5px}
++#legend{left:14px;bottom:44px;padding:7px 10px;gap:10px;font-size:12px;flex-wrap:wrap;max-width:calc(100% - 90px)}#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}#legend i.dot{border-radius:50%}
+ #bar{position:absolute;left:0;right:0;bottom:0;padding:5px 12px;font-size:11px;background:#fffffce6;display:flex;justify-content:space-between;gap:10px;white-space:nowrap;overflow:hidden}
+ #loading{position:absolute;inset:0;display:grid;place-items:center;background:#e9ebe4;z-index:4;padding:30px;text-align:center}
+ .share{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@@ -40,7 +40,7 @@ a{color:var(--teal)}
+ <p class="note" id="notice"></p>
+ </aside>
+ <main id="view"><canvas id="map" tabindex="0" aria-label="Map of parcels and structures"></canvas><canvas id="labels"></canvas>
+-<div class="float" id="modes"><button id="tilt" class="on">3D</button><button id="flat">2D</button><button id="fit">Whole town</button></div>
++<div class="float" id="modes"><button id="tilt" class="on">3D</button><button id="flat">2D</button><button id="fit">Whole town</button><button id="trees" class="on" aria-pressed="true" hidden>Trees</button></div>
+ <div class="float" id="nav"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="ccw" aria-label="Turn left">↶</button><button id="cw" aria-label="Turn right">↷</button><button id="north" aria-label="North up">N</button></div>
+ <div class="float" id="legend"></div>
+ <div id="bar"><span id="dist"></span><span id="status">Loading</span></div>
+diff --git a/viewer/city-atlas.js b/viewer/city-atlas.js
+index f75e34f..dd0c41d 100644
+--- a/viewer/city-atlas.js
++++ b/viewer/city-atlas.js
+@@ -13,13 +13,13 @@ const esc = (v) =>
+ const fmt = (v, d = 0) => Number(v).toLocaleString("en-US", { maximumFractionDigits: d });
+ const BUILDING_ID = 1 << 20; // ids at or above this name a structure; below, a parcel
+ 
+-let M, P, B, T, F, line, extra; // when the town has any: T each building's tile of measured shapes or -1, F finished models by row
++let M, P, B, T, F, C, line, extra; // when the town has any: T each building's tile of measured shapes or -1, F finished models by row, C flat tree crowns [east, north, width, ...]
+ let tiles = [], roofs, near = false, last = 0;
+ const FADE = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 250; // ms from blocks to roofs
+ let width = 1, height = 1, ratio = 1;
+ let x = 0, y = 0, k = 0.05, turn = -20, tilt = 50;
+ let selected = null; // ["p", index] or ["b", index]
+-let meshes = {}, prog, u = {}, pickBuffer = null, pending = false;
++let meshes = {}, prog, u = {}, treeProg, tu = {}, treeMesh = null, showTrees = true, pickBuffer = null, pending = false;
+ 
+ async function unpack() {
+   const raw = atob($("data").textContent.trim());
+@@ -33,6 +33,7 @@ async function unpack() {
+ const hex = (h) => [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+ const PARCEL = { FEE: "f6ecd6", TAX: "f1e6cc", ROW: "dcdcd4", RAIL_ROW: "d6d0c6", PRIV_ROW: "e2ddd2", WATER: "a9cbd8" };
+ const FLAT = "c3c0b8";
++const TREE = "5d8a52", TREE_RIM = hex("3f6437"), TREE_FILL = hex(TREE);
+ const RAMP = [[0, "f2c48d"], [25, "ec9b62"], [40, "d9713f"], [70, "b4502c"], [120, "7f3a2a"]];
+ function heightColor(h) {
+   let c = RAMP[0][1];
+@@ -183,6 +184,23 @@ function build() {
+   });
+   meshes = { ground: new Mesh(ground, gl.TRIANGLES), edges: new Mesh(edges, gl.LINES), solid: new Mesh(solid, gl.TRIANGLES) };
+   tiles.forEach((t, i) => (t.blocks = new Mesh(blocks[i], gl.TRIANGLES)));
++  if (C.length) {
++    const inst = new Float32Array(C.length);
++    for (let i = 0; i < C.length; i++) inst[i] = C[i] / 10;
++    const vao = gl.createVertexArray();
++    gl.bindVertexArray(vao);
++    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
++    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
++    gl.enableVertexAttribArray(0);
++    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
++    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
++    gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
++    gl.enableVertexAttribArray(1);
++    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
++    gl.vertexAttribDivisor(1, 1);
++    gl.bindVertexArray(null);
++    treeMesh = { vao, count: C.length / 3 };
++  }
+ }
+ 
+ /** Fetch one tile's shapes and make its mesh. Its buildings are the ones T puts there; one missing from the file stays a block. */
+@@ -249,18 +267,47 @@ void main(){
+   }
+   frag = vec4(tint, 1.);
+ }`;
+-  prog = gl.createProgram();
+-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+-    const sh = gl.createShader(type);
+-    gl.shaderSource(sh, src);
+-    gl.compileShader(sh);
+-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh));
+-    gl.attachShader(prog, sh);
+-  }
+-  gl.linkProgram(prog);
+-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
++  const link = (vsrc, fsrc) => {
++    const p = gl.createProgram();
++    for (const [type, src] of [[gl.VERTEX_SHADER, vsrc], [gl.FRAGMENT_SHADER, fsrc]]) {
++      const sh = gl.createShader(type);
++      gl.shaderSource(sh, src);
++      gl.compileShader(sh);
++      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh));
++      gl.attachShader(p, sh);
++    }
++    gl.linkProgram(p);
++    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
++    return p;
++  };
++  prog = link(vs, fs);
+   gl.useProgram(prog);
+   for (const name of ["center", "scale", "yaw", "pitch", "picking", "lift", "share"]) u[name] = gl.getUniformLocation(prog, name);
++  const tvs = `#version 300 es
++layout(location=0) in vec2 corner; layout(location=1) in vec3 tree;
++uniform vec2 center, scale, yaw, pitch; uniform float lift, minr, zoom;
++out vec2 uv; out float pxr;
++void main(){
++  float r = max(tree.z * 0.5, minr);
++  vec2 q = tree.xy + corner * r - center;
++  float u = dot(q, yaw); float v = dot(q, vec2(-yaw.y, yaw.x));
++  gl_Position = vec4(vec2(u, v * pitch.x + 0.3 * pitch.y) * scale, (v * pitch.y - 0.3 * pitch.x) / 90000. - lift, 1.);
++  uv = corner;
++  pxr = r * zoom;
++}`;
++  const tfs = `#version 300 es
++precision highp float; in vec2 uv; in float pxr; uniform vec3 fill, rim; out vec4 frag;
++void main(){
++  float d = length(uv);
++  if (d > 1.0) discard;
++  float aa = 1.0 / max(pxr, 1.0);
++  float inner = 1.0 - aa;
++  float alpha = 1.0 - smoothstep(inner, 1.0, d);
++  float edge = pxr > 3.5 ? smoothstep(inner - min(0.18, 1.2 * aa), inner, d) : 0.0;
++  frag = vec4(mix(fill, rim, edge), alpha * mix(0.68, 0.86, edge));
++}`;
++  treeProg = link(tvs, tfs);
++  for (const name of ["center", "scale", "yaw", "pitch", "lift", "minr", "zoom", "fill", "rim"]) tu[name] = gl.getUniformLocation(treeProg, name);
+   gl.enable(gl.DEPTH_TEST);
+   gl.depthFunc(gl.LEQUAL);
+ }
+@@ -300,6 +347,29 @@ function resize() {
+   schedule();
+ }
+ 
++function drawTrees() {
++  const c = Math.cos(turn * rad), s = Math.sin(turn * rad);
++  gl.useProgram(treeProg);
++  gl.uniform2f(tu.center, x, y);
++  gl.uniform2f(tu.scale, (2 * k) / width, (2 * k) / height);
++  gl.uniform2f(tu.yaw, c, s);
++  gl.uniform2f(tu.pitch, Math.cos(tilt * rad), Math.sin(tilt * rad));
++  gl.uniform1f(tu.lift, 0.0006);
++  gl.uniform1f(tu.minr, 1.1 / k);
++  gl.uniform1f(tu.zoom, k * ratio);
++  gl.uniform3fv(tu.fill, TREE_FILL);
++  gl.uniform3fv(tu.rim, TREE_RIM);
++  gl.enable(gl.BLEND);
++  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
++  gl.depthMask(false);
++  gl.bindVertexArray(treeMesh.vao);
++  gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, treeMesh.count);
++  gl.bindVertexArray(null);
++  gl.depthMask(true);
++  gl.disable(gl.BLEND);
++  gl.useProgram(prog);
++}
++
+ function render(picking = false) {
+   gl.viewport(0, 0, map.width, map.height);
+   if (picking) gl.clearColor(0, 0, 0, 1);
+@@ -312,6 +382,7 @@ function render(picking = false) {
+   if (!picking) {
+     gl.uniform1f(u.lift, 0.0004);
+     meshes.edges.draw();
++    if (showTrees && treeMesh) drawTrees();
+   }
+   gl.uniform1f(u.lift, 0.0008);
+   meshes.solid.draw();
+@@ -615,6 +686,13 @@ function controls() {
+   $("fit").onclick = fit;
+   $("tilt").onclick = () => ((tilt = 50), $("tilt").classList.add("on"), $("flat").classList.remove("on"), schedule());
+   $("flat").onclick = () => ((tilt = 0), $("flat").classList.add("on"), $("tilt").classList.remove("on"), schedule());
++  $("trees").onclick = () => {
++    showTrees = !showTrees;
++    $("trees").classList.toggle("on", showTrees);
++    $("trees").setAttribute("aria-pressed", String(showTrees));
++    document.documentElement.dataset.trees = showTrees ? String(C.length / 3) : "0";
++    schedule();
++  };
+   $("q").addEventListener("input", search);
+   window.addEventListener("resize", resize);
+   window.addEventListener("hashchange", fromHash);
+@@ -640,7 +718,8 @@ function text() {
+   const c = M.counts;
+   $("lede").textContent =
+     `${fmt(c.parcels)} tax parcels and ${fmt(c.structures)} structures from ${M.structures_from ?? "MassGIS"}, snapshot ${M.snapshot}. ` +
+-    (M.heights ? `${fmt(c.heights)} structures are raised to a height from ${M.heights.credit}; the rest are drawn flat.` + (M.shapes ? ` ${fmt(M.shapes.count)} have a roof and walls measured from a laser scan, shown as you zoom in.` : "") + (Object.keys(F).length ? ` Finished models with windows and doors: ${fmt(Object.keys(F).length)}.` : "") : "No structure has a height, so all are drawn flat.");
++    (M.heights ? `${fmt(c.heights)} structures are raised to a height from ${M.heights.credit}; the rest are drawn flat.` + (M.shapes ? ` ${fmt(M.shapes.count)} have a roof and walls measured from a laser scan, shown as you zoom in.` : "") + (Object.keys(F).length ? ` Finished models with windows and doors: ${fmt(Object.keys(F).length)}.` : "") : "No structure has a height, so all are drawn flat.") +
++    (M.trees ? ` ${fmt(M.trees.count)} tree crowns from the laser scan are shown as flat green dots.` : "");
+   if (M.heights && M.heights.warning !== null) {
+     const tag = document.createElement("span");
+     tag.className = "tag warn";
+@@ -655,11 +734,18 @@ function text() {
+   const hs = M.heights
+     ? `<p><b>Structure heights</b>. ${esc(M.heights.credit)}, retrieved ${esc(M.heights.retrieved)}. ${esc(M.heights.basis)}. ${esc(M.heights.terms)} ${esc(M.heights.rule)} ${M.heights.summary ? esc(M.heights.summary) : `${fmt(M.heights.matched)} structures matched (${M.heights.rate}%), ${fmt(M.heights.with_height)} with a positive height.`} <a href="${esc(M.heights.url)}" rel="noopener">${esc(M.heights.url)}</a></p>`
+     : "<p>No height source is used. Every structure is drawn flat.</p>";
++  const flown = M.trees?.flown?.length
++    ? M.trees.flown[0] === M.trees.flown.at(-1) ? M.trees.flown[0] : `${M.trees.flown[0]} to ${M.trees.flown.at(-1)}`
++    : "";
++  const ts = M.trees
++    ? `<p><b>Tree crowns</b>. ${esc(M.trees.credit)}${flown ? `, flown ${esc(flown)}` : ""}${M.trees.season ? ` (${esc(M.trees.season)})` : ""}. ${esc(M.trees.license)}. ${fmt(M.trees.count)} crowns, drawn flat at ground level sized to each crown's measured width. Trees planted or cut since the scan are wrong, and no species is known. <a href="${esc(M.trees.source)}" rel="noopener">${esc(M.trees.source)}</a></p>`
++    : "";
+   $("sources").innerHTML =
+-    src + hs +
++    src + hs + ts +
+     `<p>Coordinates are ${esc(M.crs)} ${esc(M.unit)}, measured from a local origin at ${fmt(M.origin[0])} E, ${fmt(M.origin[1])} N. ${esc(M.outline_note ?? "Structure outlines date mostly from 2011 imagery, so newer buildings may be missing and removed ones may remain.")}</p>`;
+   const legend = [[FLAT, "No height (flat)"], ...RAMP.map(([at, col], j) => [col, j + 1 < RAMP.length ? `${at}–${RAMP[j + 1][0]} ft` : `${at}+ ft`]), [PARCEL.ROW, "Right of way"], [PARCEL.WATER, "Water"]];
+-  $("legend").innerHTML = legend.map(([c, t]) => `<span><i style="background:#${c}"></i>${esc(t)}</span>`).join("");
++  if (C.length) legend.push([TREE, "Tree crown", true]);
++  $("legend").innerHTML = legend.map(([c, t, dot]) => `<span><i${dot ? ' class="dot"' : ""} style="background:#${c}"></i>${esc(t)}</span>`).join("");
+ }
+ 
+ async function main() {
+@@ -668,7 +754,8 @@ async function main() {
+     return;
+   }
+   const data = await unpack();
+-  ({ meta: M, p: P, b: B, t: T = [], m: F = {}, line, a: extra } = data);
++  ({ meta: M, p: P, b: B, t: T = [], m: F = {}, c: C = [], line, a: extra } = data);
++  if (C.length) $("trees").hidden = false;
+   // A page opened from a disk may not read the files beside it, so it keeps its blocks.
+   if (M.shapes && location.protocol !== "file:") {
+     const { path, shift, tile_ft: ft } = M.shapes;
+@@ -689,10 +776,11 @@ async function main() {
+   fromHash();
+   frame();
+   $("loading").remove();
+-  const shown = `Drawn ${B.length} structures and ${P.length} parcels`;
++  const shown = C.length ? `Drawn ${B.length} structures, ${P.length} parcels and ${C.length / 3} trees` : `Drawn ${B.length} structures and ${P.length} parcels`;
+   $("status").textContent = `${shown} · ${M.snapshot}`;
+   document.documentElement.dataset.drawn = String(B.length);
+   document.documentElement.dataset.parcels = String(P.length);
++  document.documentElement.dataset.trees = String(C.length / 3);
+ }
+ main().catch((err) => {
+   $("loading").textContent = "The atlas could not start: " + err.message;
