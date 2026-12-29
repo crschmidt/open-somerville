@@ -12,16 +12,16 @@ index 93fd7ad..4a7ac27 100644
  | `pace.mjs` | frame budget for sliced building, one slice a frame shared by the street section block, the near relief and the trees (each takes at least one step a frame) | `budget()`, `left()`, `run(it)` advances a step generator within what is left of the frame's slice, `due()` inside a step: the slice is spent, `upload(group)` steps that upload large buffers one a frame before a swap |
 diff --git a/medford/walk/scenes.test.mjs b/medford/walk/scenes.test.mjs
 new file mode 100644
-index 0000000..43e0315
+index 0000000..f50d1ee
 --- /dev/null
 +++ b/medford/walk/scenes.test.mjs
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,65 @@
 +// Street scenes (src/scenes.mjs): the ground they stand on, and how people pass what stands on them. Needs no town's data.
 +//   node --test medford/walk/scenes.test.mjs
 +import {test} from "node:test";
 +import assert from "node:assert/strict";
 +import {createRequire} from "node:module";
-+import {createScenes, edgeDistance, levelGround, stepAside} from "./src/scenes.mjs";
++import {createScenes, edgeDistance, levelGround, liftShade, stepAside} from "./src/scenes.mjs";
 +
 +const THREE = createRequire(new URL("../../viewer/package.json", import.meta.url))("three");
 +// A street 60 ft wide and 300 ft long, open at its south end (edge 0) and its north end (edge 2).
@@ -54,6 +54,20 @@ index 0000000..43e0315
 +  assert.equal(stepAside([{...planter, y: -20}], at), 0); // behind
 +  const chair = {x: -3, y: 9, h: 0, half: [1, 1]};
 +  assert.ok(stepAside([planter, chair], at) > 3); // the nearer side is taken by a chair
++});
++
++test("a photo gets more sky light in shade, on its own material only", () => {
++  const seen = [], plain = {userData: {}, onBeforeCompile: s => seen.push(s), customProgramCacheKey: () => "wall"};
++  const source = "void main() {\n#include <lights_fragment_end>\n}", shader = {uniforms: {}, fragmentShader: source}, day = {value: 1};
++  const lifted = liftShade({...plain, userData: {}}, [3, 2, 1.5], day);
++  lifted.onBeforeCompile(shader);
++  assert.deepEqual(seen, [shader]); // what the material did before still runs
++  assert.equal(shader.uniforms.sceneDay, day);
++  assert.deepEqual(shader.uniforms.sceneLift.value, [3, 2, 1.5]);
++  assert.match(shader.fragmentShader, /indirectDiffuse \*=/);
++  assert.doesNotMatch(shader.fragmentShader, /[^n]directDiffuse \*=/); // the sun is left alone
++  assert.notEqual(lifted.customProgramCacheKey(), plain.customProgramCacheKey());
++  assert.deepEqual(plain.userData, {});
 +});
 +
 +test("with no scenes in the manifest the module changes nothing", () => {
@@ -332,10 +346,10 @@ index a5f5034..09a9294 100644
      // The smallest bend that works, in steps of about 6 degrees, at the full pace: coarse bends taken at
 diff --git a/medford/walk/src/scenes.mjs b/medford/walk/src/scenes.mjs
 new file mode 100644
-index 0000000..32c9f74
+index 0000000..d46c717
 --- /dev/null
 +++ b/medford/walk/src/scenes.mjs
-@@ -0,0 +1,392 @@
+@@ -0,0 +1,418 @@
 +// Street scenes: a stretch of street modelled from photos and a laser scan, drawn in Illustrated mode in
 +// place of what the Walk makes up there. A town may list scenes in its manifest (`scenes`): each has a
 +// standard GLB file in metres, where it stands (`at`, `turn`, `scale`), the `outline` of its ground, the
@@ -359,6 +373,7 @@ index 0000000..32c9f74
 +import {bodyGap} from "./life-streets.mjs";
 +import {PART_SOURCES} from "./sources.mjs";
 +import CITY from "./city.mjs";
++import {art} from "../../../viewer/architecture.js";
 +
 +const NEAR_FT = 1300, FAR_FT = 2600; // ft from a scene's outline: load inside the first, let go past the second
 +const RAMP_FT = 14;      // over how far the ground passes from the Walk's to the scene's at an open end
@@ -369,6 +384,10 @@ index 0000000..32c9f74
 +// Street photos are exposed for the shade they were taken in and scanned colours are plain reflectance. These
 +// bring both up to the Walk's own walls, paving and trees under its light.
 +const GAIN = {facade: 1.75, glass: 1.5, wall: 1.45, ground: 1.25, wood: 1.5, leaves: 2.6};
++// A photo of a shaded front already holds that shade, and the Walk's light would shade it a second time. So
++// where the sun does not reach, a photo gets this much more sky light by day, and half the gain after dark:
++// [its dark parts, its middle tones, its white paint, which was never dark].
++const SHADE = {facade: [3.8, 2.4, 1.5], glass: [3.8, 2.4, 1.5], ground: [1.8, 1.35, 1.2]};
 +const WAIT_MS = 9000;    // the first view waits this long for a scene at most
 +
 +/** Distance from a point to an outline ([[x, y], ...]): negative inside. Also the nearest point on it, and its edge. */
@@ -439,6 +458,27 @@ index 0000000..32c9f74
 +  const clear = d => spans.every(([a, b]) => d <= a || d >= b) && (!d || !blocked(p.x + d * c, p.y - d * s));
 +  if (clear(0)) return 0;
 +  return spans.flatMap(([a, b]) => [a, b]).filter(d => Math.abs(d) <= most).sort((a, b) => Math.abs(a) - Math.abs(b)).find(clear) || 0;
++}
++
++/** More sky light on a photo where the sun does not reach. The Walk's own materials and lights are not touched. */
++export function liftShade(material, [dark, middle, white], day = art.day) {
++  const before = material.onBeforeCompile, key = material.customProgramCacheKey, lift = {value: [dark, middle, white]};
++  material.userData.shadeLift = lift;
++  material.onBeforeCompile = function (shader, r) {
++    before.call(this, shader, r);
++    Object.assign(shader.uniforms, {sceneLift: lift, sceneDay: day});
++    shader.fragmentShader = "uniform vec3 sceneLift; uniform float sceneDay;\n" + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
++      {
++        const vec3 eye = vec3(.2126, .7152, .0722);
++        float paint = dot(diffuseColor.rgb, eye), sunned = dot(reflectedLight.directDiffuse, eye) / max(paint, .001);
++        float lift = mix(mix(sceneLift.x, sceneLift.y, smoothstep(.04, .45, paint)), sceneLift.z, smoothstep(.5, 1., paint));
++        reflectedLight.indirectDiffuse *= 1. + (lift - 1.) * (.5 + .5 * sceneDay) * (1. - smoothstep(0., .6, sunned));
++      }`);
++  };
++  material.customProgramCacheKey = function () {
++    return key.call(this) + "|shade";
++  };
++  return material;
 +}
 +
 +export function createScenes(ctx) {
@@ -530,7 +570,7 @@ index 0000000..32c9f74
 +    if (kind === "glass") {
 +      m.envMapIntensity = 0;
 +      if (light && light.glass) light.glass(m);
-+      return m;
++      return m.map ? liftShade(m, SHADE.glass) : m;
 +    }
 +    const out = new THREE.MeshLambertMaterial(common);
 +    if (kind === "leaves") {
@@ -543,7 +583,7 @@ index 0000000..32c9f74
 +      return out;
 +    }
 +    if (light && light.shade) light.shade(out, kind === "ground" ? "ground" : "wall");
-+    return out;
++    return SHADE[kind] ? liftShade(out, SHADE[kind]) : out;
 +  }
 +
 +  async function open(s) {
