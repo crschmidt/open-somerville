@@ -1,0 +1,811 @@
+diff --git a/medford/walk/README.md b/medford/walk/README.md
+index 44e25cf..93fd7ad 100644
+--- a/medford/walk/README.md
++++ b/medford/walk/README.md
+@@ -28,6 +28,7 @@ The OpenStreetMap attribution "(c) OpenStreetMap contributors" is always visible
+ 
+ - **Illustrated** (default): one coherent daylight (sky with clouds, sun, hemisphere fill and fog from one look) with sun shadows; near the walker a street section of asphalt roads, raised sidewalks with paving, driveways, paths, lawns, water, lane paint and stone kerbs; wall colours, a roof edge band and window rows on mapped structures; signal posts at mapped signals; and canopy markers on tree records. A banner and the legend name all of it as illustration.
+ - **Street life** (Illustrated only; Geometry mode draws none of it). Records give positions only where named: mast-arm signals with cycling heads at the junction each mapped OpenStreetMap signal stands at (the arms, heads, approach placement and phases are illustration; a post goes on the City sidewalk at the corner where the City maps one); street-name blades at junctions of differently named OpenStreetMap streets; bus stop poles at the kerb nearest each MBTA stop point, with a bench on main streets. Illustration with no record: street lamps on both sides of main streets and wooden utility poles with wires on side streets, set back from the City kerb (Medford maps no street lights), hydrants, litter bins, kerbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts along the block sides that a shop, office or civic structure faces (the class comes from the assessor record, `fronts.mjs`; the furniture is illustration, placed only on the City sidewalk), parked cars along the kerbs (kept clear of City driveways, mapped crossings, signals, stops, mapped structures and the lane a bus drives in along an MBTA route shape), cars, riders and people that follow the street graph (people keep to the City sidewalk, most of them along shop frontage, and cross at the corners; cars and buses stop for the drawn signal phases, queue behind one another, give way to a car or rider crossing or turning in ahead of them (the later of two that would meet waits; buses also wait behind a rider in their path) and ease round or hold back from the walker; no car is added on top of another; people pass one another on the building side), buses and trains on MBTA route shapes that pause at stops and stations, and rail track (ballast, ties and two tracks) along the MBTA line shapes, which are approximate, with trains on the right-hand track and their cars coupled through curves. Each bus is signed with the route of the MBTA shape it follows: the route and where that shape leads over the windscreen ("96 MEDFORD SQUARE"), and the route number on the door side and the rear. Each train carries its line's name from the feed on its cab ends ("ORANGE LINE", "GREEN LINE E", "LOWELL LINE") and no destination, because the rail shapes give a direction number and no terminus. The route, direction and line name are schedule feed records; the vehicle, where it is and when it passes are illustration. Buses and trains do not follow the timetable or live positions, so a signed bus passing is not a bus that is due. The [Departures](#departures) board is where the real times are. Station markers stand at the MBTA station points with a T sign and the station name. None of it is a live position; with [Live vehicles](#live-vehicles) on, these buses and trains are not drawn and the reported ones are.
++- **Show sources** (a switch in Display, Illustrated only, `?sources=1` in the link): each part of a building in a flat colour for where its shape or place came from, with a key on the view (`sources.mjs`). A finished model gives a source for each part. Other structures are coloured by rule: a roof measured from a laser scan, walls on the map outline up to a recorded height, walls raised from assessor storeys, and everything the Walk makes up. A colour says nothing about the finish or paint, which can have another source.
+ - **Geometry only**: draws only what the records give, in flat colours keyed by source (MassGIS blue-grey, OpenStreetMap orange, City teal, MBTA purple, terrain neutral), with flat light and no shadow. Near the walker every mapped line and area is draped on the terrain as a vector shape, so it stays sharp. Every three.js object drawn as illustration carries `userData.illustration`; `walk.test.mjs` and `walk.e2e.cjs` check that geometry mode shows none.
+ 
+ What Medford does not map is drawn as illustration and said so: road edges (roads are OpenStreetMap centerlines widened to their mapped `width`, else a class default), kerb lines (a kerb is drawn along a City sidewalk edge that faces a street), paint line width, roof forms, wall materials and street lights (none are drawn).
+diff --git a/medford/walk/index.html b/medford/walk/index.html
+index fef78b8..ebd0314 100644
+--- a/medford/walk/index.html
++++ b/medford/walk/index.html
+@@ -152,7 +152,7 @@
+   </div>
+   <div class="card"><button id="nextTurn" type="button" aria-expanded="false" aria-controls="turns"><span aria-hidden="true">↱</span> Turn</button></div>
+ </div>
+-<div id="geoKey" class="card" hidden aria-label="Geometry key"></div>
++<div id="geoKey" class="card" hidden aria-label="Colour key"></div>
+ <footer class="foot">
+   <p id="credits"></p>
+ </footer>
+diff --git a/medford/walk/sources.test.mjs b/medford/walk/sources.test.mjs
+new file mode 100644
+index 0000000..d7a0593
+--- /dev/null
++++ b/medford/walk/sources.test.mjs
+@@ -0,0 +1,83 @@
++// The source view (src/sources.mjs): every face is coloured by where it came from. Needs no town's data.
++//   node --test medford/walk/sources.test.mjs
++import {test} from "node:test";
++import assert from "node:assert/strict";
++import {createRequire} from "node:module";
++import {PART_SOURCES, createSourceMaterials, wallSource} from "./src/sources.mjs";
++import {modelParts} from "./src/models.mjs";
++import {readState, writeState} from "./src/geo.mjs";
++import {plan} from "./src/fronts.mjs";
++import {shellMeshes} from "./src/shell.mjs";
++
++const THREE = createRequire(new URL("../../viewer/package.json", import.meta.url))("three");
++const mats = createSourceMaterials(THREE, {near: {value: new THREE.Vector3(0, 0, -1)}, mask: () => new THREE.Texture()});
++const hue = c => { const h = {}; c.getHSL(h); return h.h; };
++/** Which source a colour is, whatever its shade. */
++const sourceOf = (r, g, b) => {
++  const c = new THREE.Color(r, g, b), top = Math.max(r, g, b);
++  return Object.keys(PART_SOURCES).find(k => {
++    const s = new THREE.Color(PART_SOURCES[k].color), m = Math.max(s.r, s.g, s.b);
++    return [[c.r, s.r], [c.g, s.g], [c.b, s.b]].every(([x, y]) => Math.abs(x / top - y / m) < 0.01);
++  });
++};
++
++test("a tint keeps its source's hue and never gets lost in the paint", () => {
++  for (const k of Object.keys(PART_SOURCES))
++    for (const paint of ["#000000", "#ffffff", "#7a2b22"]) {
++      const c = mats.tint(k, new THREE.Color(paint));
++      assert.equal(sourceOf(c.r, c.g, c.b), k);
++      assert.ok(Math.abs(hue(c) - hue(mats.tint(k))) < 0.02);
++    }
++  assert.equal(sourceOf(...mats.tint("nonsense").toArray()), "guess", "an unknown source is no better than a guess");
++});
++
++test("a model's groups pass their own source on", () => {
++  const model = {shape: new Int16Array([0, 0, 0, 200, 0, 0, 200, 0, 200]), corners: new Uint32Array([0, 1, 2, 0, 1, 2])};
++  const seen = [];
++  modelParts(model, {scale: 200, origin: [0, 0, 0], groups: [["paint", "#ffffff", 1, "photo"], ["paint", "#ffffff", 1, "guess"]]},
++    (kind, paint, source) => (seen.push(source), [1, 1, 1]));
++  assert.deepEqual(seen, ["photo", "guess"]);
++});
++
++// A 40 by 26 ft house in tenths of a foot.
++const b = [7, "S7", "2024", "x", "CITY_OUTLINE", [[[0, 0, 400, 0, 400, 260, 0, 260]]]];
++const info = {use: "104", style: "Two Family", stories: 2, year: 1910, units: 2, front: "house", main: true, share: 1, loc: "F_1", address: "", useDesc: ""};
++const box = {height: 30, base: 0, top: 30};
++function found(p) {
++  Object.assign(p, {record: {}, front: 0, shopWalls: []});
++  const out = {};
++  for (const m of shellMeshes(THREE, [p], mats).children) {
++    const part = m.name.split(" ")[1].split(":")[0], c = m.geometry.attributes.color;
++    for (let i = 0; i < c.count; i++) (out[part] ??= new Set()).add(sourceOf(c.getX(i), c.getY(i), c.getZ(i)));
++  }
++  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]));
++}
++
++test("a structure with no measured shape: walls are the outline's, the roof and trim are made up", () => {
++  const p = plan(b, box, info, () => 0);
++  const f = found(p);
++  assert.deepEqual([f.mask, f.trim, f.roof || f.flat], [["outline"], ["made"], ["made"]]);
++});
++
++test("a measured shape: its roof is the laser's and its walls stand on the outline", () => {
++  const wall = (x0, y0, x1, y1) => [x0, y0, 20, x1, y1, 20, 1];
++  const shape = {origin: [20, 13], sections: [[null, [wall(0, 0, 40, 0), wall(40, 0, 40, 26), wall(40, 26, 0, 26), wall(0, 26, 0, 0)]]],
++    roof: [[[0, 0, 20, 1], [40, 0, 20, 1], [40, 13, 30, 0], [0, 13, 30, 0]], [[0, 13, 30, 0], [40, 13, 30, 0], [40, 26, 20, 1], [0, 26, 20, 1]]], chimneys: []};
++  const p = plan(b, box, info, () => 0, null, shape);
++  assert.ok(p.faces, "it is drawn from the shape");
++  const f = found(p);
++  assert.deepEqual([f.roof, f.mask], [["laser"], ["outline"]]);
++  assert.ok(f.trim.includes("laser") && f.trim.includes("made"), "eaves are measured, corner boards are not");
++});
++
++test("walls raised from storeys are the record's, and a shed's are made up", () => {
++  assert.equal(wallSource({drawnFrom: 2}), "record");
++  assert.equal(wallSource({shed: true}), "made");
++  assert.equal(wallSource({}), "outline");
++});
++
++test("the link keeps the source view, and says nothing when it is off", () => {
++  const places = [{key: "a", point: [0, 0]}], start = {place: "a", heading_deg: 0};
++  assert.equal(writeState(readState("?sources=1", "#5,6,7", places, start)), "?sources=1#5.0,6.0,7");
++  assert.equal(writeState(readState("", "#5,6,7", places, start)), "#5.0,6.0,7");
++});
+diff --git a/medford/walk/src/app.mjs b/medford/walk/src/app.mjs
+index 6e5bbc6..16710fe 100644
+--- a/medford/walk/src/app.mjs
++++ b/medford/walk/src/app.mjs
+@@ -77,7 +77,7 @@ const ctx = {
+       history.replaceState(null, "", location.pathname + writeState(ctx.state));
+     }, 150);
+   },
+-  setMode, setCity,
++  setMode, setCity, setSources,
+ };
+ const data = (ctx.data = createData(ctx));
+ 
+@@ -164,6 +164,23 @@ function setMode(mode) {
+   ctx.save();
+ }
+ 
++/** Colour the buildings by where each part came from, or stop (sources.mjs). Only they are built again. */
++function setSources(on) {
++  if (!!ctx.state.sources === on) return;
++  ctx.state.sources = on;
++  if (ctx.state.mode === "illustrated")
++    for (const [key, t] of W.tiles) {
++      if (t.parts.buildings) {
++        t.group.remove(t.parts.buildings);
++        dispose(t.parts.buildings);
++      }
++      t.parts.buildings = modules.buildings.tile({key, data: t.data}) || null;
++      if (t.parts.buildings) t.group.add(t.parts.buildings);
++    }
++  for (const m of Object.values(modules)) m.sources && m.sources();
++  ctx.save();
++}
++
+ async function setCity(on) {
+   ctx.state.city = on && !!data.manifest.city;
+   clearTiles();
+@@ -245,7 +262,7 @@ W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.siz
+   block: modules.ground.stats().block, light: modules.light.stats(),
+   illustrations: illustrationsIn(scene), frame: frameStats(W.frameTimes.slice(-300)), work: frameStats(W.workTimes.slice(-300)),
+   calls: renderer.info.render.calls, triangles: renderer.info.render.triangles});
+-Object.assign(W, {setMode, setCity, camera, scene, ctx, modules,
++Object.assign(W, {setMode, setCity, setSources, camera, scene, ctx, modules,
+   goTo: (x, y, h) => modules.movement.goTo(x, y, h),
+   pick: (x, y) => modules.ui.pick(x, y),
+   inside: (x, y) => modules.movement.inside(x, y),
+diff --git a/medford/walk/src/buildings.mjs b/medford/walk/src/buildings.mjs
+index 4ba5044..7fad627 100644
+--- a/medford/walk/src/buildings.mjs
++++ b/medford/walk/src/buildings.mjs
+@@ -18,7 +18,9 @@
+ // A structure with a finished model (models.mjs) is drawn as that model instead. One with a base shape
+ // measured from a laser scan (shapes.mjs) gets its illustrated walls and windows on that shape.
+ //
+-// Interface: createBuildings(ctx) -> {prepare(key), tile(t), frame(), mode(), streets(), near(x, y, r), count(), stats()}
++// With ctx.state.sources on, Illustrated mode colours every part by its source instead (sources.mjs).
++//
++// Interface: createBuildings(ctx) -> {prepare(key), tile(t), frame(), mode(), sources(), streets(), near(x, y, r), count(), stats()}
+ //   prepare(key)   Promise, never rejected: the measured shapes tile(t) needs for this tile are in, or will not come
+ //   tile(t)        a Group for the tile, with userData.records for picking and collisions
+ //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
+@@ -30,6 +32,7 @@ import {createWallMaterials} from "./walls.mjs";
+ import {reliefSteps} from "./relief.mjs";
+ import {createModels} from "./models.mjs";
+ import {createShapes} from "./shapes.mjs";
++import {createSourceMaterials, PART_SOURCES} from "./sources.mjs";
+ import {art} from "../../../viewer/architecture.js";
+ import CITY from "./city.mjs";
+ 
+@@ -60,7 +63,13 @@ export function createBuildings(ctx) {
+       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
+   };
+   for (const m of Object.values(materials)) m.userData.shared = true;
+-  let walls = null;
++  let walls = null, sourced = null;
++  const inSources = () => !!ctx.state.sources && ctx.style().name === "illustrated";
++  /** The materials of the view: finishes, or in the source view flat colours by source. */
++  const looks = () => {
++    walls ??= createWallMaterials(THREE, ctx.renderer);
++    return inSources() ? (sourced ??= createSourceMaterials(THREE, walls)) : walls;
++  };
+   const byTile = new Map(), plansByTile = new Map();
+   let fronts = null, index = null;
+   let signs = [];
+@@ -75,7 +84,7 @@ export function createBuildings(ctx) {
+       .catch(err => console.warn("Sign names not loaded; sign boards stay plain.", err)),
+   ]);
+ 
+-  const models = createModels(ctx, {materials: () => (walls ??= createWallMaterials(THREE, ctx.renderer)), sky: () => windowSky()});
++  const models = createModels(ctx, {materials: looks, sky: () => windowSky()});
+ 
+   const shapes = createShapes(ctx);
+ 
+@@ -111,7 +120,7 @@ export function createBuildings(ctx) {
+       for (const p of plansByTile.get(w.key) || [])
+         if (Math.hypot(p.roof.box.cx - x, p.roof.box.cy - y) < r) plans.push(p);
+     plans.sort((a, b) => Math.hypot(a.roof.box.cx - x, a.roof.box.cy - y) - Math.hypot(b.roof.box.cx - x, b.roof.box.cy - y));
+-    relief.job = {gen: reliefSteps(THREE, plans, {eye: [x, y], fine: fine(), mats: walls, sky: windowSky(),
++    relief.job = {gen: reliefSteps(THREE, plans, {eye: [x, y], fine: fine(), mats: looks(), sky: windowSky(),
+       ground: data.terrain.surface, mobile: ctx.phone()}), x, y, r, t0: performance.now(), work: 0};
+     relief.at = [x, y];
+     relief.dirty = false;
+@@ -209,6 +218,15 @@ export function createBuildings(ctx) {
+         use: info.useDesc, useCode: info.use, main: info.main, cls: classOf(info, area)} : null, model: models.entry(b)};
+   }
+ 
++  /** Structures with no plan, in the source view: the map's outline, with none of the windows drawn on them. */
++  function plainInSources(t) {
++    const outline = PART_SOURCES.outline.color, made = PART_SOURCES.made.color, style = ctx.style();
++    const building = {...style.building, walls: [outline], roof: made, edge: made, slab: outline, slabRoof: outline};
++    const b = buildingMeshes(THREE, t, data.heights, data.terrain.surface, {...style, building}, {...materials, material: looks().trim});
++    if (b.windows) b.windows.geometry.dispose();
++    return {...b, windows: null};
++  }
++
+   // ---------- tiles ----------
+   function tile(t) {
+     if (!t.data.b.length) return null;
+@@ -223,7 +241,7 @@ export function createBuildings(ctx) {
+     }
+     const plain = rest;
+     if (style.name === "illustrated" && fronts) {
+-      walls ??= createWallMaterials(THREE, ctx.renderer);
++      const mats = looks();
+       index ??= data.streets ? streetIndex(data.streets.paths) : null;
+       rest = [];
+       for (const b of plain) {
+@@ -276,7 +294,7 @@ export function createBuildings(ctx) {
+           }
+       }
+       if (planned.length) {
+-        const shell = shellMeshes(THREE, planned, walls, t.key);
++        const shell = shellMeshes(THREE, planned, mats, t.key);
+         group.add(shell);
+       }
+       plansByTile.set(t.key, planned);
+@@ -284,7 +302,8 @@ export function createBuildings(ctx) {
+     }
+     let recs = planned.map(p => p.record);
+     if (rest.length) {
+-      const b = buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, materials);
++      const b = inSources() ? plainInSources({...t.data, b: rest})
++        : buildingMeshes(THREE, {...t.data, b: rest}, data.heights, ground, style, materials);
+       b.mesh.castShadow = b.mesh.receiveShadow = true;
+       group.add(...[b.mesh, b.windows, b.outlines].filter(Boolean));
+       // The assessor site address of a structure's rank 1 parcel titles its card (a record, both modes).
+@@ -313,9 +332,15 @@ export function createBuildings(ctx) {
+     relief.dirty = true;
+   }
+ 
++  /** The source view was switched: what is near the walker is drawn again. app.mjs builds the tiles again. */
++  function sources() {
++    dropRelief();
++    relief.dirty = true;
++  }
++
+   return {
+     prepare: key => (ctx.style().name === "illustrated" ? shapes.load(key) : Promise.resolve()),
+-    tile, frame, mode,
++    tile, frame, mode, sources,
+     streets() {
+       index = null;
+       dropRelief();
+@@ -341,6 +366,7 @@ export function createBuildings(ctx) {
+     // distant skyline beyond the loaded tiles, so far blocks keep their brick, clapboard and paint instead
+     // of one pale stucco. Masonry is tinted brick or tan; null until the fronts file is in.
+     wallTone(row, area) {
++      if (inSources()) return PART_SOURCES.outline.color;
+       if (!fronts) return null;
+       const info = fronts.get(row), look = lookOf(row, classOf(info, area), info);
+       return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#b89a74" : look.wall;
+diff --git a/medford/walk/src/distance.mjs b/medford/walk/src/distance.mjs
+index 81033f3..4d136a1 100644
+--- a/medford/walk/src/distance.mjs
++++ b/medford/walk/src/distance.mjs
+@@ -10,7 +10,7 @@
+ //   A structure with no recorded height is left out. Wall tones are illustration.
+ // Both take the scene fog, so they fade into the same haze as the sky's horizon (light.mjs).
+ //
+-// Interface: createDistance(ctx) -> {mode(), frame(), streets(), stats()}
++// Interface: createDistance(ctx) -> {mode(), frame(), streets(), sources(), stats()}
+ import CITY from "./city.mjs";
+ 
+ const SKYLINE = CITY.data + "/walk/skyline/boxes.gz";
+@@ -164,6 +164,7 @@ export function createDistance(ctx) {
+     mode,
+     frame,
+     streets: () => (dirty = true),
++    sources: () => (dirty = true), // the tones change with the source view
+     stats: () => ({skyline: shown, ground: !!land}),
+   };
+ }
+diff --git a/medford/walk/src/geo.mjs b/medford/walk/src/geo.mjs
+index 8cd4e39..7ffa091 100644
+--- a/medford/walk/src/geo.mjs
++++ b/medford/walk/src/geo.mjs
+@@ -74,6 +74,7 @@ export function readState(search, hash, places, start = {place: CITY.start.key,
+   const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+   const mode = MODES.includes(q.get("mode")) ? q.get("mode") : "illustrated";
+   const city = q.get("city") !== "0";
++  const sources = q.get("sources") === "1";
+   const parts = String(hash || "").replace(/^#/, "").split(",").map(Number);
+   const first = places.find(p => p.key === start.place) || places[0];
+   let view = {x: first.point[0] / 10, y: first.point[1] / 10, heading: start.heading_deg || 0, place: first.key};
+@@ -85,14 +86,15 @@ export function readState(search, hash, places, start = {place: CITY.start.key,
+   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
+     view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
+   }
+-  return {mode, city, ...view};
++  return {mode, city, ...(sources ? {sources} : {}), ...view};
+ }
+ 
+-/** The address for a view: query keeps the mode and the City switch, the hash keeps position and heading. */
++/** The address for a view: query keeps the mode, the City switch and the source view, the hash keeps position and heading. */
+ export function writeState(s) {
+   const q = new URLSearchParams();
+   if (s.mode !== "illustrated") q.set("mode", s.mode);
+   if (!s.city && !s.noCity) q.set("city", "0"); // noCity: this build has no City layers to switch
++  if (s.sources) q.set("sources", "1"); // buildings coloured by source (sources.mjs)
+   // --- light.mjs: keep a chosen light look in the link ---
+   if (s.light && s.light !== "springAfterRain") q.set("light", s.light);
+   // --- end light.mjs ---
+diff --git a/medford/walk/src/models.mjs b/medford/walk/src/models.mjs
+index f535cad..8a55e01 100644
+--- a/medford/walk/src/models.mjs
++++ b/medford/walk/src/models.mjs
+@@ -31,8 +31,8 @@ export function modelParts(model, entry, linear) {
+     normal: new Float32Array(n * 9), uv: new Float32Array(n * 6), color: new Float32Array(n * 9)}]));
+   let c = 0;
+   const p = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+-  for (const [kind, paint, count] of entry.groups) {
+-    const out = parts.get(kind), rgb = linear(kind, paint);
++  for (const [kind, paint, count, source] of entry.groups) {
++    const out = parts.get(kind), rgb = linear(kind, paint, source);
+     for (let t = 0; t < count; t++) {
+       for (const v of p) {
+         const i = corners[c++] * 3;
+@@ -148,7 +148,8 @@ export function createModels(ctx, look) {
+     const mats = look.materials(), sky = look.sky();
+     const material = {brick: mats.plain("brick"), boards: mats.plain("boards"), roof: mats.roof, paint: mats.trim};
+     const c = new THREE.Color();
+-    const linear = (kind, paint) => {
++    const linear = (kind, paint, source) => {
++      if (mats.tint) return mats.tint(source, c.set(paint)).toArray(); // the source view
+       const by = average(material[kind].map);
+       c.set(paint);
+       return [c.r / by[0], c.g / by[1], c.b / by[2]];
+@@ -181,6 +182,7 @@ export function createModels(ctx, look) {
+       const g = new THREE.BufferGeometry();
+       g.setAttribute("position", new THREE.Float32BufferAttribute(foot.flatMap(([x, y, z]) => [x, z, -y]), 3));
+       c.set("#a29c91");
++      if (mats.tint) c.copy(mats.tint("made", c));
+       g.setAttribute("color", new THREE.Float32BufferAttribute(foot.flatMap(() => [c.r, c.g, c.b]), 3));
+       g.computeVertexNormals();
+       mesh(g, mats.trim, "building model footing " + b[0]);
+@@ -188,13 +190,14 @@ export function createModels(ctx, look) {
+     if (entry.panes) {
+       const geo = new THREE.PlaneGeometry(), glass = new THREE.InstancedMesh(geo, mats.glassFor(sky), entry.panes);
+       const m = new THREE.Matrix4(), tone = new THREE.Color("#c3ced2"), rooms = [], at = [];
++      const sources = mats.tint ? (entry.pane_from || []).flatMap(([source, n]) => Array(n).fill(mats.glassTint(source))) : [];
+       const kind = /^(house|threedecker|apartment)$/.test(record.front?.cls || "") ? HOME : OFFICE;
+       const [X, Y, Z] = entry.origin;
+       for (let i = 0; i < entry.panes; i++) {
+         const [x, y, low, nx, ny, w, h] = model.panes.subarray(i * 7, i * 7 + 7);
+         m.set(-ny * w, 0, nx, X + x + nx * 0.02, 0, h, 0, Z + low + h / 2, -nx * w, 0, -ny, -(Y + y + ny * 0.02), 0, 0, 0, 1);
+         glass.setMatrixAt(i, m);
+-        glass.setColorAt(i, tone);
++        glass.setColorAt(i, mats.tint ? sources[i] || mats.glassTint("guess") : tone);
+         const sill = h > 7.5 ? 0.4 : Math.max(0.6, Math.min(2.5, 8.3 - h));
+         rooms.push(w > 0.2 && h > 0.2 ? [Math.max(w * 1.25, w + 4.2), Math.max(9, sill + h + 0.9), Math.abs(Math.sin(x * 0.731 + y * 1.37 + low * 0.217)) * 61, kind] : [0, 0, 0, -1]);
+         at.push([0, sill + h / 2, w, h]);
+diff --git a/medford/walk/src/relief.mjs b/medford/walk/src/relief.mjs
+index b4ed6d2..b10a84b 100644
+--- a/medford/walk/src/relief.mjs
++++ b/medford/walk/src/relief.mjs
+@@ -523,7 +523,7 @@ export function* reliefSteps(THREE, plans, opts) {
+       const [X, Y, H, nx, ny, w, h, d, c, , , k] = items[i];
+       m.set(-ny * w, 0, nx * d, X, k ? k[0] * w : 0, h, k ? k[1] * d : 0, H, -nx * w, 0, -ny * d, -Y, 0, 0, 0, 1);
+       mesh.setMatrixAt(i, m);
+-      mesh.setColorAt(i, isGlass ? color(c).clone().lerp(color("#eaf1f2"), 0.67) : color(c));
++      mesh.setColorAt(i, mats.tint ? (isGlass ? mats.glassTint("made") : mats.tint("made", color(c))) : isGlass ? color(c).clone().lerp(color("#eaf1f2"), 0.67) : color(c));
+       if (i && i % 4096 === 0) yield;
+     }
+     if (isGlass) {
+diff --git a/medford/walk/src/shell.mjs b/medford/walk/src/shell.mjs
+index 28e725f..b9733e4 100644
+--- a/medford/walk/src/shell.mjs
++++ b/medford/walk/src/shell.mjs
+@@ -2,12 +2,13 @@
+ // foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
+ // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
+ // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
++import {wallSource} from "./sources.mjs";
+ import {bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+ 
+ const OVERHANG = 0.9;
+ 
+-function bucket() {
+-  return {pos: [], uv: [], col: [], wb: [], wi: [], fp: [], site: [], starts: [], tris: 0};
++function bucket(part) {
++  return {part, pos: [], uv: [], col: [], wb: [], wi: [], fp: [], site: [], starts: [], tris: 0};
+ }
+ 
+ /** Three corners of a face that are far from one line, to take its plane from. */
+@@ -22,7 +23,8 @@ function widest(f) {
+ }
+ 
+ /**
+- * plans: from fronts.plan (with .record and .front set); mats: walls.mjs materials.
++ * plans: from fronts.plan (with .record and .front set); mats: walls.mjs materials, or those of sources.mjs, whose
++ * tint colours each face by where it came from.
+  * Returns a Group of meshes, each userData {kind: "structures", starts, records, illustration}.
+  */
+ export function shellMeshes(THREE, plans, mats, name = "") {
+@@ -31,21 +33,26 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+   const records = plans.map(p => p.record);
+   let k = -1;
+   const get = key => {
+-    if (!buckets.has(key)) buckets.set(key, bucket());
++    if (!buckets.has(key)) buckets.set(key, bucket(key.split(":")[0]));
+     const b = buckets.get(key);
+     while (b.starts.length <= k) b.starts.push(b.tris);
+     return b;
+   };
+   let cur = null; // per plan: paint, frame, site, base, info
+   function tri(b, pts, uvs) {
++    let {col, frame} = cur;
++    if (mats.tint) {
++      col = mats.tint(cur.from || (b.part === "mask" || b.part === "plain" ? cur.wallFrom : "made"), col);
++      frame = mats.tint("made", frame);
++    }
+     for (let i = 0; i < 3; i++) {
+       const [x, y, z] = pts[i];
+       b.pos.push(x, z, -y);
+       b.uv.push(uvs[i][0], uvs[i][1]);
+-      b.col.push(cur.col.r, cur.col.g, cur.col.b);
++      b.col.push(col.r, col.g, col.b);
+       b.wb.push(cur.base);
+       b.wi.push(cur.eaveRel, cur.interior);
+-      b.fp.push(cur.frame.r, cur.frame.g, cur.frame.b);
++      b.fp.push(frame.r, frame.g, frame.b);
+       b.site.push(cur.cx, cur.cy);
+     }
+     b.tris++;
+@@ -154,6 +161,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+   // The roof faces and chimneys of a measured shape, with a fascia board on every eave and rake.
+   function measuredRoof(p, trimCol) {
+     const tint = cur.col.clone(), flat = new THREE.Color().setScalar(p.look.flatTint), paint = cur.col;
++    cur.from = "laser";
+     for (const f of p.faces) {
+       const [A, B, C] = widest(f);
+       const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+@@ -187,6 +195,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+       });
+       poly2(b, at, () => z1, P => [P[0], P[1]]);
+     }
++    cur.from = null;
+     cur.col = paint;
+   }
+ 
+@@ -196,7 +205,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+     const masonry = L.finish === "brick" || L.finish === "tan";
+     c.set(L.wall);
+     t.set(L.trim);
+-    cur = {col: c.clone(), frame: t.clone(), base: p.base, eaveRel: p.eave - p.base,
++    cur = {col: c.clone(), frame: t.clone(), base: p.base, from: null, wallFrom: wallSource(p), eaveRel: p.eave - p.base,
+       interior: (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? 0 : 2) + ((p.row * 0.618) % 1) * 0.4,
+       cx: p.roof.box.cx, cy: p.roof.box.cy};
+     const paint = cur.col, trimCol = cur.frame;
+@@ -212,7 +221,9 @@ export function shellMeshes(THREE, plans, mats, name = "") {
+     p.walls.forEach((w, wi) => {
+       if (w.foot != null) {
+         // A dormer of a measured shape: plain wall from the roof it stands in.
++        cur.from = "laser";
+         wallQuad(get("plain:" + L.finish), w, 0, w.len, w.foot, w.foot, w.z0, w.z1, (u, z) => [u / 8.1, (z - p.floor) / 10.5]);
++        cur.from = null;
+         return;
+       }
+       const levels = w.levels || p.levels, storey = w.storey || p.storey;
+diff --git a/medford/walk/src/sources.mjs b/medford/walk/src/sources.mjs
+new file mode 100644
+index 0000000..f6433fd
+--- /dev/null
++++ b/medford/walk/src/sources.mjs
+@@ -0,0 +1,88 @@
++// The source view: Illustrated mode with every building in flat colours that say where each part's shape or
++// place came from, in place of its finish. Streets, trees and street life stay as they are.
++//
++// A finished model (models.mjs) has a source for each part in its saved record. Every other structure is
++// coloured by rule: a measured roof (shapes.mjs) is the laser's, a wall stands on the map's outline up to a
++// recorded height, and whatever the Walk adds by formula is made up. "guess" and "made" are kept apart: the
++// first was chosen for that one house, the second is the same rule everywhere.
++//
++// createSourceMaterials() gives the materials walls.mjs does, by the same names, so the shell, the relief and
++// the models draw as usual. It also gives tint(source, paint), which they use in place of a paint.
++
++const GLASS = 0.62; // how dark glass is beside its frame, in linear light
++
++export const PART_SOURCES = {
++  laser: {color: "#2b6cb0", label: "measured by laser"},
++  outline: {color: "#8fbbe0", label: "map outline, raised to a measured height"},
++  photo: {color: "#f2b01e", label: "read from a photo"},
++  record: {color: "#7d4fb3", label: "assessor record"},
++  reported: {color: "#c0568f", label: "reported by a person"},
++  guess: {color: "#d1432f", label: "guessed for this house"},
++  made: {color: "#e3bdb4", label: "made up by formula"},
++};
++
++/** The source of a structure's walls, from its plan: what says where they stand and how high. */
++export function wallSource(plan) {
++  if (plan.shed) return "made"; // no height and no storeys: a one-storey garage or shed by rule
++  return plan.drawnFrom ? "record" : "outline"; // drawnFrom: raised from the assessor's storeys
++}
++
++/** walls: the materials of walls.mjs, for its window masks and its `near`. */
++export function createSourceMaterials(THREE, walls) {
++  const {near} = walls;
++  const cache = new Map();
++  const once = (key, make) => (cache.has(key) ? cache.get(key) : (cache.set(key, make()), cache.get(key)));
++  const colors = new Map(Object.entries(PART_SOURCES).map(([k, s]) => [k, new THREE.Color(s.color)]));
++
++  // No light, texture or shadow, so a colour is the key's at any hour. Each way a face can turn has its own
++  // fixed shade, or a house would be one flat patch.
++  function flatten(mat, name, more = () => {}) {
++    mat.userData.shared = true;
++    mat.customProgramCacheKey = () => "walk-source-" + name;
++    mat.onBeforeCompile = shader => {
++      shader.vertexShader = "varying float vTurned;\n" + shader.vertexShader.replace("#include <color_vertex>", `
++        #include <color_vertex>
++        vec3 turned = normal;
++        #ifdef USE_INSTANCING
++          turned = mat3(instanceMatrix) * turned;
++        #endif
++        turned = normalize(turned);
++        vTurned = .87 + .10 * turned.y + .07 * turned.x + .04 * turned.z;`);
++      shader.fragmentShader = "varying float vTurned;\n" + shader.fragmentShader.replace("#include <color_fragment>",
++        "#include <color_fragment>\ndiffuseColor.rgb *= vTurned;");
++      more(shader);
++    };
++    return mat;
++  }
++  const flat = flatten(new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide}), "flat");
++  const solid = flatten(new THREE.MeshBasicMaterial({side: THREE.FrontSide}), "solid"); // instanced: a colour each
++
++  // Far walls carry their windows painted on, as in walls.mjs, here in the colour of what is made up.
++  const masked = (finish, shape) => once((finish === "boards" || finish === "shingle") + shape, () => {
++    const mat = new THREE.MeshBasicMaterial({map: walls.mask(finish, shape), vertexColors: true, side: THREE.DoubleSide});
++    mat.defaultAttributeValues = {color: [1, 1, 1], uv: [0, 0], framePaint: [1, 1, 1], site: [0, 0]};
++    return flatten(mat, "windows", shader => {
++      shader.uniforms.mfNear = near;
++      shader.vertexShader = "attribute vec3 framePaint;\nattribute vec2 site;\nvarying vec3 vFramePaint;\nvarying float vFar;\nuniform vec3 mfNear;\n" +
++        shader.vertexShader.replace("#include <color_vertex>",
++          "#include <color_vertex>\nvFramePaint = framePaint;\nvFar = mfNear.z > 0. && distance(site, mfNear.xy) < mfNear.z ? 0. : 1.;");
++      shader.fragmentShader = "varying vec3 vFramePaint;\nvarying float vFar;\n" + shader.fragmentShader
++        .replace("#include <map_fragment>", "vec3 windowParts = texture2D(map, vMapUv).rgb * vFar;")
++        .replace("#include <color_fragment>", `
++          #include <color_fragment>
++          diffuseColor.rgb = diffuseColor.rgb * max(0., 1.-dot(windowParts,vec3(1.)))
++            + vFramePaint * (windowParts.r + windowParts.b + ${GLASS}*windowParts.g);`);
++    });
++  });
++
++  /** A source's colour, a little darker for a dark paint, so a door still shows in its frame. */
++  function tint(source, paint) {
++    const c = (colors.get(source) || colors.get("guess")).clone();
++    if (!paint) return c;
++    const lum = Math.min(1, 0.21 * paint.r + 0.72 * paint.g + 0.07 * paint.b);
++    return c.multiplyScalar(0.8 + 0.2 * Math.sqrt(lum));
++  }
++  /** Glass is the same colour, darker. */
++  const glassTint = source => tint(source).multiplyScalar(GLASS);
++  return {plain: () => flat, masked, trim: flat, roof: flat, flat, solid, glassFor: () => solid, near, tint, glassTint};
++}
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+index 19edcc1..8197f44 100644
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -8,10 +8,11 @@
+ // Writes only to the DOM; moves the walker through the movement module and asks the shell to change
+ // mode or City set through ctx.
+ //
+-// Interface: createUI(ctx) -> {wire(), mode(), credits(), legend(), pick(x, y), frame(dt, now),
++// Interface: createUI(ctx) -> {wire(), mode(), sources(), credits(), legend(), pick(x, y), frame(dt, now),
+ //   addSwitch({id, label, title, checked, onChange}) -> input, notice(text, ms)}
+ import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
+ import {SOURCES, TREES_LIDAR_ONLY} from "./style.mjs";
++import {PART_SOURCES} from "./sources.mjs";
+ import {createMinimap} from "./minimap.mjs";
+ import {createSearch} from "./search.mjs";
+ import {turnLabel} from "../../../viewer/walking.mjs";
+@@ -165,6 +166,8 @@ export function createUI(ctx) {
+     // Generic switches a walker uses, as in Cambridge's Display menu.
+     addSwitch({id: "life", label: "Street life",
+       title: "People, vehicles and kerbside furniture: illustration, simulated, not observed", onChange: on => (lifeOn = on, showLife())});
++    addSwitch({id: "showSources", label: "Show sources", checked: !!state.sources,
++      title: "Colours each part of a building by where its shape or place came from: laser, photo, map, record or guess", onChange: on => ctx.setSources(on)});
+     addSwitch({id: "showMap", label: "Round map", onChange: on => ($("#map").hidden = !on)});
+     for (const d of [$("#views"), $("#display")]) {
+       d.addEventListener("toggle", () => {
+@@ -526,14 +529,26 @@ export function createUI(ctx) {
+     hideInfo();
+   }
+ 
+-  // Geometry: a short key on the view, so the coloured bands and grey shapes read without the legend.
++  /** The source view was switched (sources.mjs). */
++  function sources() {
++    geoKey(ctx.style());
++  }
++
++  // Geometry and the source view: a short key on the view, so the colours read without the legend.
+   function geoKey(st) {
+     const key = $("#geoKey");
+-    key.hidden = st.name !== "geometry";
++    const geometry = st.name === "geometry", box = $("#showSources");
++    if (box) box.disabled = geometry; // Geometry draws only records, in its own colours
++    key.hidden = !geometry && !state.sources;
+     if (key.hidden) return;
+     const color = layer => (st.passes.find(p => p.layer === layer) || {}).color || "#888";
+     const city = state.city && data.manifest.city;
+     const sw = (c, text, line) => `<span><i class="${line ? "line" : ""}" style="background:${c}"></i>${text}</span>`;
++    if (!geometry) {
++      key.innerHTML = "<b>Where each part of a building came from</b>" + Object.values(PART_SOURCES).map(s => sw(s.color, s.label)).join("") +
++        "<small>The colour is for a part's shape and place. Its finish and paint can have another source. Streets and trees are not coloured.</small>";
++      return;
++    }
+     key.innerHTML = `<b>Records only</b>` +
+       sw(st.building.wall, data.manifest.heights ? "structure, measured height" : "structure, City height") + sw(st.building.slab + ";border:2px solid " + st.building.slabEdge, "height not mapped") +
+       sw("#a9aba4", "lidar tree crown") +
+@@ -886,6 +901,7 @@ export function createUI(ctx) {
+   return {
+     wire,
+     mode,
++    sources,
+     credits,
+     legend,
+     pick,
+diff --git a/medford/walk/src/walls.mjs b/medford/walk/src/walls.mjs
+index 2d38404..c84dd0a 100644
+--- a/medford/walk/src/walls.mjs
++++ b/medford/walk/src/walls.mjs
+@@ -226,9 +226,15 @@ export function createWallMaterials(THREE, renderer) {
+   const plain = finish => once("plain:" + finish, () => finish === "shingle" ? cedarShingles() :
+     shared(shadeArchitecture(new THREE.MeshLambertMaterial({map: mapOf(finish), vertexColors: true, side: THREE.DoubleSide}))));
+ 
++  /** Which part of a bay is casing, glass or lintel. */
++  const maskOf = (finish, shape) => {
++    const wood = finish === "boards" || finish === "shingle";
++    return once("windows:" + wood + ":" + shape, () => windowMask(THREE, wood, shape));
++  };
++
+   /** Cladding with painted windows, dropped where the relief takes over. */
+   const masked = (finish, shape) => once("mask:" + finish + ":" + shape, () => {
+-    const mask = windowMask(THREE, finish === "boards" || finish === "shingle", shape);
++    const mask = maskOf(finish, shape);
+     const mat = shared(new THREE.MeshLambertMaterial({map: mapOf(finish), vertexColors: true, side: THREE.DoubleSide}));
+     shadeArchitecture(mat, "facade");
+     const compile = mat.onBeforeCompile;
+@@ -284,5 +290,5 @@ export function createWallMaterials(THREE, renderer) {
+     }
+     return glass;
+   }
+-  return {plain, masked, trim, roof, flat, solid, glassFor, near, base};
++  return {plain, masked, mask: maskOf, trim, roof, flat, solid, glassFor, near, base};
+ }
+diff --git a/medford/walk/walk.css b/medford/walk/walk.css
+index 8d6b463..b8ffe4c 100644
+--- a/medford/walk/walk.css
++++ b/medford/walk/walk.css
+@@ -157,8 +157,9 @@ body[data-mode=geometry] #lightBar{display:none}
+ body[data-mode=geometry] #credits .illus{display:none}
+ 
+ /* Geometry: a short key on the view */
+-#geoKey{position:fixed;right:20px;top:84px;z-index:3;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:430px;padding:7px 11px;font-size:12px;border-radius:12px}
++#geoKey{position:fixed;right:20px;top:84px;z-index:3;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:min(430px,calc(50vw - 110px));padding:7px 11px;font-size:12px;border-radius:12px}
+ #geoKey b{width:100%;font-size:12px;color:#52716b}
++#geoKey small{width:100%;color:#52716b}
+ #geoKey span{display:inline-flex;align-items:center;gap:5px}
+ #geoKey i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0002}
+ #geoKey i.line{height:4px;width:16px;border:0}
+@@ -199,6 +200,7 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
+   #sfx{width:40px;height:40px}
+   #lightBar select{padding:10px 28px 10px 6px}
+   #geoKey{top:auto;right:10px;left:10px;bottom:calc(var(--foot,24px) + 190px);max-width:none;font-size:11px}
++  #geoKey small{display:none}
+   #display>summary{height:40px;padding:0 13px;font-size:13px}
+   /* The toolbar wraps on a phone, which can put Display at the left of a second row: the panel hangs
+      from the toolbar's left edge, under both rows, so it never opens off the screen. */
+diff --git a/medford_walk/models.py b/medford_walk/models.py
+index 19930b1..f69e2e6 100644
+--- a/medford_walk/models.py
++++ b/medford_walk/models.py
+@@ -13,6 +13,10 @@ Geometry mode, heights and outlines are not touched.
+ <row>.bin: vertices (int16 x, y, z from the entry's origin and typical ground, `scale` to the foot), padding to 4 bytes,
+ triangles (uint32 corners, in the order of the entry's groups), then panes of glass (float32 x, y, bottom,
+ outward normal x and y, width, height).
++
++The entry says where each part came from, for the Walk's source view (src/sources.mjs): the last item of a group in
++"groups" is its source, and "pane_from" is [source, how many] along the panes. A source is a mesh's "evidence" in the
++GLB: laser, photo, record, reported or guess. A part that names none counts as a guess.
+ """
+ import gzip
+ import hashlib
+@@ -24,6 +28,7 @@ FOOT = 0.3048006        # a US survey foot in metres, as building-models/build.p
+ KINDS = {"brick": "brick", "wood": "boards", "wall": "boards", "shingle": "boards", "roof": "roof", "slate": "roof"}
+ MOST_FT = 1200          # a model larger than this is a mistake in its units
+ COVER = 0.7             # the least share of the outline a model must stand on
++SOURCES = ("laser", "photo", "record", "reported", "guess")
+ TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+ 
+ 
+@@ -36,7 +41,7 @@ def sha(data):
+ 
+ 
+ def glb(data):
+-    """[(material name, "#rrggbb", vertices in metres, triangles)] for every mesh in a binary glTF file."""
++    """[(material name, "#rrggbb", vertices in metres, triangles, source)] for every mesh in a binary glTF file."""
+     import numpy as np
+     if data[:4] != b"glTF":
+         raise ValueError("not a GLB file")
+@@ -70,7 +75,9 @@ def glb(data):
+     def visit(i, above):
+         node = doc["nodes"][i]
+         m = above @ matrix(node)
+-        for p in doc["meshes"][node["mesh"]]["primitives"] if "mesh" in node else ():
++        mesh = doc["meshes"][node["mesh"]] if "mesh" in node else {}
++        source = (mesh.get("extras") or {}).get("evidence")
++        for p in mesh.get("primitives", ()):
+             if p.get("mode", 4) != 4:
+                 raise ValueError("a mesh is not made of triangles")
+             v = read(p["attributes"]["POSITION"]).astype(float)
+@@ -78,7 +85,7 @@ def glb(data):
+             look = doc["materials"][p["material"]] if "material" in p else {}
+             rgb = look.get("pbrMetallicRoughness", {}).get("baseColorFactor", (.5, .5, .5, 1))[:3]
+             paint = "#" + "".join(f"{round(255 * (12.92 * c if c <= .0031308 else 1.055 * c ** (1 / 2.4) - .055)):02x}" for c in rgb)
+-            out.append((look.get("name", ""), paint, v @ m[:3, :3].T + m[:3, 3], f))
++            out.append((look.get("name", ""), paint, v @ m[:3, :3].T + m[:3, 3], f, source if source in SOURCES else "guess"))
+         for child in node.get("children", ()):
+             visit(child, m)
+     for root in doc["scenes"][doc.get("scene", 0)]["nodes"]:
+@@ -147,7 +154,7 @@ def one(record, data, structure, origin):
+     middle = np.array(frame["origin"], float) - origin
+     z0 = float(frame["z0_navd88_ft"])
+     groups, panes, faces = {}, [], []
+-    for name, paint, v, f in glb(data):
++    for name, paint, v, f, source in glb(data):
+         if name == "ground":
+             continue
+         v = v / FOOT
+@@ -159,11 +166,11 @@ def one(record, data, structure, origin):
+             rest = []
+             for g in pieces(v, f):
+                 flat = pane(v, g, here)
+-                rest.append(g) if flat is None else panes.append(flat)
++                rest.append(g) if flat is None else panes.append((source, flat))
+             if not rest:
+                 continue
+             f = np.concatenate(rest)
+-        groups.setdefault((KINDS.get(name, "paint"), paint), []).append(v[f])
++        groups.setdefault((KINDS.get(name, "paint"), paint, source), []).append(v[f])
+         faces.append(v[f])
+     if not groups:
+         refuse("it has no parts")
+@@ -176,20 +183,22 @@ def one(record, data, structure, origin):
+         refuse(f"it stands on {cover:.0%} of structure {structure[0]}'s outline, less than {COVER:.0%}. Check its frame")
+     scale = min(200, int(32700 / abs(every).max()))
+     vertices, corners, listed, count = [], [], [], 0
+-    for (kind, paint), parts in sorted(groups.items()):
++    for (kind, paint, source), parts in sorted(groups.items()):
+         q = np.round(np.concatenate(parts) * scale).astype(int)
+         q = q[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 0]
+         if not len(q):
+             continue
+         v, f = np.unique(q.reshape(-1, 3), axis=0, return_inverse=True)
+-        listed.append([kind, paint, len(q)])
++        listed.append([kind, paint, len(q), source])
+         vertices.append(v)
+         corners.append(f.reshape(-1) + count)
+         count += len(v)
+     v = np.concatenate(vertices)
++    panes.sort(key=lambda p: SOURCES.index(p[0]))
++    pane_from = [[s, n] for s in SOURCES if (n := sum(p[0] == s for p in panes))]
+     shape = v.astype("<i2").tobytes()
+     packed = (shape + bytes(-len(shape) % 4) + np.concatenate(corners).astype("<u4").tobytes()
+-              + np.array(panes, "<f4").reshape(-1, 7).tobytes())
++              + np.array([p[1] for p in panes], "<f4").reshape(-1, 7).tobytes())
+     box = v / scale
+     made = record.get("made_with", {})
+     # The kit counts parts once its short forms are written out, so "fill" counts as every window it guesses.
+@@ -201,7 +210,7 @@ def one(record, data, structure, origin):
+     entry = dict(id=structure[0], file=f"{row}.bin?v={sha(packed)[:12]}", bytes=len(packed), scale=scale,
+                  origin=[round(float(c), 3) for c in middle], ground_navd88_ft=round(z0, 2),
+                  bbox=[round(float(c), 1) for c in (*(box[:, :2].min(0) + middle), *(box[:, :2].max(0) + middle))],
+-                 low=round(float(box[:, 2].min()), 2), vertices=len(v), panes=len(panes), groups=listed,
++                 low=round(float(box[:, 2].min()), 2), vertices=len(v), panes=len(panes), pane_from=pane_from, groups=listed,
+                  title=record["spec"].get("title") or record.get("address", ""), built=made.get("built"),
+                  photos=photos, basis=basis, median_ft=record.get("check", {}).get("model", {}).get("median_ft"))
+     return packed, entry
