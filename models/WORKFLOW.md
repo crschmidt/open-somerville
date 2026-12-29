@@ -120,6 +120,10 @@ What mattered most in practice:
 - **The ridge out of frame** is common, because these streets are narrow. Extend the two straight gable edges until they cross and mark that point, even if it is above the picture (a negative y is fine).
 - **Ground.** Mark the foot of the front steps. Count the risers: about 0.6 ft each gives the door sill, and the treads about 0.95 ft each give the distance out.
 - **Leave out a corner behind leaves.** One wrong mark moves everything.
+- **A wall set back behind a porch.** `openings` can land on the wrong plane there and give oversized windows. Add a `window` or `door` under `parts` with its own `at` and `px`. That `px` is in photo pixels: `apply.py` rescales `openings`, `bays` and `dormers`, not `parts`.
+- **A slanted wall.** Give a window `"wall": "front", "at": 0` and `"turn": [x, y, degrees]`, where degrees is the direction the wall faces, `atan2(ny, nx)`, less 180. The kit has this and SPEC.md does not list it.
+- **A side wall seen at a steep angle.** 0.2 ft across the wall moves a window 1 ft along it. Check against the far corner, and say in `unresolved` that positions are rough.
+- **A porch deck's white edge** can be 1 ft below its floor. Check its height against the laser before using it as a mark.
 - List walls the photo shows, or put them in `blank`. For an opening you know is there but cannot measure, add a `fill` part, which is always a guess, and say so in `unresolved`.
 
 ```sh
@@ -136,9 +140,9 @@ A gate pass is not a review. Look at the pictures in this order, fix `reading.js
 2. **`drape.png`**, the photo painted on the model. Siding should end where walls end. A neighbor, the sky or the front of the house on a side wall means the camera or that wall is off.
 3. **`compare.png`**: red edges against real ones.
 4. **`views.png`**: parts that float, stick out or are missing. The back and far side are guesses. They should look plain, not wrong.
-5. **`openings.png`**: green is measured, red is guessed. A red box on wall you can see is a mistake. Over leaves or a car it is right.
+5. **`openings.png`**: green is measured, red is guessed. A red box on wall you can see is a mistake. Over leaves or a car it is right. Guessed windows of the back wall are drawn through the house too: ignore those.
 6. **`paint.png` and `windows.png`**: colors, and how the panes are divided. Red bars over shade, shrubs and cars are not paint.
-7. **`PY models/low_roofs.py <row>` again.** Now it also scores the model against each low roof. The kit's roof score uses only returns labeled building, so it says nothing about porches.
+7. **`PY models/low_roofs.py <row>` again.** Now it also scores the model against each low roof. It lists only patches not labeled building. If it says there are none, compare porch, deck and dormer planes with the returns in `points.npy` yourself, and report each. The kit's roof score uses only returns labeled building, so it says nothing about porches.
 
 Common faults:
 
