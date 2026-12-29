@@ -1,13 +1,23 @@
 # A finished model for every building in Somerville
 
-A plan, written December 28, 2026, after Banks St. Nothing in it has started. Steps marked **owner** need a yes first.
+A plan, written December 28, 2026, after Banks St, and revised that night. Steps marked **owner** need a yes first.
 
 ## The short version
 
-- **We cannot just repeat Banks St 13,000 times.** The method works, but the site, the build and the review would each break first. Fix those three, then scale up.
-- **About 11,000 ordinary houses are the target.** They are the kind Banks St tested. Big, attached and many-unit buildings need a different method, and sheds are fine as base shapes.
-- **Photos decide how far we get.** 19 of the 29 buildings looked up had one. If that held citywide, about 7,000 ordinary houses could be finished from photos. One street cannot tell us that, so the first step is to find out.
-- **Every building is already covered in part.** 14,373 of 16,662 have a base shape, with its real roof. A finished model replaces it where we can see the house.
+- **The method is ready.** Opus models one house at a time from a page of instructions made for it, and works out the back as well as the front. Three houses made that way are live.
+- **About 8,500 of the 11,000 ordinary houses have a photo we can use.** A random 300 say so: 78%, give or take 5 points.
+- **The first 20 of the pilot are modeled.** 18 were right the first time, 2 after one round. The owner looked at them on December 29, 2026 and said they look right. About 205 more would follow, and the site can hold that many as it is now.
+- **The site needs work before about 800.** At 2 seconds a house, the build passes its 30-minute limit there. Download size comes next.
+- **Judging the models is the hard part to scale.** Scores miss what a person sees at once: a bare back, a ridge that stops short.
+- **Every building is already covered in part.** 14,373 of 16,662 have a base shape, with its real roof.
+
+## Decided
+
+By the project's owner on December 28, 2026:
+
+- **Opus, not a smaller model.** Quality comes before cost.
+- **Do not tune the method to porches.** Banks St has more than most streets.
+- **Site size waits** until there are enough houses to need it.
 
 ## What there is to do
 
@@ -23,76 +33,102 @@ Counted from `data/`: a building belongs to the parcel under most of it.
 
 ## What Banks St tells us, and what it would mean citywide
 
-| | Banks St, measured | 7,000 houses | Problem |
+| | Measured | 8,500 houses | Problem |
 | --- | --- | --- | --- |
-| Agent time | about 10 minutes a house | about 12 days nonstop with 4 agents | Slow, but possible |
-| Agent tokens, written | about 47,000 a house | about 330 million | **The main cost**, with the next two. Bring it down first |
-| Agent tokens, read for the first time | about 196,000 a house | about 1.4 billion | Mostly pictures, instructions and script output |
-| Agent tokens, read again at each step | about 3.3 million a house | about 23 billion | Cheapest each, but grows with every step taken |
-| Site size | 201 KB a house, 72 KB compressed | 1.4 GB | GitHub Pages allows 1 GB for a site |
-| List of models, loaded at the start of the Walk | 1.2 KB a house | 8 MB | Slows every visit |
-| Site build | about 2 seconds a house on GitHub | about 4 hours | The build stops after 30 minutes |
-| Records in Git | 46 KB, 10 KB compressed | 70 MB compressed | Fine |
-| Working pictures on disk | 19 to 54 MB a house, 35 on average | 240 GB | 17 GB is free now |
-| Assessor requests, ordinary houses | up to 3 an account, 2.1 seconds each | 39,000 requests, 23 hours | Needs care. See step 2 |
+| Agent time | about 10 minutes a house on Banks St, 12 in the pilot | about 18 days nonstop with 4 agents | Slow, but possible |
+| Agent cost, list prices | $1.92 on average in the pilot, $1.20 to $2.74. The review is not in it | about $16,000 | Accepted |
+| Site size | 208 KB a house. The three newest are 54 to 116 KB compressed | 1.8 GB | GitHub Pages allows 1 GB for a site |
+| List of models, loaded at the start of the Walk | 1.2 KB a house | 10 MB | Slows every visit |
+| Site build | about 2 seconds a house on GitHub | about 5 hours | The build stops after 30 minutes |
+| Records in Git | about 50 KB, 10 KB compressed | 85 MB compressed | Fine |
+| Working pictures on disk | 19 to 54 MB a house, 35 on average | 300 GB | 14 GB was free on December 28, room for about 400 houses |
+| Assessor requests, ordinary houses | up to 3 an account, 2.1 seconds each | 39,000 requests, 23 hours | Needs care. See step 1 |
 | Photo archive, ordinary houses | 0.4 MB an account | 6 GB | Fits, if archived offsite as we go |
-| Review | every house looked at by eye | 7,000 looks | Needs a queue that sorts by risk |
+| Review | every house looked at by eye | 8,500 looks | Needs a queue that sorts by risk |
 
 All 16 houses with new photos were published. 15 passed the checks. 45 Banks missed the outline check, because leaves and glare hide its roofline, and the owner chose to include it.
 
 ## Steps
 
-### 1. Make room
-
-Put off by the owner on December 28, 2026. Step 3 comes first. This is still needed before the site holds thousands of models.
-
-Mostly shared code, so it is offered to OpenMedford and Open Cambridge rather than changed in `.engine/`.
-
-1. Store packed models by 1,000 ft tile, compressed, as the base shapes are. Split the list of models the same way.
-2. Leave out what nobody can see from the street or roof, and share repeated parts such as balusters and windows. Goal: under 40 KB a house compressed, which is about 280 MB for 7,000.
-3. Build only the houses that changed. Keep the packed files between builds, keyed by the record's digest, and rebuild a random sample each time to prove they still match.
-4. Delete a house's working pictures once it is reviewed. Keep its reading and measurements.
-
-**Done when** a test site with 7,000 copies of the Banks St houses builds in under 15 minutes, is under 500 MB, and opens as fast as today.
-
-### 2. Find out which houses have photos (**owner**)
+### 1. Find out which houses have photos: sample done, **owner** for the rest
 
 The assessor's site belongs to a vendor, and it has stated no terms for this. 39,000 requests is a different thing from 144, even at our pace.
 
-1. **Ask the City first.** Somerville Assessing may hand over the photos and sketches as files. That would be faster, kinder to the site, and settle the terms. This is the best outcome.
-2. If not, fetch a random sample of 300 ordinary houses: about 1,050 requests, about 40 minutes. It tells us the share with photos, and how many are blocked by trees or cars.
-3. Then go one neighborhood at a time, each its own approved batch, with the same rules: one process, 2 seconds apart, stop at the first refusal. Run overnight, with a daily limit. Ask for the sketch only where there is a photo.
+1. **Ask the City.** Somerville Assessing may hand over the photos and sketches as files. That would be faster, kinder to the site, and settle the terms.
+2. **The random sample of 300 is done.** See below.
+3. If the City does not have files to give, go one neighborhood at a time, each its own approved batch: one process, 2 seconds apart, stop at the first refusal, a daily limit. Ask for the sketch only where there is a photo.
 
-### 3. Make each house cheaper and more reliable
+**What the sample says.** Fetched December 28, 2026 with 1,031 requests: `models/batches/sample-300.json`. The site had no account for one house, so the shares are of 299.
 
-Test on the same 40 houses, chosen at random from step 2, so that changes can be compared.
+| | Houses | Share | Citywide, about |
+| --- | ---: | ---: | ---: |
+| Easy: front and one side in plain view | 178 | 60% | 6,500 |
+| Hard: trees, glare, a tight crop, or mostly one side | 54 | 18% | 2,000 |
+| Unusable | 3 | 1% | 100 |
+| No photo | 64 | 21% | 2,300 |
 
-1. **Fix the tools where agents lost time:** windows on angled walls, upper-floor doors, porch roofs labeled vegetation, dark flat roofs, trees drafted as chimneys. The list is in [WORKFLOW.md](../models/WORKFLOW.md). Tools for the work every agent on Banks St did by hand are written: `laser.py`, `photo.py`, `part.py` and `review.py`. How much they save is not measured yet.
-2. **Start from a type.** Most houses here are a few kinds: two-family with stacked porches, three-decker, cottage. A starting reading for each kind leaves the agent only to correct it.
-3. **Try a smaller AI model** for easy photos, and keep the strongest for hard ones. Compare on the same scores and by eye.
-   - **Tried on December 28, 2026.** Sonnet 5.6 modeled 9, 12, 23, 30 and 50 Banks St without seeing the finished versions, which Opus 5.6 made. All five passed the gate. At list prices a house cost about $1.27 against $2.39, and model time averaged 252 seconds against 395.
-   - Seen from the street, 9, 23 and 30 are close to the first versions. 12 has its third-floor porch too low, and 50 is visibly worse. The backs are plainer, and 9 has no windows or door there at all. The gate noticed none of this.
-   - **Asked for the back, Sonnet makes one.** The workflow did not ask for a back until then. With a step for it, and `backs.py` to question it, Sonnet redid 9 and 23 Banks: doors, decks, railings, stairs and windows that make sense, and a fuller back at 23 than the published Opus one. The two cost $1.57 a house on average against $2.29 for Opus, about 30% less, or about $11,000 for 7,000 houses. Model time was about the same as Opus.
-   - Still wrong in those two: a ridge that stops short at 9 Banks, and a model at 23 that is not watertight, as the published Opus one is not either. The gate caught none of this. 50 Banks, the hard one, was not tried again.
-   - Five houses on one street is a small test. Sonnet also had the notes from the first round, which the Opus agents did not.
-4. **Sort photos first.** One cheap look says easy, hard or unusable, before a full attempt.
+- The share with a usable photo is 78%, and likely between 73% and 82%. Easy and hard were sorted once, by an agent, from small pictures. The line between them is a judgment.
+- 6 of the 235 are not houses: two gas stations, three shops and an office. The assessor's `style` finds them, so leave them out of house batches.
+- The dates stamped on some photos run from 2018 to 2022. A house may have changed since.
+- New to us, next to Banks St: mansards, towers, three-deckers, row houses, stucco, and houses with no porch.
 
-**Goal:** half the tokens written and a third of the tokens read again, with scores no worse than Banks St. If we miss it, decide again how much of the city is worth doing.
+### 2. Pilot: the sample's usable houses, about 225
 
-### 4. Review by risk
+Being random, they show what the whole city is like. They will be scattered, one or two to a street.
 
-- A house goes to **the fast line** if every score is comfortably inside the limits, not just at them. Of Banks St, 50 (windows) and 12 (outline) passed exactly at the minimum and would not.
-- A second agent that did not make the model compares it with the photo, and says what differs.
-- A person sees every house that is flagged, and a random 5% of the rest. If more than 1 in 20 of those is wrong, stop and fix the cause.
+1. **Start with 20,** chosen to be unlike each other and unlike Banks St. A person looks at all of them, front and back. Fix the method before going on. Done December 29, 2026; see below. They are:
+   - Roofs: 36 Putnam St (mansard), 61 Columbus Ave (mansard with a tower), 11 Pembroke St (corner tower), 1055 Broadway (gambrel), 70 Lowell St (flat), 8 Hawthorne St (long side to the street, dormers).
+   - Shapes: 1 Virginia St (additions), 460 Medford St (two wings), 41 Marshall St and 20 Autumn St (double houses), 20 Mondamin Ct (middle of a row).
+   - Common kinds: 18 Puritan Rd (two-decker), 43 Jaques St (three-decker), 313 Summer St (two-family with bays), 85 Vernon St (1960).
+   - Materials and use: 12 Michigan Ave (stucco), 76 Highland Ave (brick and shingle), 509 Medford St (brick, shop below).
+   - Behind trees: 71 Wallace St, 19 Meacham St.
+2. **Then the rest,** four agents at a time, with `/model-street`. Keep every fault found, and what caused it.
+3. **Test the review** in step 3 on them: a person sees them all, so we learn what the second agent misses.
+4. **Clear working pictures** once a house is reviewed. Keep its reading, measurements and record. Without this the disk fills at about 400 houses.
+
+**Done when** we know, for easy and hard photos apart: how many come out right the first time, what goes wrong, and time and cost a house. Then decide whether to go on, and how far.
+
+**What the first 20 showed.** All 20 passed the checks. The agent that ran the batch reviewed them front, back and in the Walk from where each photo was taken. Then the owner looked and said they look right.
+
+| | First 20 |
+| --- | --- |
+| Right the first time | 18 of 20 |
+| Right after one round | 2 of 20 |
+| Agent time | 12 minutes on average, 6 to 30. All 20 took a little over an hour, four at a time |
+| Agent cost, list prices | $1.92 on average, $38.38 in all |
+| Size in the Walk | 199 KB a house on average, 72 KB compressed |
+
+- **Faults sent back:** 313 Summer St had pale front doors where the photo shows dark ones. 71 Wallace St had a strip of roof edge through its rear gable, which its agent did not report and no check caught, and balusters of the wrong color.
+- **Trees did not stop either house behind them.** Enough showed to place the camera, and the laser gave the rest.
+- **A row must be modeled together.** 20 Mondamin Ct is right by itself. In the Walk the made-up neighbors stand about 1.6 ft in front of it, leave a half-foot gap on its right, and put a porch across half its entry. It is held back from the site until its row is modeled; its record is on the local branch `model/115139-20-mondamin-ct`.
+- **Backs are the laser's shapes with guessed doors and windows,** in every house. No photo shows one.
+- **Tools the agents asked for more than once:** place a window on an angled wall from its pixels; name the part that is not watertight; stop `backs.py` saying no steps lead down when they do; more than one color for doors and window frames.
+
+### 3. Review by risk
+
+Built during the pilot, because it is what lets us go beyond it.
+
+- **A second agent, which did not make the model,** compares it with the photo and walks around the back. It asks what `backs.py` asks, follows each ridge and eave to its end, and reads `unresolved` against the picture. It says what differs and fixes nothing.
+- The house's own agent gets one round to answer.
+- **A person sees** every house still flagged, every one that only just passed a score, and a random 5% of the rest. If more than 1 in 20 of those is wrong, stop and fix the cause.
 - A drawn sheet of each street, in the Walk, catches a house turned backward or running into its neighbor.
 
-### 5. Go street by street
+### 4. Make room, before about 800 houses
+
+Mostly shared code, so it is offered to OpenMedford and Open Cambridge rather than changed in `.engine/`.
+
+1. **Build only the houses that changed.** Keep the packed files between builds, keyed by the record's digest, and rebuild a random sample each time to prove they still match. This is the first limit we reach.
+2. Store packed models by 1,000 ft tile, compressed, as the base shapes are. Split the list of models the same way.
+3. Leave out what nobody can see from the street or roof, and share repeated parts such as balusters and windows. Goal: under 40 KB a house compressed, which is about 340 MB for 8,500. The fuller backs make this harder: balusters and stairs are most of what they add.
+
+**Done when** a test site with 8,500 copies of finished houses builds in under 15 minutes, is under 500 MB, and opens as fast as today.
+
+### 5. Go neighborhood by neighborhood
 
 One street, or about 50 houses, is one branch and one pull request, with one commit a house as on Banks St.
 
-1. **Pilot: 200 houses** around Banks St and Davis Square. Measure cost, faults and visitor load time again.
-2. **Then 1,000**, mixing neighborhoods, to find the kinds of house we have not met.
-3. **Then the rest**, one neighborhood at a time. Main streets first: that is where people walk.
+1. **1,000 houses,** main streets first: that is where people walk. Measure faults and visitor load time again.
+2. **Then the rest.** At four agents, 8,500 houses is about 15 days of running, spread over as long as the photos and the review take.
 
 ### 6. Houses with no usable photo
 
@@ -102,24 +138,30 @@ One street, or about 50 houses, is one branch and one pull request, with one com
 
 ### 7. Large and attached buildings
 
-Try 30: ten apartment blocks, ten shopfronts, ten rows. One photo rarely shows enough of them. Decide after that whether they need new tools, or stay as base shapes.
+Try 30: ten apartment blocks, ten shopfronts, ten rows. Give a whole row to one agent, so that shared porches, chimneys and walls meet. One photo rarely shows enough of them. Decide after that whether they need new tools, or stay as base shapes.
 
 ## Rules that do not change
 
 - No owner names, values or sales. No photos in the repository or on the site.
 - A side nobody has seen is a guess, and the record says so.
 - Leave out damage, props and anything passing. These are people's homes.
-- Take a model down when a resident asks. The site needs a plain way to ask before step 5.
+- Take a model down when a resident asks. The site needs a plain way to ask before the pilot.
 
 ## What only the owner can decide
 
-1. Whether to ask the City for the photos, or to approve the 300-house sample.
-2. How much to spend on agents. Step 3 gives the number to decide with.
+1. The pilot's first 20, whether to ask the City for the files, and any photos beyond the sample.
+2. After the pilot: how much of the city is worth doing.
 3. Who looks at the flagged houses and the 5%.
 
 ## Not known
 
-- The share of houses with a photo, beyond 29 buildings.
 - Whether the site's owner minds 39,000 requests.
-- Whether cheaper agents can match these scores.
+- How the method does on houses unlike Banks St: three-deckers, cottages, brick, and streets with few porches.
+- How often a second agent catches what the scores miss. It has not been tried.
 - Whether anything here is right on the ground. Nobody has checked a finished model against the real house.
+
+## Tried, and what came of it
+
+- **A smaller model, December 28, 2026.** Sonnet 5.6 modeled five Banks St houses at about half the cost of Opus 5.6. All passed the gate. 50 was visibly worse, 12 had a porch too low, and 9 had a blank back. Told to work out the back, it made sensible ones at 9 and 23, for about 30% less than Opus, but left a stray gable that no check caught. The owner chose Opus.
+- **Asking for the back.** The first instructions never did, and the published models of the time show it. `backs.py` and a step of its own fixed that.
+- **A lean agent.** Without the session's other instructions and connectors, an agent starts at 9,700 tokens instead of 47,400. One house cost 25% less than its earlier Opus run, and looks better.
