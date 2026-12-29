@@ -11,6 +11,7 @@ The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.
 | [gather.py](gather.py) | Somerville's own first step: building, outline, laser, assessor facts, photo |
 | [low_roofs.py](low_roofs.py) | Finds porch, bay and ell roofs the survey did not label as building |
 | [model.py](model.py) | Runs the steps in order, saves and checks the record |
+| [jobs.py](jobs.py) | The queue, when several houses are modeled at once |
 | [rebuild.py](rebuild.py) | Builds the GLBs from the records alone. `tools/walk.py` runs it |
 
 Read these from the kit once: `READING.md` (how to write a photo reading) and `SPEC.md` (the list of parts). They hold for Somerville except where this file says otherwise. Skip the kit's `WORKFLOW.md`: its commands are for Cambridge.
@@ -197,6 +198,22 @@ The first refuses a model whose `snapshot`, `row` or `struct_id` is not the curr
 `#X,Y,heading` puts you at an exact spot. Use the solved camera's place to compare with the photo directly.
 
 Report the scores with what they cover: the main roof's miss and share within 1 ft, each low roof's miss, the corner misses in pixels, floor area against the assessor's, and how many parts are laser, photo and guess. Do not commit or publish unless asked.
+
+## Many houses at once
+
+`models/jobs.py` keeps the queue, so that several agents can work and never on the same house.
+
+```sh
+python3 models/jobs.py add banks-st      # the batch's houses that have a photo and no model
+python3 models/jobs.py claim             # the next one: its branch, its worktree in .claude/worktrees/, and the first command
+python3 models/jobs.py submit <row>      # after the commit
+```
+
+- One agent, one house, one worktree. Work from the worktree's top folder. Its `sources/` is a link to the shared one: write only in `sources/models/work/<row>/`, and never run `kit.py` or `fetch.py`.
+- Do steps 2 to 7 here. Commit `models/specs/<row>.json` alone, once, on the branch `claim` made. Amend it if you go on. Nothing else belongs in it, so the branches never conflict.
+- `submit` checks that and builds the model from the record. Do not push or merge.
+- If the house cannot be modeled, say why with `python3 models/jobs.py block <row> "why"`. Do not force the gate.
+- Whoever reviews them does step 8 for the whole set, on one branch, then runs `jobs.py done <row>`, which removes the worktree and keeps the branch.
 
 ## Without a photo
 
