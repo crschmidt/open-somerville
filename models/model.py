@@ -3,7 +3,7 @@
 
     PY models/model.py start TARGET [the options of gather.py]     outline, laser, facts, photo, first draft, read.png
     PY models/model.py apply ROW --model ID --thinking LEVEL       your work/<row>/reading.json into the draft, then finish
-    PY models/model.py finish ROW                                  camera, model, comparisons, scores
+    PY models/model.py finish ROW                                  camera, model, comparisons, scores, review.png
     PY models/model.py save ROW [--model ID --thinking LEVEL]      models/specs/<row>.json, and the GLB built from it
     PY models/model.py check                                       every saved record against data/
 
@@ -52,18 +52,51 @@ def start(args):
     for name in ("survey", "draft"):
         print(run(name, d), flush=True)
     if json.loads((d / "facts.json").read_text())["photos"]:
+        import photo
         run("sheet", d)
-        print(f"Next: look at {d}/read.png and sketch-0.png, then write {d}/reading.json. See WORKFLOW.md.")
+        photo.read_sheet(d)
+        if not (d / "reading.json").exists():
+            (d / "reading.json").write_text('{\n "pixels": "photo"\n}\n')
+        print(f"Next: look at {d}/read.png and sketch-0.png, then fill in {d}/reading.json and keep its 'pixels' key. See the model-house skill.")
     else:
         print(f"No photo. The draft in {d}/spec.json has walls and roof only. See 'Without a photo' in WORKFLOW.md.")
 
 
 def finish(row):
     d = kit.WORK / row
-    print(run("solve", d), run("build", d), sep="\n", flush=True)
+    built = run("solve", d), run("build", d)
+    print(*built, sep="\n", flush=True)
     together(d, "look", "panes", "drape", "paint", "check")  # each reads the built model and writes its own files
     print(run("gate", d))
-    print(f"Look at drape.png, compare.png, views.png, openings.png, windows.png and paint.png in {d}")
+    import backs
+    import review
+    review.main(row)
+    backs.main(row)
+    if "watertight True" not in built[1]:
+        print("The model is not watertight, and the gate does not check that. Find the part that only touches another and overlap or separate them.")
+
+
+def in_sheet_pixels(d, r):
+    """The kit reads marks and openings in the pixels of its own read.png. A reading says "photo" when it uses the photo's."""
+    from sheet import shown
+    unit = r.pop("pixels", "read.png")
+    if unit not in ("photo", "read.png"):
+        sys.exit('"pixels" in reading.json is "photo", or "read.png" for one made with the kit alone.')
+    if unit == "read.png":
+        return r
+    name = r.get("photo", "photo-0") + ".png"
+    size = next((p["size"] for p in json.loads((d / "facts.json").read_text())["photos"] if p["file"] == name), None)
+    if not size:
+        sys.exit(f"{name} is not one of this building's photos.")
+    k = shown(*size)
+    scale = lambda q: [v * k for v in q]  # noqa: E731
+    for key, n in (("marks", 2), ("edges", 4)):
+        r[key] = [[*scale(m[:n]), *m[n:]] for m in r.get(key, [])]
+    for o in r.get("openings", []):
+        o.update({kind: [scale(q) for q in o[kind]] for kind in ("px", "door") if kind in o})
+    for o in r.get("bays", []) + r.get("dormers", []):
+        o["px"] = scale(o["px"])
+    return r
 
 
 def apply(row, who):
@@ -74,7 +107,7 @@ def apply(row, who):
         sys.exit(made.WHO)
     flags = ["--by-hand"] if who["by"] == "person" else ["--model", who["model"], "--thinking", who["thinking"]]
     wrapped = d / "readings.json"  # the kit takes readings of many buildings in one file
-    wrapped.write_text(json.dumps({row: json.loads(f.read_text())}, indent=1))
+    wrapped.write_text(json.dumps({row: in_sheet_pixels(d, json.loads(f.read_text()))}, indent=1))
     print(run("apply", wrapped, row, *flags))
     finish(row)
 

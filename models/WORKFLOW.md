@@ -10,6 +10,11 @@ The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.
 | [fetch.py](fetch.py) | Downloads an approved batch of assessor records to `sources/assessor/`, slowly. Nothing else here asks that site for anything |
 | [gather.py](gather.py) | Somerville's own first step: building, outline, laser, assessor facts, photo |
 | [low_roofs.py](low_roofs.py) | Finds porch, bay and ell roofs the survey did not label as building |
+| [laser.py](laser.py) | Answers questions about the laser points: planes, levels and wall lines in a box, a drawing, and a score for every roof, floor and step of the model |
+| [photo.py](photo.py) | Close-ups with a grid, pixels to feet and back, and a test of the marks that finds a wrong one |
+| [part.py](part.py) | Lists the parts and changes `reading.json` |
+| [backs.py](backs.py) | Asks whether the walls no photo shows make sense: doors, windows, decks, railings and stairs. `model.py finish` runs it too |
+| [review.py](review.py) | One picture and one page of numbers for a built model. `model.py finish` ends with it |
 | [model.py](model.py) | Runs the steps in order, saves and checks the record |
 | [jobs.py](jobs.py) | The queue, when several houses are modeled at once |
 | [rebuild.py](rebuild.py) | Builds the GLBs from the records alone. `tools/walk.py` runs it |
@@ -89,100 +94,13 @@ It then measures the roof (`survey.py`), drafts the building (`draft.py`) and dr
 - **facing** should be the street the front door is on. If not, move the folder away and start again with `--street "Summer St"`.
 - **Median miss** should be under about 0.3 ft. More means a complicated roof, trees, or a building that has changed.
 
-## 3. Check the draft against the sketch and the laser
+## 3 to 6. Model it
 
-Do this before reading the photo. The draft is where Somerville differs most from Cambridge.
+The method for one house is a page of its own, [model-house](../.claude/skills/model-house/SKILL.md), so that an agent can load it and nothing else: check the draft, read the photo, get the front right, work out the back, and say what is not known. [FAULTS.md](../.claude/skills/model-house/FAULTS.md) lists what goes wrong and why. Keep the method there, and not here too.
 
-1. **Look at `DIR/sketch-0.png`**, the assessor's plan. The street is normally at the bottom. Its codes say what each block is: `BAS` first floor, `FUS` full upper floor, `FAT` finished attic, `UBM` basement, `FOP` open porch, `UEP` or `FEP` enclosed porch, `WDK` deck. Sizes are wall to wall, rounded to a foot.
-2. **Find the low roofs.**
+A person can follow the same page. Before saving, ask the owner what they know about the hidden sides, and record it as `reported`.
 
-   ```sh
-   PY models/low_roofs.py <row>
-   ```
-
-   The survey labels many one-story roofs here as vegetation, so the draft misses them or stretches the main roof over them. The City also publishes no porches, steps or decks for the kit to use. A flat patch is a roof only if the outline, the sketch or the photo also shows one there. Hedges and cars make patches too.
-3. **Compare the outline with the laser roof.** City outlines follow the roof edge and can sit a foot or two off. `survey.py` prints the roof's x and y ranges: if they are shifted from the outline, trust the laser.
-4. **Look below the main roof too.** Listing the returns in `points.npy` by height, whatever their label, can show porch floors, the slope of the front steps, back decks and stairs that `low_roofs.py` misses. Take the foot of the steps from that slope: a guessed position there can throw the camera off by 100 px.
-5. **Correct the parts in the reading**, not in `spec.json`:
-   - `set` replaces fields of a drafted part, such as `area`, `top` or `overhang` of wing `A`.
-   - `drop` removes a wrong part. `parts` adds one, with the plane from `low_roofs.py` as `"top": {"planes": [[a, b, c]]}`.
-   - Put walls at the sketch's size, centered under the laser's roof, and give the difference as `overhang`.
-   - A corner's height for a mark is the plane's value there, `a x + b y + c`. Work it out. Do not round it from the table.
-
-## 4. Read the photo
-
-View `DIR/read.png` once, then follow `KIT/READING.md` and write one object to `DIR/reading.json`. The kit puts many rows in one file. Here it is only the inner object, without the row number.
-
-`PY KIT/crop.py DIR photo-0 u0 v0 u1 v1` zooms in. Its grid, and everything in `solved.json`, is in photo pixels. `reading.json` is in `read.png` pixels. For a wide photo multiply photo pixels by 1300 / 1600, for a tall one by 960 / 1600.
-
-What mattered most in practice:
-
-- **Marks.** Spread them over both sides of the front, one far back, and one at the ground. Marks can name a corner or give feet: `[x, y, X, Y, Z]`.
-- **The ridge out of frame** is common, because these streets are narrow. Extend the two straight gable edges until they cross and mark that point, even if it is above the picture (a negative y is fine).
-- **Ground.** Mark the foot of the front steps. Count the risers: about 0.6 ft each gives the door sill, and the treads about 0.95 ft each give the distance out.
-- **Leave out a corner behind leaves.** One wrong mark moves everything.
-- **A wall set back behind a porch.** `openings` can land on the wrong plane there and give oversized windows. Add a `window` or `door` under `parts` with its own `at` and `px`. That `px` is in photo pixels: `apply.py` rescales `openings`, `bays` and `dormers`, not `parts`.
-- **A slanted wall.** Give a window `"wall": "front", "at": 0` and `"turn": [x, y, degrees]`, where degrees is the direction the wall faces, `atan2(ny, nx)`, less 180. The kit has this and SPEC.md does not list it.
-- **A side wall seen at a steep angle.** 0.2 ft across the wall moves a window 1 ft along it. Check against the far corner, and say in `unresolved` that positions are rough.
-- **A porch deck's white edge** can be 1 ft below its floor. Check its height against the laser before using it as a mark.
-- List walls the photo shows, or put them in `blank`. For an opening you know is there but cannot measure, add a `fill` part, which is always a guess, and say so in `unresolved`.
-
-```sh
-PY models/model.py apply <row> --model <exact model ID> --thinking <level>    # --by-hand if a person read it
-```
-
-If you cannot tell your thinking level, write `unknown`. This builds the model, draws the comparisons and prints the scores, in about 15 seconds.
-
-## 5. Review
-
-A gate pass is not a review. Look at the pictures in this order, fix `reading.json`, and apply again.
-
-1. **The camera**, in the output of `solve`. The kit's zero is typical ground at the house. The eye should be 4 to 6 ft above the ground where the photographer stood, roughly at the street. The door should come out 6.5 to 7 ft tall, its sill at the height of the steps, windows 2.5 to 4 ft wide. If the eye is at or below the ground, a mark is wrong or there is none low down, even when the corners fit well.
-2. **`drape.png`**, the photo painted on the model. Siding should end where walls end. A neighbor, the sky or the front of the house on a side wall means the camera or that wall is off.
-3. **`compare.png`**: red edges against real ones.
-4. **`views.png`**: parts that float, stick out or are missing. The back and far side are guesses. They should look plain, not wrong.
-5. **`openings.png`**: green is measured, red is guessed. A red box on wall you can see is a mistake. Over leaves or a car it is right. Guessed windows of the back wall are drawn through the house too: ignore those.
-6. **`paint.png` and `windows.png`**: colors, and how the panes are divided. Red bars over shade, shrubs and cars are not paint.
-7. **`PY models/low_roofs.py <row>` again.** Now it also scores the model against each low roof. It lists only patches not labeled building. If it says there are none, compare porch, deck and dormer planes with the returns in `points.npy` yourself, and report each. The kit's roof score uses only returns labeled building, so it says nothing about porches.
-
-Common faults:
-
-| What you see | Usual cause | Fix |
-| --- | --- | --- |
-| Main roof runs out over the front porch | The porch roof is labeled vegetation, so the draft took the whole outline as one wing | Shorten `A`, add the porch as a `mass` with its own plane |
-| `bay 1` as tall as the house at the back | Leftover outline with no building returns | `drop` it, add the porch or ell |
-| Everything on one side is off | A hidden or wrongly named corner | Remove marks one at a time. The one whose removal makes the rest agree is wrong |
-| Roof fits, door too tall, sill too low | No mark near the ground | Mark the foot of the steps |
-| Model floor area far above the assessor's | The check adds up `BAS` only and the model's slice includes enclosed porches | Add `UEP`, `FEP` and similar by hand and compare |
-| Windows named "off the wall" | Wrong wall name or a wall in the wrong place | Check the wall's `area` |
-
-Found while modeling Banks St. 15 of 16 houses passed. 45 Banks did not: leaves and glare hide its roofline, and its outline scored 0.57 where 0.58 is needed. The project's owner chose to include it on December 28, 2026, because the parts in view match. Its record still says the gate stopped it.
-
-- **Openings.** The gate counts only openings given as `px`. Do not turn a measured one into a `box` just to pass. A window on an angled wall does need a `box` worked out from the camera, with a note, since `solve` ignores `turn`. A door on an upper floor needs a `porches` floor under it to pass the sill check. `panes.py` crashes when the first `px` window is very wide, so split a long band.
-- **A flat roof that looks unmeasured.** `survey.py` reads only returns labeled building. On a dark flat roof most can be labeled vegetation. Plot every label before you call it blocked.
-- **Not a chimney.** The draft took a tree and a roof-deck railing for chimneys.
-- **Not a porch.** A flat patch 6 to 9 ft up near the street can be a parked van.
-- **Eaves.** They can differ by a foot between front and sides. A white band under a roof edge can be a flat frieze, and returns at a side eave can include the gutter.
-- **A gable's eave has two ends,** at the wall and at the front. Naming the wrong one threw a camera off by 82 px.
-- **The wall behind a porch.** Check its depth against its far corner in the photo before trusting the sketch.
-- **Upper wall returns** can lie 0.6 ft inside the real wall. Use the lower ones.
-- **Parts.** Sloped `planes` on a flared skirt or a bay need a `cap`, or they rise through the roof. `blank` must name each added mass whose windows you list by hand. `paint` ranges on one part must not overlap. A gutter drawn as a full slab covers the deck.
-- **An eave tip behind leaves.** Extend the two visible eave edges until they cross. Marking the last visible point was 15 px off.
-- **A door** 1 ft wide or less crashes the build.
-- **Passing conditions.** Leave out damage, scaffolding and props, and say so in `notes`.
-
-**Stop** when the remaining differences are smaller than a window frame, or when the photo cannot answer them. Two to four rounds are normal. If the camera will not settle, or the house has turrets or several roofs, hand it to a stronger model or a person.
-
-## 6. Say what is not known
-
-Before saving, `notes` should hold every disagreement between sources, and `unresolved` everything a visitor could mistake for a record:
-
-- walls no photo shows, and what hides the ones it does
-- parts whose size is a guess
-- the photo's date. The site shows none. If the picture carries none, `server_date` is the file's date on the server, which may be only when it was uploaded. Do not call it the photo's date.
-- changes since the laser scan of spring 2021, if the photo shows any
-
-Ask the owner what they know about the hidden sides, and record it as `reported`.
+A gate pass is not a review, and a stop is not always final. 15 of the first 16 houses on Banks St passed. At 45 Banks, leaves and glare hide the roofline, and its outline scored 0.57 where 0.58 is needed. The project's owner chose to include it on December 28, 2026, because the parts in view match. Its record still says the gate stopped it.
 
 ## 7. Save
 
@@ -221,6 +139,8 @@ Report the scores with what they cover: the main roof's miss and share within 1 
 
 ## Many houses at once
 
+In Claude Code, `/model-street <batch>` does this. It starts one [house-modeler](../.claude/agents/house-modeler.md) agent per house: Opus, with four tools and the `model-house` page, and none of the session's other instructions, connectors or skills.
+
 `models/jobs.py` keeps the queue, so that several agents can work and never on the same house.
 
 ```sh
@@ -230,14 +150,14 @@ python3 models/jobs.py submit <row>      # after the commit
 ```
 
 - One agent, one house, one worktree. Work from the worktree's top folder. Its `sources/` is a link to the shared one: write only in `sources/models/work/<row>/`, and never run `kit.py` or `fetch.py`.
-- Do steps 2 to 7 here. Commit `models/specs/<row>.json` alone, once, on the branch `claim` made. Amend it if you go on. Nothing else belongs in it, so the branches never conflict.
+- Start from step 2 with the photo already fetched, and go on to step 7. Commit `models/specs/<row>.json` alone, once, on the branch `claim` made. Amend it if you go on. Nothing else belongs in it, so the branches never conflict.
 - `submit` checks that and builds the model from the record. Do not push or merge.
 - If the house cannot be modeled, say why with `python3 models/jobs.py block <row> "why"`. Do not force the gate.
 - Whoever reviews them does step 8 for the whole set, on one branch, then runs `jobs.py done <row>`, which removes the worktree and keeps the branch.
 
 ## Without a photo
 
-`start` without `--archive` or `--photo` still gives walls and roof. Do step 3 by editing `DIR/spec.json`, then:
+`start` without `--archive` or `--photo` still gives walls and roof. Check it against the sketch and the laser by editing `DIR/spec.json`, then:
 
 ```sh
 PY models/model.py finish <row>

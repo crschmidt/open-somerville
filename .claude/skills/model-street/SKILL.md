@@ -1,0 +1,22 @@
+---
+name: model-street
+description: Model a batch of Somerville buildings with parallel house-modeler agents, then review them. Use when asked to model a street or a list of houses.
+argument-hint: <batch name>
+---
+
+# Model a batch of houses
+
+One `house-modeler` agent per house. You choose the houses, start the agents and judge the results. `models/WORKFLOW.md` has the details: sections 0 to 2 for setup and photos, 7 and 8 for the records and the Walk.
+
+1. **Photos first.** Each house needs its photo and sketch in `sources/assessor/`. If any are missing, ask the owner before fetching. One yes covers one named batch, and only `models/fetch.py` may ask the site.
+2. **Queue.** `python3 models/jobs.py add <batch>`, then `list`. For each house, `claim <row>` makes its branch and worktree and prints its first command, with the account number.
+3. **Start agents**, up to four at a time, in one message. Use `subagent_type: house-modeler` and no `model`. Its prompt needs only this:
+
+   > Row 103144, 9 Banks St. Work in <worktree path>. Queue job. First command: <the one claim printed>. Commit trailer: <the line from your own instructions>.
+
+   Add what you know that the data does not say, such as "the photo is dark". Do not repeat the method: the agent has it.
+4. **Review each one yourself** when it reports. Look at `review.png` and the full `views.png` in `sources/models/work/<row>/`, beside the photo. Check the back as well as the front, follow every ridge to its end, and read `unresolved` against the picture. The scores do not catch these. To correct one, send its agent the fault you see, not the fix.
+5. **Bring them together** on one branch, do section 8 of the workflow for the whole set, and run `python3 tools/check.py`. Then `jobs.py done <row>` for each.
+6. **Improve the method.** If two agents hit the same trap, add a line to `.claude/skills/model-house/FAULTS.md`. Take a line out when a script starts to handle it.
+
+Report which houses passed, which did not and why, and what you did not check. Commit, push or publish only when the owner asks.
