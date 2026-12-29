@@ -82,7 +82,7 @@ Being random, they show what the whole city is like. They will be scattered, one
    - Common kinds: 18 Puritan Rd (two-decker), 43 Jaques St (three-decker), 313 Summer St (two-family with bays), 85 Vernon St (1960).
    - Materials and use: 12 Michigan Ave (stucco), 76 Highland Ave (brick and shingle), 509 Medford St (brick, shop below).
    - Behind trees: 71 Wallace St, 19 Meacham St.
-2. **Then the rest,** four agents at a time, with `/model-street`. Keep every fault found, and what caused it.
+2. **Then the rest,** ten agents at a time, with `/model-street`. Keep every fault found, and what caused it.
 3. **Test the review** in step 3 on them: a person sees them all, so we learn what the second agent misses.
 4. **Clear working pictures** once a house is reviewed. Keep its reading, measurements and record. Without this the disk fills at about 400 houses.
 
@@ -102,7 +102,25 @@ Being random, they show what the whole city is like. They will be scattered, one
 - **Trees did not stop either house behind them.** Enough showed to place the camera, and the laser gave the rest.
 - **A row must be modeled together.** 20 Mondamin Ct is right by itself. In the Walk the made-up neighbors stand about 1.6 ft in front of it, leave a half-foot gap on its right, and put a porch across half its entry. It is held back from the site until its row is modeled; its record is on the local branch `model/115139-20-mondamin-ct`.
 - **Backs are the laser's shapes with guessed doors and windows,** in every house. No photo shows one.
-- **Tools the agents asked for more than once are built,** on December 29, 2026: an opening is placed on an angled wall from its pixels; the parts where a model is not closed are named; the questions about backs see photo doors, separate treads and landings beside decks; and a single door, frame, railing or lattice can have its own color. Not used by an agent yet, so the next houses are their first real test.
+- **Tools the agents asked for more than once are built,** on December 29, 2026: an opening is placed on an angled wall from its pixels; the parts where a model is not closed are named; the questions about backs see photo doors, separate treads and landings beside decks; and a single door, frame, railing or lattice can have its own color.
+
+**What the next 20 showed.** They are the next in the sample's random order with a usable photo (`models/batches/pilot-40.json`), so they are a fair sample. They used those new tools, and ten agents worked at a time. The agent that ran the batch reviewed them front, back and in the Walk. The owner approved them on December 29, 2026.
+
+| | First 20 | Next 20 |
+| --- | --- | --- |
+| Right the first time | 18 of 20 | 18 of 20, and all 4 with a hard photo |
+| Agent time, average | 12 minutes | 9 minutes, 7 to 13 |
+| All 20 | a little over an hour, four at a time | 22 minutes, ten at a time, before the last correction |
+| Agent cost, list prices, average | $1.92 | $1.83 |
+| Size in the Walk, average | 199 KB, 72 KB compressed | 274 KB, 99 KB compressed, with fences |
+
+- **Faults sent back:** 16 Kenwood St had a corner of its bay roof showing through the main roof. 170 Hudson St had a back wing that the City outlines as another building, so the Walk drew it twice. Neither its agent nor the first review caught that: a test of every model against its neighbors did. `backs.py` now makes that test on each house.
+- **The gate stopped two good models.** 24 Houghton St's photo is tilted, and the gate judged its windows as if they were upright. They are now also scored along their true sides, with a stricter limit. 98 Porter St has white trim washed out by sun, which no score can settle, so a person must look.
+- **Where the time goes:** a third on corrections, a third on rebuilding and drawing the pictures, a quarter on looking and measuring. A rebuild takes 13 seconds alone and 21 with ten agents, and most houses need 4 to 12. Fewer rebuilds would save the most.
+- **Crashes that three or more agents met are gone:** very small windows, door glass that starts too high, and porches too shallow to stand on. `blank` takes a part's name, and guessed windows on top of given ones are named.
+- **Yard walls and fences are now modeled,** at the owner's request, because they are much of what a house shows the street. Twelve of these 20 have one. The state's lot line, drawn on the photo by `models/lot.py`, and the laser give the position, and the photo gives the rest. It took an agent about 4 minutes a house as an addition. The first 38 models do not have them yet.
+- **The Walk's ground is coarse.** Its grid is 125 ft, averaged over 180 ft. In front of 15 of the 58 modeled houses it is more than 1 ft off from the laser's ground, and at 79 Bailey Rd it is 2.6 ft too high and hides most of a yard wall. The models are right: the ground needs to be finer.
+- **24 Houghton St's outline covers two attached houses,** and so does its model. The photo shows a little of the left one.
 
 ### 3. Review by risk
 
@@ -128,7 +146,7 @@ Mostly shared code, so it is offered to OpenMedford and Open Cambridge rather th
 One street, or about 50 houses, is one branch and one pull request, with one commit a house as on Banks St.
 
 1. **1,000 houses,** main streets first: that is where people walk. Measure faults and visitor load time again.
-2. **Then the rest.** At four agents, 8,500 houses is about 15 days of running, spread over as long as the photos and the review take.
+2. **Then the rest.** At ten agents and 9 minutes a house, 8,500 houses is about 5 days of running, spread over as long as the photos and the review take.
 
 ### 6. Houses with no usable photo
 
