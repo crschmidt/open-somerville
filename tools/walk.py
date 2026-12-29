@@ -99,6 +99,17 @@ def tiles():
         m.main([])
 
 
+def street_layers():
+    """Name data/street-layers/ (tools/street_layers.py) in the manifest. The Walk reads it only when someone switches a layer on."""
+    path, index = ROOT / "data/walk/manifest.json", ROOT / "data/street-layers/index.json"
+    manifest, text = json.loads(path.read_text()), index.read_bytes()
+    about = json.loads(text)
+    manifest["streetLayers"] = dict(path="data/street-layers/index.json", sha256=hashlib.sha256(text).hexdigest(), bytes=len(text),
+                                    count=about["count"], credit=about["credit"], edition=about["source"]["edition"])
+    path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
+    print("== street layers", about["count"], "things in", len(about["tiles"]), "tiles", flush=True)
+
+
 def models():
     """data/walk/models/ and data/walk/shapes/: the finished models and the measured base shapes in models/, packed and
     named in the manifest when there are any. The shapes are one file for each tile."""
@@ -180,6 +191,7 @@ def main():
     if "--page" not in sys.argv:
         settings()
         tiles()
+        street_layers()
         models()
         check, = load("medford_walk.check")
         print("== check", check.check(ROOT / "data/walk", expect_city=False), flush=True)
