@@ -154,7 +154,35 @@ python3 models/jobs.py submit <row>      # after the commit
 - Start from step 2 with the photo already fetched, and go on to step 7. Commit `models/specs/<row>.json` alone, once, on the branch `claim` made. Amend it if you go on. Nothing else belongs in it, so the branches never conflict.
 - `submit` checks that and builds the model from the record. Do not push or merge.
 - If the house cannot be modeled, say why with `python3 models/jobs.py block <row> "why"`. Do not force the gate.
-- Whoever reviews them does step 8 for the whole set, on one branch, then runs `jobs.py done <row>`, which removes the worktree and keeps the branch.
+- Whoever reviews them does step 8 for the whole set, on one branch, then runs `jobs.py done <row>`, which removes the worktree and keeps the branch. It also cleans the house's work folder, unless you add `--keep`.
+
+### Clean up finished houses, and open one again
+
+A work folder is about 45 MB, nearly all pictures. When a house is done, `jobs.py` keeps `review.png`, every `.json` file, any script and every subfolder, and deletes the other pictures, `points.npy`, `parts.pkl` and `model.glb`. All of those can be made again from `sources/assessor/`, `sources/lidar/` and the `.json` files. It leaves the whole folder alone, and says why, if:
+
+- the record is not in the main checkout's `models/specs/` yet. Bring the branches together first
+- `review.png`, `spec.json` or `facts.json` is missing
+- `spec.json` differs from the saved record, so someone may still be editing it
+- the original of a photo or sketch is not in `sources/assessor/`
+- the queue has the house in another state than done
+
+```sh
+python3 models/jobs.py clean                  # what it would delete, for every finished house. Nothing is deleted
+python3 models/jobs.py clean <row> --delete   # delete it. Without a row, for all of them
+```
+
+Do not clean a house that someone is working on again: once its edit is saved, nothing here can tell.
+
+To open a cleaned house again, gather its photo and laser points into a spare folder, copy them over and finish it. Give the account numbers in the order `DIR/facts.json` lists them under `assessor`, and `--street` if it was used the first time.
+
+```sh
+PY models/gather.py row:<row> --archive --pid <account> --out sources/models/work/reopen
+cp -n sources/models/work/reopen/<row>/*.{png,jpg,npy} DIR/
+PY models/model.py finish <row>
+rm -r sources/models/work/reopen/<row>
+```
+
+Then edit `reading.json`, `apply` and `save` as before. `read.png` and close-ups do not come back: `photo.py` draws a close-up with a grid when you need one. Tried on December 29, 2026 with rows 102992, 110105 and 116500: the photo, points, model and scores came back the same to the byte.
 
 ## Without a photo
 

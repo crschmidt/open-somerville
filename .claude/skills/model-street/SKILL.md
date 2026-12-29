@@ -16,7 +16,7 @@ One `house-modeler` agent per house. You choose the houses, start the agents and
 
    Add what you know that the data does not say, such as "the photo is dark". Do not repeat the method: the agent has it.
 4. **Review each one yourself** when it reports. Look at `review.png` and the full `views.png` in `sources/models/work/<row>/`, beside the photo. Check the back as well as the front, follow every ridge to its end, and read `unresolved` against the picture. The scores do not catch these. In the Walk, stand where each photo was taken: four browser tabs at once load in about half a minute. To correct one, send its agent the fault you see, not the fix.
-5. **Bring them together** on one branch, do section 8 of the workflow for the whole set, and run `python3 tools/check.py`. Then `jobs.py done <row>` for each.
+5. **Bring them together** on one branch, do section 8 of the workflow for the whole set, and run `python3 tools/check.py`. Then `jobs.py done <row>` for each. That also deletes the pictures in its work folder, except `review.png`, so make any contact sheet first, or add `--keep`.
 6. **Improve the method.** If two agents hit the same trap, add a line to `.claude/skills/model-house/FAULTS.md`. Take a line out when a script starts to handle it.
 
 Report which houses passed, which did not and why, and what you did not check. Commit, push or publish only when the owner asks.

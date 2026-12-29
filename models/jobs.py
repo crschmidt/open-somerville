@@ -4,7 +4,8 @@
     python3 models/jobs.py add BATCH            # its houses that have a photo in sources/assessor/ and no saved model
     python3 models/jobs.py claim [ROW]          # take the next one, or this one: makes its branch and worktree, and says what to do
     python3 models/jobs.py submit ROW           # in its worktree, after one commit: check it and hand it over for review
-    python3 models/jobs.py done ROW             # reviewed: remove the worktree, keep the branch
+    python3 models/jobs.py done ROW [--keep]    # reviewed: remove the worktree, keep the branch, and clean its work folder unless --keep
+    python3 models/jobs.py clean [ROW ...]      # what cleaning would delete, for these finished houses or all. With --delete, delete it
     python3 models/jobs.py back ROW WHY         # to the queue again
     python3 models/jobs.py block ROW WHY        # cannot be modeled now
     python3 models/jobs.py list
@@ -14,6 +15,7 @@ Each house gets the branch model/<row>-<address> with one commit that adds or ch
 this checkout's sources/ through a link, and each building has its own folder in it, so nothing is downloaded or copied.
 Not named queue.py, which would hide Python's own module.
 """
+import hashlib
 import json
 import re
 import subprocess
@@ -28,6 +30,9 @@ import fetch  # noqa: E402
 STATES = ("queued", "claimed", "review", "done", "blocked")
 HOME = (HERE.parent / "sources").resolve().parent  # the main checkout, also when run in a worktree
 QUEUE = HOME / "sources/models/queue"
+WORK = HOME / "sources/models/work"
+KEPT = "review.png"  # the one picture a cleaned folder keeps
+MADE = ("points.npy", "parts.pkl", "model.glb")  # what goes besides pictures: gather.py and model.py finish make them again
 
 
 def git(*args, at=HOME):
@@ -118,13 +123,65 @@ def submit(row):
     print(f"{row} {job['address']}: for review, {commits[0][:9]} on {job['branch']}. Gate {'pass' if record['gate']['pass'] else 'STOP: ' + '; '.join(record['gate']['why'])}")
 
 
-def done(row):
+def digests():
+    """The pictures fetch.py saved, by digest. Work folders hold only copies of them."""
+    folder = HOME / "sources/assessor"
+    return {hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".gif")}
+
+
+def spare(row, archive):
+    """What a finished house's work folder can lose, or why it must stay as it is: ([paths], why not)."""
+    d, record = WORK / row, HOME / f"models/specs/{row}.json"
+    if where(row) not in ("done", None):
+        return [], f"it is {where(row)} in the queue"
+    if not record.is_file():
+        return [], f"models/specs/{row}.json is not in the main checkout"
+    if d.is_symlink() or not d.is_dir():
+        return [], "it has no work folder"
+    for name in (KEPT, "spec.json", "facts.json"):
+        if not (d / name).is_file():
+            return [], f"it has no {name}"
+    if json.loads((d / "spec.json").read_text()) != json.loads(record.read_text())["spec"]:
+        return [], "its spec.json differs from the saved record, so someone may still be editing it"
+    facts = json.loads((d / "facts.json").read_text())
+    for p in facts["photos"] + facts.get("sketches", []):
+        if p["sha256"] not in archive:
+            return [], f"the original of {p['file']} is not in sources/assessor/, so it could not be made again"
+    return [p for p in sorted(d.iterdir()) if p.is_file() and p.name != KEPT and
+            (p.name in MADE or p.suffix.lower() in (".png", ".jpg", ".jpeg"))], None
+
+
+def clean(rows, delete=False):
+    """Pictures and laser points go. review.png, the .json files, anything else and every subfolder stay."""
+    everything = not rows
+    rows = rows or sorted(p.stem for p in (HOME / "models/specs").glob("*.json") if (WORK / p.stem).is_dir())
+    archive, total, houses = digests(), 0, 0
+    for row in rows:
+        if not re.fullmatch("[1-9][0-9]*", row):
+            sys.exit(f"{row!r} is not a building row.")
+        files, why = spare(row, archive)
+        if why:
+            print(f"{row}: left as it is, because {why}.")
+            continue
+        size = sum(p.stat().st_size for p in files)
+        total, houses = total + size, houses + bool(files)
+        if delete:
+            for p in files:
+                p.unlink()
+        if files or not everything:
+            print(f"{row}: {'deleted' if delete else 'would delete'} {len(files)} files, {size / 1e6:.1f} MB")
+    print(f"{'Deleted' if delete else 'Would delete'} {total / 1e6:.0f} MB from {houses} houses.{'' if delete else ' Nothing is deleted without --delete.'}")
+
+
+def done(row, keep=False):
     if not move(row, "review", "done"):
         sys.exit(f"{row} is {where(row)}, not in review.")
     tree = HOME / ".claude/worktrees" / f"model-{row}"
     if tree.exists():
         (tree / "sources").unlink(missing_ok=True)  # the link only: never the shared folder
         git("worktree", "remove", "--force", str(tree))
+    if not keep:
+        clean([row], delete=True)
 
 
 def show():
@@ -135,8 +192,13 @@ def show():
 
 def main():
     what, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
-    if what in ("add", "submit", "done") and len(args) == 1:
+    flags, plain = [a for a in args if a.startswith("--")], [a for a in args if not a.startswith("--")]
+    if what in ("add", "submit") and len(args) == 1:
         globals()[what](args[0])
+    elif what == "done" and len(plain) == 1 and flags in ([], ["--keep"]):
+        done(plain[0], keep=bool(flags))
+    elif what == "clean" and flags in ([], ["--delete"]):
+        clean(plain, delete=bool(flags))
     elif what == "claim" and len(args) < 2:
         claim(*args)
     elif what in ("back", "block") and len(args) == 2:
