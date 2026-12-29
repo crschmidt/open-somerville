@@ -80,7 +80,7 @@ def models(origin, simple):
         glass = np.frombuffer(raw, "<f4", e["panes"] * 7, at + corners * 4).reshape(-1, 7)
         assert at + corners * 4 + glass.nbytes == len(raw) and f.max() < n, f"model {row} is not packed as expected"
         parts, start = [], 0
-        for kind, paint, count in e["groups"]:
+        for kind, paint, count, _source in e["groups"]:
             bright = np.dot([int(paint[i:i + 2], 16) / 255 for i in (1, 3, 5)], [.299, .587, .114])
             parts.append([1 if kind != "paint" else 1.4 if bright > .6 else .7, f[start:start + count * 3].tolist()])
             start += count * 3
