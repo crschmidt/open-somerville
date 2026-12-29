@@ -1,0 +1,5068 @@
+{
+ "address": "1-3 EDGAR CT",
+ "snapshot": "somerville-2026-12-28",
+ "row": 105570,
+ "struct_id": "city-5570",
+ "lot": "F_765248_2970043",
+ "building_id": "city-5570",
+ "units": "US survey feet",
+ "frame": {
+  "epsg": 2249,
+  "origin": [
+   765244.9071153774,
+   2970044.6474190224
+  ],
+  "x_axis_deg": 56.512667853649724,
+  "z0_navd88_ft": 55.64293333333346
+ },
+ "checked": "2026-12-29",
+ "sources": {
+  "laser": "USGS 2021 Central Eastern Massachusetts lidar, Mar 20 - Apr 24, 2021",
+  "photos": [
+   {
+    "file": "photo-0.png",
+    "url": "https://gis.vgsi.com/photos/SomervilleMAPhotos///01/03/72/57.jpg",
+    "taken": "",
+    "server_date": "Wed, 03 Oct 2018 18:20:18 GMT",
+    "sha256": "7eb25839d0641fb3cdc9f047ca647b37c99caba630ec0d83383c90098a01653e"
+   }
+  ],
+  "sketches": [
+   "https://gis.vgsi.com/somervillema/ParcelSketch.ashx?pid=8582&bid=8859"
+  ],
+  "assessor": [
+   {
+    "url": "https://gis.vgsi.com/somervillema/Parcel.aspx?Pid=8582",
+    "exterior": [
+     [
+      "Style",
+      "3-Decker"
+     ],
+     [
+      "Number of Stories",
+      "3 Stories"
+     ],
+     [
+      "Occupancy",
+      "3"
+     ],
+     [
+      "Exterior Wall Type",
+      "Aluminum Sidng"
+     ],
+     [
+      "Roof Type",
+      "Flat"
+     ],
+     [
+      "Roof Material",
+      "T&G/Rubber"
+     ],
+     [
+      "Year Built",
+      "1910"
+     ]
+    ],
+    "areas": [
+     [
+      "FUS",
+      "Upper Story, Finished",
+      2112.0
+     ],
+     [
+      "BAS",
+      "First Floor",
+      1056.0
+     ],
+     [
+      "FOP",
+      "Porch, Open, Finished",
+      684.0
+     ],
+     [
+      "UBM",
+      "Basement, Unfinished",
+      1020.0
+     ]
+    ]
+   }
+  ],
+  "outline": {
+   "publisher": "City of Somerville",
+   "date": "2024-07-05"
+  }
+ },
+ "made_with": {
+  "kit": {
+   "commit": "459776dfbe971c3cbec6985eb4b32b28effad67c",
+   "local_edits": false,
+   "fingerprint": "e9b2ab5284ba",
+   "repository": "https://github.com/burhanazeem/open-cambridge.git"
+  },
+  "built": "2026-12-29",
+  "reading": {
+   "by": "model",
+   "model": "claude-opus-5-6",
+   "thinking": "unknown",
+   "date": "2026-12-29"
+  },
+  "somerville": {
+   "gather.py": "a65f13575196",
+   "model.py": "b5651a8f4715",
+   "builder.py": "d6b22bcd014b"
+  }
+ },
+ "check": {
+  "model": {
+   "returns": 1585,
+   "covered": 1.0,
+   "median_ft": 0.08,
+   "bias_ft": -0.03,
+   "within_1ft": 0.994,
+   "over_3ft": 0.006,
+   "inset_ft": 2.5
+  },
+  "walk_today": {
+   "returns": 1585,
+   "covered": 1.0,
+   "median_ft": 0.17,
+   "bias_ft": -0.04,
+   "within_1ft": 0.792,
+   "over_3ft": 0.208
+  },
+  "walk_is_box": true,
+  "first_floor": {
+   "model_sqft": 1578,
+   "assessor_sqft": 1056,
+   "slice_ft": 11
+  },
+  "parts_by_source": {
+   "laser": 78,
+   "photo": 237,
+   "record": 2,
+   "guess": 56
+  }
+ },
+ "gate": {
+  "pass": true,
+  "why": []
+ },
+ "cameras": {
+  "photo-0": {
+   "cam": [
+    1.2683190491082879,
+    0.7238950317675997,
+    -0.8024917385372777,
+    75.56908631410676,
+    -42.905700998555254,
+    3.9510722189910106,
+    1223.3614994543616
+   ],
+   "size": [
+    1600,
+    1200
+   ],
+   "median_px": 3.3777012974578633,
+   "renamed": {}
+  }
+ },
+ "spec": {
+  "title": "1-3 EDGAR CT",
+  "notes": [
+   "The photo looks at the house from the corner behind it: it shows the right side, the back, the back porches and the garage, and only the edge of the front porches.",
+   "The assessor's sketch makes the house 46 ft deep plus a 7 ft front porch. The laser roof and the photo need about 49 plus 7. The laser was followed, so the first floor is a little larger than the record.",
+   "The garage is on the City outline and in the laser and photo, but not in the assessor's areas.",
+   "Low laser returns beside the back steps, about 3 ft up, were taken for the bins in the photo and left out. Two red stickers on the garage door and a small diamond over it are also left out.",
+   "Laser returns beside the garage on its left lie past the lot line and are left out.",
+   "The upper back porches have no outside stair in the photo, so none is drawn. Only the first-floor porch has steps to the ground. The back wall over the garage has no windows in the photo.",
+   "The garage door's 5 rows of 8 raised panels, its size and its set-back of about 8 inches are read from the photo. The sloped edges of each panel are simplified to a narrow gray line around it."
+  ],
+  "unresolved": [
+   "The date of the photo is not known. Anything changed since it, or since the laser scan of spring 2021, is not shown.",
+   "No photo shows the front. The three-story bay under the porches is from the assessor's sketch. Its windows, all front doors, the front and left porch railings and the middle posts are guesses. The front steps' place and slope are from the laser.",
+   "No photo shows the left side. Laser returns at window sills give the rows of windows; the number, widths and heads are guesses, and there may be other windows or a door.",
+   "The third-floor front porch railing looks darker than the ones below, seen from far off, and was given the siding color.",
+   "The doors and windows inside the back porches are partly hidden by the railings. Their lower parts and those on the third floor are guesses.",
+   "The small windows near the front of the right side were seen at a steep angle, so their places along the wall are rough. So is the depth of the front porches.",
+   "Rubbish bins hide the side yard beside the back steps, so the lower steps, the wall under the fence there and the exact line of the gate are rough.",
+   "The brick yard wall and iron fence run to the front corner of the lot. Whether they turn and carry on along Edgar Ct is not visible, so nothing is drawn there."
+  ],
+  "corners": {
+   "A.fl": [
+    -38.2,
+    10.7,
+    34.8
+   ],
+   "A.fr": [
+    -38.2,
+    -15.5,
+    34.8
+   ],
+   "A.bl": [
+    19.4,
+    10.7,
+    34.8
+   ],
+   "A.br": [
+    19.4,
+    -15.5,
+    34.8
+   ],
+   "B.fl": [
+    19.4,
+    17.4,
+    11.5
+   ],
+   "B.fr": [
+    19.4,
+    -8.3,
+    11.5
+   ],
+   "B.bl": [
+    39.0,
+    17.4,
+    11.5
+   ],
+   "B.br": [
+    39.0,
+    -8.3,
+    11.5
+   ]
+  },
+  "photos": {
+   "photo-0": {
+    "marks": [
+     [
+      1042,
+      617,
+      39,
+      -8,
+      11.6
+     ],
+     [
+      1043,
+      917,
+      39,
+      -8,
+      -0.6
+     ],
+     [
+      787,
+      652,
+      20,
+      -8,
+      11.6
+     ],
+     [
+      788,
+      878,
+      20,
+      -8,
+      -0.4
+     ],
+     [
+      1407,
+      676,
+      39,
+      17.5,
+      11.6
+     ],
+     [
+      712,
+      203,
+      21.5,
+      -14.8,
+      35
+     ],
+     [
+      1048,
+      322,
+      19.8,
+      11.2,
+      35
+     ],
+     [
+      410,
+      447,
+      -37.5,
+      -14.9,
+      34.9
+     ]
+    ],
+    "edges": []
+   }
+  },
+  "parts": [
+   {
+    "type": "mass",
+    "name": "A",
+    "from": "laser",
+    "area": [
+     [
+      -29,
+      -13.2
+     ],
+     [
+      12.7,
+      -13.2
+     ],
+     [
+      12.7,
+      -1.6
+     ],
+     [
+      20,
+      -1.6
+     ],
+     [
+      20,
+      11.2
+     ],
+     [
+      -29,
+      11.2
+     ]
+    ],
+    "top": 32,
+    "overhang": 0,
+    "material": "wood",
+    "roof": "wood",
+    "thick": 0.1
+   },
+   {
+    "type": "mass",
+    "name": "roof band",
+    "from": "laser",
+    "area": [
+     -36,
+     20,
+     -13.2,
+     11.2
+    ],
+    "base": 31.6,
+    "top": 34.85,
+    "overhang": 0,
+    "material": "wood",
+    "roof": "roof",
+    "thick": 0.3
+   },
+   {
+    "type": "mass",
+    "name": "side bay",
+    "from": "photo",
+    "area": [
+     -15.3,
+     -2.3,
+     -14.2,
+     -13.0
+    ],
+    "base": 5.4,
+    "top": 34.2,
+    "overhang": 0,
+    "material": "wood",
+    "roof": "wood",
+    "thick": 0.1
+   },
+   {
+    "type": "mass",
+    "name": "front bay",
+    "from": "record",
+    "area": [
+     [
+      -28.8,
+      -12.3
+     ],
+     [
+      -29,
+      -12.3
+     ],
+     [
+      -32,
+      -9.3
+     ],
+     [
+      -32,
+      -5.3
+     ],
+     [
+      -29,
+      -2.3
+     ],
+     [
+      -28.8,
+      -2.3
+     ]
+    ],
+    "top": 32,
+    "overhang": 0,
+    "material": "wood",
+    "roof": "wood",
+    "thick": 0.1
+   },
+   {
+    "type": "block",
+    "name": "cornice right upper",
+    "from": "photo",
+    "area": [
+     -37.5,
+     21.5,
+     -14.7,
+     -13.1
+    ],
+    "z": [
+     34.2,
+     35.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice back upper",
+    "from": "photo",
+    "area": [
+     19.9,
+     21.5,
+     -13.15,
+     1.2
+    ],
+    "z": [
+     34.2,
+     35.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice front upper",
+    "from": "laser",
+    "area": [
+     -37.5,
+     -35.9,
+     -13.15,
+     12.7
+    ],
+    "z": [
+     34.2,
+     35.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice left upper",
+    "from": "laser",
+    "area": [
+     -35.95,
+     -27,
+     11.1,
+     12.7
+    ],
+    "z": [
+     34.2,
+     35.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice right lower",
+    "from": "photo",
+    "area": [
+     -36.8,
+     20.8,
+     -14.0,
+     -13.1
+    ],
+    "z": [
+     33.6,
+     34.25
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice back lower",
+    "from": "photo",
+    "area": [
+     19.9,
+     20.8,
+     -13.15,
+     0.5
+    ],
+    "z": [
+     33.6,
+     34.25
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice front lower",
+    "from": "laser",
+    "area": [
+     -36.8,
+     -35.9,
+     -13.15,
+     12.0
+    ],
+    "z": [
+     33.6,
+     34.25
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "cornice left lower",
+    "from": "laser",
+    "area": [
+     -35.95,
+     -27,
+     11.1,
+     12.0
+    ],
+    "z": [
+     33.6,
+     34.25
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "roof edge left",
+    "from": "laser",
+    "area": [
+     -27.05,
+     20.15,
+     11.1,
+     11.35
+    ],
+    "z": [
+     34.55,
+     35.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "roof edge back",
+    "from": "photo",
+    "area": [
+     19.9,
+     20.15,
+     1.15,
+     11.3
+    ],
+    "z": [
+     34.55,
+     35.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt right front 2",
+    "from": "photo",
+    "area": [
+     -29,
+     -15.2,
+     -13.28,
+     -13.1
+    ],
+    "z": [
+     14.25,
+     14.43
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt bay 2",
+    "from": "photo",
+    "area": [
+     -15.46,
+     -2.14,
+     -14.28,
+     -13.1
+    ],
+    "z": [
+     14.25,
+     14.43
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt right back 2",
+    "from": "photo",
+    "area": [
+     -2.2,
+     12.7,
+     -13.28,
+     -13.1
+    ],
+    "z": [
+     14.25,
+     14.43
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt back 2",
+    "from": "photo",
+    "area": [
+     19.9,
+     20.08,
+     -1.55,
+     11.28
+    ],
+    "z": [
+     14.25,
+     14.43
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt left 2",
+    "from": "guess",
+    "area": [
+     -27.1,
+     19.95,
+     11.1,
+     11.28
+    ],
+    "z": [
+     14.25,
+     14.43
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt right front 3",
+    "from": "photo",
+    "area": [
+     -29,
+     -15.2,
+     -13.28,
+     -13.1
+    ],
+    "z": [
+     23.650000000000002,
+     23.830000000000002
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt bay 3",
+    "from": "photo",
+    "area": [
+     -15.46,
+     -2.14,
+     -14.28,
+     -13.1
+    ],
+    "z": [
+     23.650000000000002,
+     23.830000000000002
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt right back 3",
+    "from": "photo",
+    "area": [
+     -2.2,
+     12.7,
+     -13.28,
+     -13.1
+    ],
+    "z": [
+     23.650000000000002,
+     23.830000000000002
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt back 3",
+    "from": "photo",
+    "area": [
+     19.9,
+     20.08,
+     -1.55,
+     11.28
+    ],
+    "z": [
+     23.650000000000002,
+     23.830000000000002
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "belt left 3",
+    "from": "guess",
+    "area": [
+     -27.1,
+     19.95,
+     11.1,
+     11.28
+    ],
+    "z": [
+     23.650000000000002,
+     23.830000000000002
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "back porch base",
+    "from": "photo",
+    "area": [
+     12.6,
+     20,
+     -13.2,
+     -1.5
+    ],
+    "z": [
+     "ground",
+     6.1
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "back porch base wall",
+    "from": "photo",
+    "area": [
+     17.5,
+     20.05,
+     -14.4,
+     -7.9
+    ],
+    "z": [
+     "ground",
+     6.05
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "back porch floor 2",
+    "from": "photo",
+    "area": [
+     12.6,
+     20.1,
+     -13.3,
+     -1.5
+    ],
+    "z": [
+     14.55,
+     15.4
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "back porch floor 3",
+    "from": "photo",
+    "area": [
+     12.6,
+     20.1,
+     -13.3,
+     -1.5
+    ],
+    "z": [
+     23.75,
+     24.6
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "column",
+    "name": "back porch posts 1",
+    "from": "photo",
+    "at": [
+     [
+      19.65,
+      -12.85
+     ],
+     [
+      19.7,
+      -7.6
+     ],
+     [
+      17.8,
+      -12.9
+     ]
+    ],
+    "d": 0.7,
+    "z": [
+     6.08,
+     14.6
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "back porch right rail 1 panel",
+    "from": "photo",
+    "area": [
+     17.8,
+     19.5,
+     -13.05,
+     -12.88
+    ],
+    "z": [
+     6.52,
+     9.399999999999999
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "back porch back rail 1 panel",
+    "from": "photo",
+    "area": [
+     19.68,
+     19.85,
+     -12.7,
+     -1.55
+    ],
+    "z": [
+     6.52,
+     9.399999999999999
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "column",
+    "name": "back porch short posts 1",
+    "from": "photo",
+    "at": [
+     [
+      19.72,
+      -1.8
+     ]
+    ],
+    "d": 0.4,
+    "z": [
+     6.08,
+     9.6
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "window",
+    "name": "back porch window 1",
+    "from": "photo",
+    "wall": "back",
+    "at": 12.7,
+    "box": [
+     -9.0,
+     -6.2,
+     8.8,
+     13.3
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "door",
+    "name": "back porch door 1",
+    "from": "photo",
+    "wall": "right",
+    "at": -1.6,
+    "box": [
+     13.3,
+     15.9,
+     6.1,
+     12.899999999999999
+    ],
+    "glass_from": 0.45
+   },
+   {
+    "type": "column",
+    "name": "back porch posts 2",
+    "from": "photo",
+    "at": [
+     [
+      19.65,
+      -12.85
+     ],
+     [
+      19.7,
+      -7.6
+     ]
+    ],
+    "d": 0.7,
+    "z": [
+     15.38,
+     23.8
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "back porch right rail 2 panel",
+    "from": "photo",
+    "area": [
+     12.65,
+     19.5,
+     -13.05,
+     -12.88
+    ],
+    "z": [
+     15.82,
+     18.7
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "back porch back rail 2 panel",
+    "from": "photo",
+    "area": [
+     19.68,
+     19.85,
+     -12.7,
+     -1.55
+    ],
+    "z": [
+     15.82,
+     18.7
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "column",
+    "name": "back porch short posts 2",
+    "from": "photo",
+    "at": [
+     [
+      19.72,
+      -1.8
+     ],
+     [
+      12.92,
+      -12.95
+     ]
+    ],
+    "d": 0.4,
+    "z": [
+     15.38,
+     18.9
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "window",
+    "name": "back porch window 2",
+    "from": "photo",
+    "wall": "back",
+    "at": 12.7,
+    "box": [
+     -9.0,
+     -6.2,
+     18.1,
+     22.6
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "door",
+    "name": "back porch door 2",
+    "from": "photo",
+    "wall": "right",
+    "at": -1.6,
+    "box": [
+     13.3,
+     15.9,
+     15.4,
+     22.2
+    ],
+    "glass_from": 0.45
+   },
+   {
+    "type": "column",
+    "name": "back porch posts 3",
+    "from": "photo",
+    "at": [
+     [
+      19.65,
+      -12.85
+     ],
+     [
+      19.7,
+      -7.6
+     ]
+    ],
+    "d": 0.7,
+    "z": [
+     24.580000000000002,
+     31.7
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "back porch right rail 3 panel",
+    "from": "photo",
+    "area": [
+     12.65,
+     19.5,
+     -13.05,
+     -12.88
+    ],
+    "z": [
+     25.020000000000003,
+     27.900000000000002
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "back porch back rail 3 panel",
+    "from": "photo",
+    "area": [
+     19.68,
+     19.85,
+     -12.7,
+     -1.55
+    ],
+    "z": [
+     25.020000000000003,
+     27.900000000000002
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "column",
+    "name": "back porch short posts 3",
+    "from": "photo",
+    "at": [
+     [
+      19.72,
+      -1.8
+     ],
+     [
+      12.92,
+      -12.95
+     ]
+    ],
+    "d": 0.4,
+    "z": [
+     24.580000000000002,
+     28.1
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "window",
+    "name": "back porch window 3",
+    "from": "photo",
+    "wall": "back",
+    "at": 12.7,
+    "box": [
+     -9.0,
+     -6.2,
+     27.3,
+     31.8
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "door",
+    "name": "back porch door 3",
+    "from": "photo",
+    "wall": "right",
+    "at": -1.6,
+    "box": [
+     13.3,
+     15.9,
+     24.6,
+     31.400000000000002
+    ],
+    "glass_from": 0.45
+   },
+   {
+    "type": "steps",
+    "name": "back porch steps",
+    "from": "laser",
+    "wall": "right",
+    "at": -13.2,
+    "z": 6.1,
+    "span": [
+     12.0,
+     17.5
+    ],
+    "count": 8,
+    "run": 0.95,
+    "material": "concrete"
+   },
+   {
+    "type": "coping",
+    "name": "steps handrail left",
+    "from": "photo",
+    "area": [
+     12.08,
+     12.22,
+     -20,
+     -13.3
+    ],
+    "top": {
+     "planes": [
+      [
+       0,
+       0.715,
+       18.25
+      ]
+     ]
+    },
+    "thick": 0.14,
+    "material": "metal"
+   },
+   {
+    "type": "column",
+    "name": "handrail posts left",
+    "from": "photo",
+    "at": [
+     [
+      12.15,
+      -13.4
+     ]
+    ],
+    "d": 0.13,
+    "z": [
+     6.05,
+     8.6
+    ],
+    "material": "metal"
+   },
+   {
+    "type": "column",
+    "name": "handrail foot left",
+    "from": "photo",
+    "at": [
+     [
+      12.15,
+      -19.9
+     ]
+    ],
+    "d": 0.13,
+    "z": [
+     0.5,
+     3.95
+    ],
+    "material": "metal"
+   },
+   {
+    "type": "coping",
+    "name": "steps handrail right",
+    "from": "photo",
+    "area": [
+     17.28,
+     17.42,
+     -20,
+     -13.3
+    ],
+    "top": {
+     "planes": [
+      [
+       0,
+       0.715,
+       18.25
+      ]
+     ]
+    },
+    "thick": 0.14,
+    "material": "metal"
+   },
+   {
+    "type": "column",
+    "name": "handrail posts right",
+    "from": "photo",
+    "at": [
+     [
+      17.35,
+      -13.4
+     ]
+    ],
+    "d": 0.13,
+    "z": [
+     6.05,
+     8.6
+    ],
+    "material": "metal"
+   },
+   {
+    "type": "column",
+    "name": "handrail foot right",
+    "from": "photo",
+    "at": [
+     [
+      17.35,
+      -19.9
+     ]
+    ],
+    "d": 0.13,
+    "z": [
+     0.5,
+     3.95
+    ],
+    "material": "metal"
+   },
+   {
+    "type": "block",
+    "name": "front porch base",
+    "from": "photo",
+    "area": [
+     [
+      -36,
+      -13.2
+     ],
+     [
+      -36,
+      3.4
+     ],
+     [
+      -34.5,
+      3.4
+     ],
+     [
+      -34.5,
+      11.2
+     ],
+     [
+      -28.9,
+      11.2
+     ],
+     [
+      -28.9,
+      -13.2
+     ]
+    ],
+    "z": [
+     "ground",
+     6.1
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "front porch cheek",
+    "from": "guess",
+    "area": [
+     -36,
+     -34.4,
+     10.75,
+     11.25
+    ],
+    "z": [
+     "ground",
+     6.1
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "steps",
+    "name": "front steps",
+    "from": "laser",
+    "wall": "front",
+    "at": -34.5,
+    "z": 6.1,
+    "span": [
+     3.4,
+     10.8
+    ],
+    "count": 6,
+    "run": 0.95,
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "front porch floor 2",
+    "from": "photo",
+    "area": [
+     -36.05,
+     -28.9,
+     -13.25,
+     11.25
+    ],
+    "z": [
+     14.5,
+     15.4
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "front porch cornice 2",
+    "from": "photo",
+    "area": [
+     -36.95,
+     -28.3,
+     -14.1,
+     12.1
+    ],
+    "z": [
+     14.8,
+     15.15
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "front porch floor 3",
+    "from": "photo",
+    "area": [
+     -36.05,
+     -28.9,
+     -13.25,
+     11.25
+    ],
+    "z": [
+     23.700000000000003,
+     24.6
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "front porch cornice 3",
+    "from": "photo",
+    "area": [
+     -36.95,
+     -28.3,
+     -14.1,
+     12.1
+    ],
+    "z": [
+     24.0,
+     24.35
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "column",
+    "name": "front porch posts 1",
+    "from": "photo",
+    "at": [
+     [
+      -35.6,
+      -12.85
+     ],
+     [
+      -35.6,
+      3.0
+     ],
+     [
+      -35.6,
+      10.95
+     ]
+    ],
+    "d": 0.7,
+    "z": [
+     6.08,
+     14.55
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "front porch right rail 1 panel",
+    "from": "photo",
+    "area": [
+     -35.4,
+     -28.95,
+     -13.05,
+     -12.88
+    ],
+    "z": [
+     6.52,
+     9.399999999999999
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "front porch front rail 1 panel",
+    "from": "guess",
+    "area": [
+     -35.75,
+     -35.58,
+     -12.7,
+     3.0
+    ],
+    "z": [
+     6.52,
+     9.399999999999999
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "front porch left rail 1 panel",
+    "from": "guess",
+    "area": [
+     -34.4,
+     -28.95,
+     10.88,
+     11.05
+    ],
+    "z": [
+     6.52,
+     9.399999999999999
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "column",
+    "name": "front porch posts 2",
+    "from": "photo",
+    "at": [
+     [
+      -35.6,
+      -12.85
+     ],
+     [
+      -35.6,
+      3.0
+     ],
+     [
+      -35.6,
+      10.95
+     ]
+    ],
+    "d": 0.7,
+    "z": [
+     15.38,
+     23.75
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "front porch right rail 2 panel",
+    "from": "photo",
+    "area": [
+     -35.4,
+     -28.95,
+     -13.05,
+     -12.88
+    ],
+    "z": [
+     15.82,
+     18.7
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "front porch front rail 2 panel",
+    "from": "guess",
+    "area": [
+     -35.75,
+     -35.58,
+     -12.7,
+     10.8
+    ],
+    "z": [
+     15.82,
+     18.7
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "front porch left rail 2 panel",
+    "from": "guess",
+    "area": [
+     -35.4,
+     -28.95,
+     10.88,
+     11.05
+    ],
+    "z": [
+     15.82,
+     18.7
+    ],
+    "material": "trim",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "column",
+    "name": "front porch posts 3",
+    "from": "photo",
+    "at": [
+     [
+      -35.6,
+      -12.85
+     ],
+     [
+      -35.6,
+      3.0
+     ],
+     [
+      -35.6,
+      10.95
+     ]
+    ],
+    "d": 0.7,
+    "z": [
+     24.580000000000002,
+     31.7
+    ],
+    "square": true,
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "front porch right rail 3 panel",
+    "from": "photo",
+    "area": [
+     -35.4,
+     -28.95,
+     -13.05,
+     -12.88
+    ],
+    "z": [
+     25.020000000000003,
+     27.900000000000002
+    ],
+    "material": "wood",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "front porch front rail 3 panel",
+    "from": "guess",
+    "area": [
+     -35.75,
+     -35.58,
+     -12.7,
+     10.8
+    ],
+    "z": [
+     25.020000000000003,
+     27.900000000000002
+    ],
+    "material": "wood",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "block",
+    "name": "front porch left rail 3 panel",
+    "from": "guess",
+    "area": [
+     -35.4,
+     -28.95,
+     10.88,
+     11.05
+    ],
+    "z": [
+     25.020000000000003,
+     27.900000000000002
+    ],
+    "material": "wood",
+    "cap": {
+     "h": 0.12,
+     "out": 0.1,
+     "material": "trim"
+    }
+   },
+   {
+    "type": "mass",
+    "name": "garage",
+    "from": "laser",
+    "area": [
+     [
+      19.9,
+      -8
+     ],
+     [
+      21.65,
+      -8
+     ],
+     [
+      21.65,
+      -7.3
+     ],
+     [
+      37.7,
+      -7.3
+     ],
+     [
+      37.7,
+      -8
+     ],
+     [
+      39,
+      -8
+     ],
+     [
+      39,
+      17.5
+     ],
+     [
+      19.9,
+      17.5
+     ]
+    ],
+    "top": 11.4,
+    "overhang": 0,
+    "material": "concrete",
+    "roof": "roof",
+    "thick": 0.2
+   },
+   {
+    "type": "block",
+    "name": "garage cap right",
+    "from": "photo",
+    "area": [
+     20,
+     39.12,
+     -8.12,
+     -7.7
+    ],
+    "z": [
+     10.6,
+     11.55
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "garage cap back",
+    "from": "photo",
+    "area": [
+     38.7,
+     39.12,
+     -7.75,
+     17.62
+    ],
+    "z": [
+     10.6,
+     11.5
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "garage cap left",
+    "from": "guess",
+    "area": [
+     20,
+     38.75,
+     17.2,
+     17.62
+    ],
+    "z": [
+     10.6,
+     11.5
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "garage cap house side",
+    "from": "guess",
+    "area": [
+     20,
+     20.4,
+     11.3,
+     17.25
+    ],
+    "z": [
+     11.3,
+     11.5
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "garage band upper",
+    "from": "photo",
+    "area": [
+     21.3,
+     37.7,
+     -8.1,
+     -7.9
+    ],
+    "z": [
+     9.55,
+     9.7
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "garage band lower",
+    "from": "photo",
+    "area": [
+     21.3,
+     37.7,
+     -8.1,
+     -7.9
+    ],
+    "z": [
+     8.4,
+     8.55
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "windows",
+    "name": "left triple window 1",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     -15.4,
+     -13.2,
+     -11.0
+    ],
+    "width": 1.95,
+    "z": [
+     8.8,
+     13.399999999999999
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "windows",
+    "name": "left small window 1",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     -3.7,
+     15.1
+    ],
+    "width": 2.3,
+    "z": [
+     10.1,
+     13.399999999999999
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "windows",
+    "name": "left kitchen window 1",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     4.0,
+     6.9
+    ],
+    "width": 2.6,
+    "z": [
+     10.1,
+     13.399999999999999
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay middle window 1",
+    "from": "guess",
+    "wall": "front",
+    "at": -32,
+    "box": [
+     -8.8,
+     -5.8,
+     8.399999999999999,
+     13.399999999999999
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay left window 1",
+    "from": "guess",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -30.5,
+     -3.8,
+     -45.0
+    ],
+    "box": [
+     -1.2,
+     1.2,
+     8.399999999999999,
+     13.399999999999999
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay right window 1",
+    "from": "guess",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -30.5,
+     -10.8,
+     -315.0
+    ],
+    "box": [
+     -1.2,
+     1.2,
+     8.399999999999999,
+     13.399999999999999
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "door",
+    "name": "front unit door 1",
+    "from": "guess",
+    "wall": "front",
+    "at": -29,
+    "box": [
+     2.5,
+     5.5,
+     6.1,
+     13.0
+    ],
+    "glass_from": 0.4
+   },
+   {
+    "type": "door",
+    "name": "front hall door 1",
+    "from": "guess",
+    "wall": "front",
+    "at": -29,
+    "box": [
+     6.699999999999999,
+     9.7,
+     6.1,
+     13.0
+    ],
+    "glass_from": 0.4
+   },
+   {
+    "type": "windows",
+    "name": "left triple window 2",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     -15.4,
+     -13.2,
+     -11.0
+    ],
+    "width": 1.95,
+    "z": [
+     18.1,
+     22.7
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "windows",
+    "name": "left small window 2",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     -3.7,
+     15.1
+    ],
+    "width": 2.3,
+    "z": [
+     19.4,
+     22.7
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "windows",
+    "name": "left kitchen window 2",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     4.0,
+     6.9
+    ],
+    "width": 2.6,
+    "z": [
+     19.4,
+     22.7
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay middle window 2",
+    "from": "guess",
+    "wall": "front",
+    "at": -32,
+    "box": [
+     -8.8,
+     -5.8,
+     17.7,
+     22.7
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay left window 2",
+    "from": "guess",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -30.5,
+     -3.8,
+     -45.0
+    ],
+    "box": [
+     -1.2,
+     1.2,
+     17.7,
+     22.7
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay right window 2",
+    "from": "guess",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -30.5,
+     -10.8,
+     -315.0
+    ],
+    "box": [
+     -1.2,
+     1.2,
+     17.7,
+     22.7
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "door",
+    "name": "front porch door 2",
+    "from": "guess",
+    "wall": "front",
+    "at": -29,
+    "box": [
+     1.0,
+     4.0,
+     15.4,
+     22.3
+    ],
+    "glass_from": 0.4
+   },
+   {
+    "type": "windows",
+    "name": "left triple window 3",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     -15.4,
+     -13.2,
+     -11.0
+    ],
+    "width": 1.95,
+    "z": [
+     27.3,
+     31.900000000000002
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "windows",
+    "name": "left small window 3",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     -3.7,
+     15.1
+    ],
+    "width": 2.3,
+    "z": [
+     28.6,
+     31.900000000000002
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "windows",
+    "name": "left kitchen window 3",
+    "from": "laser",
+    "wall": "left",
+    "at": 11.2,
+    "centers": [
+     4.0,
+     6.9
+    ],
+    "width": 2.6,
+    "z": [
+     28.6,
+     31.900000000000002
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay middle window 3",
+    "from": "guess",
+    "wall": "front",
+    "at": -32,
+    "box": [
+     -8.8,
+     -5.8,
+     26.900000000000002,
+     31.900000000000002
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay left window 3",
+    "from": "guess",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -30.5,
+     -3.8,
+     -45.0
+    ],
+    "box": [
+     -1.2,
+     1.2,
+     26.900000000000002,
+     31.900000000000002
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "window",
+    "name": "front bay right window 3",
+    "from": "guess",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -30.5,
+     -10.8,
+     -315.0
+    ],
+    "box": [
+     -1.2,
+     1.2,
+     26.900000000000002,
+     31.900000000000002
+    ],
+    "trim": "casing"
+   },
+   {
+    "type": "door",
+    "name": "front porch door 3",
+    "from": "guess",
+    "wall": "front",
+    "at": -29,
+    "box": [
+     1.0,
+     4.0,
+     24.6,
+     31.5
+    ],
+    "glass_from": 0.4
+   },
+   {
+    "type": "window",
+    "name": "basement window right",
+    "from": "photo",
+    "wall": "right",
+    "at": -13.2,
+    "box": [
+     2.2,
+     4.8,
+     3.7,
+     4.8
+    ],
+    "trim": "none"
+   },
+   {
+    "type": "fence",
+    "name": "yard wall",
+    "from": "photo",
+    "style": "wall",
+    "line": [
+     [
+      -37.3,
+      -24.8
+     ],
+     [
+      11.9,
+      -24.8
+     ]
+    ],
+    "z": [
+     "ground",
+     [
+      2.0,
+      1.15
+     ]
+    ],
+    "thick": 0.8,
+    "material": "brick",
+    "cap": {
+     "h": 0.15,
+     "out": 0.08,
+     "material": "stone"
+    }
+   },
+   {
+    "type": "fence",
+    "name": "yard wall return",
+    "from": "photo",
+    "style": "wall",
+    "line": [
+     [
+      11.6,
+      -24.45
+     ],
+     [
+      11.6,
+      -22.6
+     ]
+    ],
+    "z": [
+     "ground",
+     1.12
+    ],
+    "thick": 0.6,
+    "material": "brick"
+   },
+   {
+    "type": "fence",
+    "name": "yard iron",
+    "from": "photo",
+    "style": "iron",
+    "line": [
+     [
+      -37.2,
+      -24.8
+     ],
+     [
+      11.6,
+      -24.8
+     ]
+    ],
+    "z": [
+     [
+      2.1,
+      1.25
+     ],
+     [
+      4.9,
+      4.4
+     ]
+    ]
+   },
+   {
+    "type": "fence",
+    "name": "yard iron return",
+    "from": "photo",
+    "style": "iron",
+    "line": [
+     [
+      11.6,
+      -24.7
+     ],
+     [
+      11.6,
+      -22.6
+     ]
+    ],
+    "z": [
+     1.1,
+     4.4
+    ]
+   },
+   {
+    "type": "fence",
+    "name": "yard gate",
+    "from": "photo",
+    "style": "iron",
+    "line": [
+     [
+      11.6,
+      -22.5
+     ],
+     [
+      11.6,
+      -20.4
+     ]
+    ],
+    "z": [
+     1.4,
+     4.4
+    ]
+   },
+   {
+    "type": "fence",
+    "name": "yard iron by steps",
+    "from": "photo",
+    "style": "iron",
+    "line": [
+     [
+      11.6,
+      -20.2
+     ],
+     [
+      11.6,
+      -14.1
+     ]
+    ],
+    "z": [
+     "ground",
+     [
+      4.5,
+      5.0
+     ]
+    ]
+   },
+   {
+    "type": "block",
+    "name": "yard pier white",
+    "from": "photo",
+    "area": [
+     11.6,
+     12.2,
+     -20.35,
+     -19.5
+    ],
+    "z": [
+     "ground",
+     1.25
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "yard step upper",
+    "from": "photo",
+    "area": [
+     11.95,
+     16.9,
+     -23.7,
+     -19.6
+    ],
+    "z": [
+     "ground",
+     0.95
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "block",
+    "name": "yard step lower",
+    "from": "photo",
+    "area": [
+     11.95,
+     18.4,
+     -24.9,
+     -19.6
+    ],
+    "z": [
+     "ground",
+     0.35
+    ],
+    "material": "concrete"
+   },
+   {
+    "type": "mass",
+    "name": "garage lintel",
+    "from": "photo",
+    "area": [
+     21.599999999999998,
+     37.75,
+     -8,
+     -7.25
+    ],
+    "base": 7.78,
+    "top": 11.4,
+    "overhang": 0,
+    "material": "concrete",
+    "roof": "roof",
+    "thick": 0.2
+   },
+   {
+    "type": "block",
+    "name": "garage door",
+    "from": "photo",
+    "area": [
+     21.65,
+     37.7,
+     -7.36,
+     -7.2
+    ],
+    "z": [
+     -0.9,
+     7.8
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-1",
+    "from": "photo",
+    "area": [
+     21.77,
+     23.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-1",
+    "from": "photo",
+    "area": [
+     21.84,
+     23.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-2",
+    "from": "photo",
+    "area": [
+     23.78,
+     25.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-2",
+    "from": "photo",
+    "area": [
+     23.85,
+     25.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-3",
+    "from": "photo",
+    "area": [
+     25.78,
+     27.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-3",
+    "from": "photo",
+    "area": [
+     25.85,
+     27.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-4",
+    "from": "photo",
+    "area": [
+     27.79,
+     29.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-4",
+    "from": "photo",
+    "area": [
+     27.86,
+     29.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-5",
+    "from": "photo",
+    "area": [
+     29.8,
+     31.56,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-5",
+    "from": "photo",
+    "area": [
+     29.87,
+     31.49,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-6",
+    "from": "photo",
+    "area": [
+     31.8,
+     33.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-6",
+    "from": "photo",
+    "area": [
+     31.87,
+     33.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-7",
+    "from": "photo",
+    "area": [
+     33.81,
+     35.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-7",
+    "from": "photo",
+    "area": [
+     33.88,
+     35.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 1-8",
+    "from": "photo",
+    "area": [
+     35.81,
+     37.58,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     6.18,
+     7.26
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 1-8",
+    "from": "photo",
+    "area": [
+     35.88,
+     37.51,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     6.25,
+     7.19
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-1",
+    "from": "photo",
+    "area": [
+     21.77,
+     23.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-1",
+    "from": "photo",
+    "area": [
+     21.84,
+     23.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-2",
+    "from": "photo",
+    "area": [
+     23.78,
+     25.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-2",
+    "from": "photo",
+    "area": [
+     23.85,
+     25.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-3",
+    "from": "photo",
+    "area": [
+     25.78,
+     27.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-3",
+    "from": "photo",
+    "area": [
+     25.85,
+     27.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-4",
+    "from": "photo",
+    "area": [
+     27.79,
+     29.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-4",
+    "from": "photo",
+    "area": [
+     27.86,
+     29.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-5",
+    "from": "photo",
+    "area": [
+     29.8,
+     31.56,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-5",
+    "from": "photo",
+    "area": [
+     29.87,
+     31.49,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-6",
+    "from": "photo",
+    "area": [
+     31.8,
+     33.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-6",
+    "from": "photo",
+    "area": [
+     31.87,
+     33.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-7",
+    "from": "photo",
+    "area": [
+     33.81,
+     35.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-7",
+    "from": "photo",
+    "area": [
+     33.88,
+     35.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 2-8",
+    "from": "photo",
+    "area": [
+     35.81,
+     37.58,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     4.79,
+     5.76
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 2-8",
+    "from": "photo",
+    "area": [
+     35.88,
+     37.51,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     4.86,
+     5.69
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-1",
+    "from": "photo",
+    "area": [
+     21.77,
+     23.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-1",
+    "from": "photo",
+    "area": [
+     21.84,
+     23.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-2",
+    "from": "photo",
+    "area": [
+     23.78,
+     25.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-2",
+    "from": "photo",
+    "area": [
+     23.85,
+     25.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-3",
+    "from": "photo",
+    "area": [
+     25.78,
+     27.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-3",
+    "from": "photo",
+    "area": [
+     25.85,
+     27.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-4",
+    "from": "photo",
+    "area": [
+     27.79,
+     29.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-4",
+    "from": "photo",
+    "area": [
+     27.86,
+     29.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-5",
+    "from": "photo",
+    "area": [
+     29.8,
+     31.56,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-5",
+    "from": "photo",
+    "area": [
+     29.87,
+     31.49,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-6",
+    "from": "photo",
+    "area": [
+     31.8,
+     33.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-6",
+    "from": "photo",
+    "area": [
+     31.87,
+     33.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-7",
+    "from": "photo",
+    "area": [
+     33.81,
+     35.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-7",
+    "from": "photo",
+    "area": [
+     33.88,
+     35.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 3-8",
+    "from": "photo",
+    "area": [
+     35.81,
+     37.58,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     3.27,
+     4.28
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 3-8",
+    "from": "photo",
+    "area": [
+     35.88,
+     37.51,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     3.34,
+     4.21
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-1",
+    "from": "photo",
+    "area": [
+     21.77,
+     23.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-1",
+    "from": "photo",
+    "area": [
+     21.84,
+     23.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-2",
+    "from": "photo",
+    "area": [
+     23.78,
+     25.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-2",
+    "from": "photo",
+    "area": [
+     23.85,
+     25.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-3",
+    "from": "photo",
+    "area": [
+     25.78,
+     27.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-3",
+    "from": "photo",
+    "area": [
+     25.85,
+     27.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-4",
+    "from": "photo",
+    "area": [
+     27.79,
+     29.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-4",
+    "from": "photo",
+    "area": [
+     27.86,
+     29.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-5",
+    "from": "photo",
+    "area": [
+     29.8,
+     31.56,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-5",
+    "from": "photo",
+    "area": [
+     29.87,
+     31.49,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-6",
+    "from": "photo",
+    "area": [
+     31.8,
+     33.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-6",
+    "from": "photo",
+    "area": [
+     31.87,
+     33.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-7",
+    "from": "photo",
+    "area": [
+     33.81,
+     35.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-7",
+    "from": "photo",
+    "area": [
+     33.88,
+     35.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 4-8",
+    "from": "photo",
+    "area": [
+     35.81,
+     37.58,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     1.86,
+     2.81
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 4-8",
+    "from": "photo",
+    "area": [
+     35.88,
+     37.51,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     1.93,
+     2.74
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-1",
+    "from": "photo",
+    "area": [
+     21.77,
+     23.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-1",
+    "from": "photo",
+    "area": [
+     21.84,
+     23.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-2",
+    "from": "photo",
+    "area": [
+     23.78,
+     25.54,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-2",
+    "from": "photo",
+    "area": [
+     23.85,
+     25.47,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-3",
+    "from": "photo",
+    "area": [
+     25.78,
+     27.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-3",
+    "from": "photo",
+    "area": [
+     25.85,
+     27.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-4",
+    "from": "photo",
+    "area": [
+     27.79,
+     29.55,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-4",
+    "from": "photo",
+    "area": [
+     27.86,
+     29.48,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-5",
+    "from": "photo",
+    "area": [
+     29.8,
+     31.56,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-5",
+    "from": "photo",
+    "area": [
+     29.87,
+     31.49,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-6",
+    "from": "photo",
+    "area": [
+     31.8,
+     33.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-6",
+    "from": "photo",
+    "area": [
+     31.87,
+     33.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-7",
+    "from": "photo",
+    "area": [
+     33.81,
+     35.57,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-7",
+    "from": "photo",
+    "area": [
+     33.88,
+     35.5,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage groove 5-8",
+    "from": "photo",
+    "area": [
+     35.81,
+     37.58,
+     -7.39,
+     -7.3
+    ],
+    "z": [
+     0.27,
+     1.31
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "block",
+    "name": "garage panel 5-8",
+    "from": "photo",
+    "area": [
+     35.88,
+     37.51,
+     -7.43,
+     -7.3
+    ],
+    "z": [
+     0.34,
+     1.24
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 3 1",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     499,
+     410,
+     508,
+     465
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 3 2",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     512,
+     402,
+     526,
+     455
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 3 3",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     529,
+     390,
+     541,
+     443
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 2 1",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     493,
+     533,
+     500,
+     588
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 2 2",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     505,
+     524,
+     519,
+     580
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 2 3",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     524,
+     519,
+     534,
+     570
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 1 1",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     484,
+     656,
+     492,
+     718
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 1 2",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     497,
+     652,
+     509,
+     716
+    ]
+   },
+   {
+    "type": "window",
+    "name": "side bay window floor 1 3",
+    "from": "photo",
+    "trim": "casing",
+    "wall": "right",
+    "at": -14.2,
+    "px": [
+     "photo-0",
+     514,
+     648,
+     524,
+     711
+    ]
+   }
+  ],
+  "colors": {
+   "wood": "#d9cac0",
+   "trim": "#e3e6ea",
+   "frame": "#eceef0",
+   "door": "#5b4a40",
+   "roof": "#8b8d8f",
+   "concrete": "#dfe2e5",
+   "brick": "#7d5145",
+   "stone": "#a99b88",
+   "metal": "#39433f",
+   "trim on belt*": "#9a8b82",
+   "trim on garage door": "#e4e6e8",
+   "trim on garage panel*": "#e4e6e8",
+   "trim on garage groove*": "#a9adb1"
+  },
+  "openings": [
+   {
+    "on": "right A",
+    "px": [
+     [
+      592,
+      362,
+      605,
+      418
+     ],
+     [
+      614,
+      345,
+      628,
+      408
+     ],
+     [
+      586,
+      497,
+      600,
+      557
+     ],
+     [
+      607,
+      487,
+      623,
+      550
+     ],
+     [
+      578,
+      641,
+      592,
+      709
+     ],
+     [
+      599,
+      637,
+      615,
+      704
+     ]
+    ],
+    "door": []
+   },
+   {
+    "on": "right A",
+    "px": [
+     [
+      470,
+      452,
+      487,
+      455
+     ],
+     [
+      460,
+      553,
+      475,
+      565
+     ],
+     [
+      454,
+      667,
+      469,
+      684
+     ]
+    ],
+    "style": "casement",
+    "trim": "none",
+    "door": []
+   }
+  ],
+  "paint": [
+   {
+    "on": "A",
+    "z": [
+     -5,
+     5.4
+    ],
+    "color": "#9b9184"
+   }
+  ],
+  "blank": [
+   "front A",
+   "back A",
+   "left A",
+   "right A",
+   "front B",
+   "back B",
+   "left B",
+   "right B",
+   "front bay 1",
+   "back bay 1",
+   "left bay 1",
+   "right bay 1",
+   "front roof band",
+   "back roof band",
+   "left roof band",
+   "right roof band",
+   "front side bay",
+   "back side bay",
+   "left side bay",
+   "right side bay",
+   "front front bay",
+   "back front bay",
+   "left front bay",
+   "right front bay",
+   "front cornice right upper",
+   "back cornice right upper",
+   "left cornice right upper",
+   "right cornice right upper",
+   "front cornice back upper",
+   "back cornice back upper",
+   "left cornice back upper",
+   "right cornice back upper",
+   "front cornice front upper",
+   "back cornice front upper",
+   "left cornice front upper",
+   "right cornice front upper",
+   "front cornice left upper",
+   "back cornice left upper",
+   "left cornice left upper",
+   "right cornice left upper",
+   "front cornice right lower",
+   "back cornice right lower",
+   "left cornice right lower",
+   "right cornice right lower",
+   "front cornice back lower",
+   "back cornice back lower",
+   "left cornice back lower",
+   "right cornice back lower",
+   "front cornice front lower",
+   "back cornice front lower",
+   "left cornice front lower",
+   "right cornice front lower",
+   "front cornice left lower",
+   "back cornice left lower",
+   "left cornice left lower",
+   "right cornice left lower",
+   "front roof edge left",
+   "back roof edge left",
+   "left roof edge left",
+   "right roof edge left",
+   "front roof edge back",
+   "back roof edge back",
+   "left roof edge back",
+   "right roof edge back",
+   "front belt right front 2",
+   "back belt right front 2",
+   "left belt right front 2",
+   "right belt right front 2",
+   "front belt bay 2",
+   "back belt bay 2",
+   "left belt bay 2",
+   "right belt bay 2",
+   "front belt right back 2",
+   "back belt right back 2",
+   "left belt right back 2",
+   "right belt right back 2",
+   "front belt back 2",
+   "back belt back 2",
+   "left belt back 2",
+   "right belt back 2",
+   "front belt left 2",
+   "back belt left 2",
+   "left belt left 2",
+   "right belt left 2",
+   "front belt right front 3",
+   "back belt right front 3",
+   "left belt right front 3",
+   "right belt right front 3",
+   "front belt bay 3",
+   "back belt bay 3",
+   "left belt bay 3",
+   "right belt bay 3",
+   "front belt right back 3",
+   "back belt right back 3",
+   "left belt right back 3",
+   "right belt right back 3",
+   "front belt back 3",
+   "back belt back 3",
+   "left belt back 3",
+   "right belt back 3",
+   "front belt left 3",
+   "back belt left 3",
+   "left belt left 3",
+   "right belt left 3",
+   "front back porch base",
+   "back back porch base",
+   "left back porch base",
+   "right back porch base",
+   "front back porch base wall",
+   "back back porch base wall",
+   "left back porch base wall",
+   "right back porch base wall",
+   "front back porch floor 2",
+   "back back porch floor 2",
+   "left back porch floor 2",
+   "right back porch floor 2",
+   "front back porch floor 3",
+   "back back porch floor 3",
+   "left back porch floor 3",
+   "right back porch floor 3",
+   "front back porch posts 1",
+   "back back porch posts 1",
+   "left back porch posts 1",
+   "right back porch posts 1",
+   "front back porch right rail 1 panel",
+   "back back porch right rail 1 panel",
+   "left back porch right rail 1 panel",
+   "right back porch right rail 1 panel",
+   "front back porch back rail 1 panel",
+   "back back porch back rail 1 panel",
+   "left back porch back rail 1 panel",
+   "right back porch back rail 1 panel",
+   "front back porch short posts 1",
+   "back back porch short posts 1",
+   "left back porch short posts 1",
+   "right back porch short posts 1",
+   "front back porch window 1",
+   "back back porch window 1",
+   "left back porch window 1",
+   "right back porch window 1",
+   "front back porch door 1",
+   "back back porch door 1",
+   "left back porch door 1",
+   "right back porch door 1",
+   "front back porch posts 2",
+   "back back porch posts 2",
+   "left back porch posts 2",
+   "right back porch posts 2",
+   "front back porch right rail 2 panel",
+   "back back porch right rail 2 panel",
+   "left back porch right rail 2 panel",
+   "right back porch right rail 2 panel",
+   "front back porch back rail 2 panel",
+   "back back porch back rail 2 panel",
+   "left back porch back rail 2 panel",
+   "right back porch back rail 2 panel",
+   "front back porch short posts 2",
+   "back back porch short posts 2",
+   "left back porch short posts 2",
+   "right back porch short posts 2",
+   "front back porch window 2",
+   "back back porch window 2",
+   "left back porch window 2",
+   "right back porch window 2",
+   "front back porch door 2",
+   "back back porch door 2",
+   "left back porch door 2",
+   "right back porch door 2",
+   "front back porch posts 3",
+   "back back porch posts 3",
+   "left back porch posts 3",
+   "right back porch posts 3",
+   "front back porch right rail 3 panel",
+   "back back porch right rail 3 panel",
+   "left back porch right rail 3 panel",
+   "right back porch right rail 3 panel",
+   "front back porch back rail 3 panel",
+   "back back porch back rail 3 panel",
+   "left back porch back rail 3 panel",
+   "right back porch back rail 3 panel",
+   "front back porch short posts 3",
+   "back back porch short posts 3",
+   "left back porch short posts 3",
+   "right back porch short posts 3",
+   "front back porch window 3",
+   "back back porch window 3",
+   "left back porch window 3",
+   "right back porch window 3",
+   "front back porch door 3",
+   "back back porch door 3",
+   "left back porch door 3",
+   "right back porch door 3",
+   "front back porch steps",
+   "back back porch steps",
+   "left back porch steps",
+   "right back porch steps",
+   "front steps handrail left",
+   "back steps handrail left",
+   "left steps handrail left",
+   "right steps handrail left",
+   "front handrail posts left",
+   "back handrail posts left",
+   "left handrail posts left",
+   "right handrail posts left",
+   "front handrail foot left",
+   "back handrail foot left",
+   "left handrail foot left",
+   "right handrail foot left",
+   "front steps handrail right",
+   "back steps handrail right",
+   "left steps handrail right",
+   "right steps handrail right",
+   "front handrail posts right",
+   "back handrail posts right",
+   "left handrail posts right",
+   "right handrail posts right",
+   "front handrail foot right",
+   "back handrail foot right",
+   "left handrail foot right",
+   "right handrail foot right",
+   "front front porch base",
+   "back front porch base",
+   "left front porch base",
+   "right front porch base",
+   "front front porch cheek",
+   "back front porch cheek",
+   "left front porch cheek",
+   "right front porch cheek",
+   "front front steps",
+   "back front steps",
+   "left front steps",
+   "right front steps",
+   "front front porch floor 2",
+   "back front porch floor 2",
+   "left front porch floor 2",
+   "right front porch floor 2",
+   "front front porch cornice 2",
+   "back front porch cornice 2",
+   "left front porch cornice 2",
+   "right front porch cornice 2",
+   "front front porch floor 3",
+   "back front porch floor 3",
+   "left front porch floor 3",
+   "right front porch floor 3",
+   "front front porch cornice 3",
+   "back front porch cornice 3",
+   "left front porch cornice 3",
+   "right front porch cornice 3",
+   "front front porch posts 1",
+   "back front porch posts 1",
+   "left front porch posts 1",
+   "right front porch posts 1",
+   "front front porch right rail 1 panel",
+   "back front porch right rail 1 panel",
+   "left front porch right rail 1 panel",
+   "right front porch right rail 1 panel",
+   "front front porch front rail 1 panel",
+   "back front porch front rail 1 panel",
+   "left front porch front rail 1 panel",
+   "right front porch front rail 1 panel",
+   "front front porch left rail 1 panel",
+   "back front porch left rail 1 panel",
+   "left front porch left rail 1 panel",
+   "right front porch left rail 1 panel",
+   "front front porch posts 2",
+   "back front porch posts 2",
+   "left front porch posts 2",
+   "right front porch posts 2",
+   "front front porch right rail 2 panel",
+   "back front porch right rail 2 panel",
+   "left front porch right rail 2 panel",
+   "right front porch right rail 2 panel",
+   "front front porch front rail 2 panel",
+   "back front porch front rail 2 panel",
+   "left front porch front rail 2 panel",
+   "right front porch front rail 2 panel",
+   "front front porch left rail 2 panel",
+   "back front porch left rail 2 panel",
+   "left front porch left rail 2 panel",
+   "right front porch left rail 2 panel",
+   "front front porch posts 3",
+   "back front porch posts 3",
+   "left front porch posts 3",
+   "right front porch posts 3",
+   "front front porch right rail 3 panel",
+   "back front porch right rail 3 panel",
+   "left front porch right rail 3 panel",
+   "right front porch right rail 3 panel",
+   "front front porch front rail 3 panel",
+   "back front porch front rail 3 panel",
+   "left front porch front rail 3 panel",
+   "right front porch front rail 3 panel",
+   "front front porch left rail 3 panel",
+   "back front porch left rail 3 panel",
+   "left front porch left rail 3 panel",
+   "right front porch left rail 3 panel",
+   "front garage",
+   "back garage",
+   "left garage",
+   "right garage",
+   "front garage cap right",
+   "back garage cap right",
+   "left garage cap right",
+   "right garage cap right",
+   "front garage cap back",
+   "back garage cap back",
+   "left garage cap back",
+   "right garage cap back",
+   "front garage cap left",
+   "back garage cap left",
+   "left garage cap left",
+   "right garage cap left",
+   "front garage cap house side",
+   "back garage cap house side",
+   "left garage cap house side",
+   "right garage cap house side",
+   "front garage band upper",
+   "back garage band upper",
+   "left garage band upper",
+   "right garage band upper",
+   "front garage band lower",
+   "back garage band lower",
+   "left garage band lower",
+   "right garage band lower",
+   "front left triple window 1",
+   "back left triple window 1",
+   "left left triple window 1",
+   "right left triple window 1",
+   "front left small window 1",
+   "back left small window 1",
+   "left left small window 1",
+   "right left small window 1",
+   "front left kitchen window 1",
+   "back left kitchen window 1",
+   "left left kitchen window 1",
+   "right left kitchen window 1",
+   "front front bay middle window 1",
+   "back front bay middle window 1",
+   "left front bay middle window 1",
+   "right front bay middle window 1",
+   "front front bay left window 1",
+   "back front bay left window 1",
+   "left front bay left window 1",
+   "right front bay left window 1",
+   "front front bay right window 1",
+   "back front bay right window 1",
+   "left front bay right window 1",
+   "right front bay right window 1",
+   "front front unit door 1",
+   "back front unit door 1",
+   "left front unit door 1",
+   "right front unit door 1",
+   "front front hall door 1",
+   "back front hall door 1",
+   "left front hall door 1",
+   "right front hall door 1",
+   "front left triple window 2",
+   "back left triple window 2",
+   "left left triple window 2",
+   "right left triple window 2",
+   "front left small window 2",
+   "back left small window 2",
+   "left left small window 2",
+   "right left small window 2",
+   "front left kitchen window 2",
+   "back left kitchen window 2",
+   "left left kitchen window 2",
+   "right left kitchen window 2",
+   "front front bay middle window 2",
+   "back front bay middle window 2",
+   "left front bay middle window 2",
+   "right front bay middle window 2",
+   "front front bay left window 2",
+   "back front bay left window 2",
+   "left front bay left window 2",
+   "right front bay left window 2",
+   "front front bay right window 2",
+   "back front bay right window 2",
+   "left front bay right window 2",
+   "right front bay right window 2",
+   "front front porch door 2",
+   "back front porch door 2",
+   "left front porch door 2",
+   "right front porch door 2",
+   "front left triple window 3",
+   "back left triple window 3",
+   "left left triple window 3",
+   "right left triple window 3",
+   "front left small window 3",
+   "back left small window 3",
+   "left left small window 3",
+   "right left small window 3",
+   "front left kitchen window 3",
+   "back left kitchen window 3",
+   "left left kitchen window 3",
+   "right left kitchen window 3",
+   "front front bay middle window 3",
+   "back front bay middle window 3",
+   "left front bay middle window 3",
+   "right front bay middle window 3",
+   "front front bay left window 3",
+   "back front bay left window 3",
+   "left front bay left window 3",
+   "right front bay left window 3",
+   "front front bay right window 3",
+   "back front bay right window 3",
+   "left front bay right window 3",
+   "right front bay right window 3",
+   "front front porch door 3",
+   "back front porch door 3",
+   "left front porch door 3",
+   "right front porch door 3",
+   "front basement window right",
+   "back basement window right",
+   "left basement window right",
+   "right basement window right",
+   "front yard wall",
+   "back yard wall",
+   "left yard wall",
+   "right yard wall",
+   "front yard wall return",
+   "back yard wall return",
+   "left yard wall return",
+   "right yard wall return",
+   "front yard iron",
+   "back yard iron",
+   "left yard iron",
+   "right yard iron",
+   "front yard iron return",
+   "back yard iron return",
+   "left yard iron return",
+   "right yard iron return",
+   "front yard gate",
+   "back yard gate",
+   "left yard gate",
+   "right yard gate",
+   "front yard iron by steps",
+   "back yard iron by steps",
+   "left yard iron by steps",
+   "right yard iron by steps",
+   "front yard pier white",
+   "back yard pier white",
+   "left yard pier white",
+   "right yard pier white",
+   "front yard step upper",
+   "back yard step upper",
+   "left yard step upper",
+   "right yard step upper",
+   "front yard step lower",
+   "back yard step lower",
+   "left yard step lower",
+   "right yard step lower",
+   "front garage lintel",
+   "back garage lintel",
+   "left garage lintel",
+   "right garage lintel",
+   "front garage door",
+   "back garage door",
+   "left garage door",
+   "right garage door",
+   "front garage groove 1-1",
+   "back garage groove 1-1",
+   "left garage groove 1-1",
+   "right garage groove 1-1",
+   "front garage panel 1-1",
+   "back garage panel 1-1",
+   "left garage panel 1-1",
+   "right garage panel 1-1",
+   "front garage groove 1-2",
+   "back garage groove 1-2",
+   "left garage groove 1-2",
+   "right garage groove 1-2",
+   "front garage panel 1-2",
+   "back garage panel 1-2",
+   "left garage panel 1-2",
+   "right garage panel 1-2",
+   "front garage groove 1-3",
+   "back garage groove 1-3",
+   "left garage groove 1-3",
+   "right garage groove 1-3",
+   "front garage panel 1-3",
+   "back garage panel 1-3",
+   "left garage panel 1-3",
+   "right garage panel 1-3",
+   "front garage groove 1-4",
+   "back garage groove 1-4",
+   "left garage groove 1-4",
+   "right garage groove 1-4",
+   "front garage panel 1-4",
+   "back garage panel 1-4",
+   "left garage panel 1-4",
+   "right garage panel 1-4",
+   "front garage groove 1-5",
+   "back garage groove 1-5",
+   "left garage groove 1-5",
+   "right garage groove 1-5",
+   "front garage panel 1-5",
+   "back garage panel 1-5",
+   "left garage panel 1-5",
+   "right garage panel 1-5",
+   "front garage groove 1-6",
+   "back garage groove 1-6",
+   "left garage groove 1-6",
+   "right garage groove 1-6",
+   "front garage panel 1-6",
+   "back garage panel 1-6",
+   "left garage panel 1-6",
+   "right garage panel 1-6",
+   "front garage groove 1-7",
+   "back garage groove 1-7",
+   "left garage groove 1-7",
+   "right garage groove 1-7",
+   "front garage panel 1-7",
+   "back garage panel 1-7",
+   "left garage panel 1-7",
+   "right garage panel 1-7",
+   "front garage groove 1-8",
+   "back garage groove 1-8",
+   "left garage groove 1-8",
+   "right garage groove 1-8",
+   "front garage panel 1-8",
+   "back garage panel 1-8",
+   "left garage panel 1-8",
+   "right garage panel 1-8",
+   "front garage groove 2-1",
+   "back garage groove 2-1",
+   "left garage groove 2-1",
+   "right garage groove 2-1",
+   "front garage panel 2-1",
+   "back garage panel 2-1",
+   "left garage panel 2-1",
+   "right garage panel 2-1",
+   "front garage groove 2-2",
+   "back garage groove 2-2",
+   "left garage groove 2-2",
+   "right garage groove 2-2",
+   "front garage panel 2-2",
+   "back garage panel 2-2",
+   "left garage panel 2-2",
+   "right garage panel 2-2",
+   "front garage groove 2-3",
+   "back garage groove 2-3",
+   "left garage groove 2-3",
+   "right garage groove 2-3",
+   "front garage panel 2-3",
+   "back garage panel 2-3",
+   "left garage panel 2-3",
+   "right garage panel 2-3",
+   "front garage groove 2-4",
+   "back garage groove 2-4",
+   "left garage groove 2-4",
+   "right garage groove 2-4",
+   "front garage panel 2-4",
+   "back garage panel 2-4",
+   "left garage panel 2-4",
+   "right garage panel 2-4",
+   "front garage groove 2-5",
+   "back garage groove 2-5",
+   "left garage groove 2-5",
+   "right garage groove 2-5",
+   "front garage panel 2-5",
+   "back garage panel 2-5",
+   "left garage panel 2-5",
+   "right garage panel 2-5",
+   "front garage groove 2-6",
+   "back garage groove 2-6",
+   "left garage groove 2-6",
+   "right garage groove 2-6",
+   "front garage panel 2-6",
+   "back garage panel 2-6",
+   "left garage panel 2-6",
+   "right garage panel 2-6",
+   "front garage groove 2-7",
+   "back garage groove 2-7",
+   "left garage groove 2-7",
+   "right garage groove 2-7",
+   "front garage panel 2-7",
+   "back garage panel 2-7",
+   "left garage panel 2-7",
+   "right garage panel 2-7",
+   "front garage groove 2-8",
+   "back garage groove 2-8",
+   "left garage groove 2-8",
+   "right garage groove 2-8",
+   "front garage panel 2-8",
+   "back garage panel 2-8",
+   "left garage panel 2-8",
+   "right garage panel 2-8",
+   "front garage groove 3-1",
+   "back garage groove 3-1",
+   "left garage groove 3-1",
+   "right garage groove 3-1",
+   "front garage panel 3-1",
+   "back garage panel 3-1",
+   "left garage panel 3-1",
+   "right garage panel 3-1",
+   "front garage groove 3-2",
+   "back garage groove 3-2",
+   "left garage groove 3-2",
+   "right garage groove 3-2",
+   "front garage panel 3-2",
+   "back garage panel 3-2",
+   "left garage panel 3-2",
+   "right garage panel 3-2",
+   "front garage groove 3-3",
+   "back garage groove 3-3",
+   "left garage groove 3-3",
+   "right garage groove 3-3",
+   "front garage panel 3-3",
+   "back garage panel 3-3",
+   "left garage panel 3-3",
+   "right garage panel 3-3",
+   "front garage groove 3-4",
+   "back garage groove 3-4",
+   "left garage groove 3-4",
+   "right garage groove 3-4",
+   "front garage panel 3-4",
+   "back garage panel 3-4",
+   "left garage panel 3-4",
+   "right garage panel 3-4",
+   "front garage groove 3-5",
+   "back garage groove 3-5",
+   "left garage groove 3-5",
+   "right garage groove 3-5",
+   "front garage panel 3-5",
+   "back garage panel 3-5",
+   "left garage panel 3-5",
+   "right garage panel 3-5",
+   "front garage groove 3-6",
+   "back garage groove 3-6",
+   "left garage groove 3-6",
+   "right garage groove 3-6",
+   "front garage panel 3-6",
+   "back garage panel 3-6",
+   "left garage panel 3-6",
+   "right garage panel 3-6",
+   "front garage groove 3-7",
+   "back garage groove 3-7",
+   "left garage groove 3-7",
+   "right garage groove 3-7",
+   "front garage panel 3-7",
+   "back garage panel 3-7",
+   "left garage panel 3-7",
+   "right garage panel 3-7",
+   "front garage groove 3-8",
+   "back garage groove 3-8",
+   "left garage groove 3-8",
+   "right garage groove 3-8",
+   "front garage panel 3-8",
+   "back garage panel 3-8",
+   "left garage panel 3-8",
+   "right garage panel 3-8",
+   "front garage groove 4-1",
+   "back garage groove 4-1",
+   "left garage groove 4-1",
+   "right garage groove 4-1",
+   "front garage panel 4-1",
+   "back garage panel 4-1",
+   "left garage panel 4-1",
+   "right garage panel 4-1",
+   "front garage groove 4-2",
+   "back garage groove 4-2",
+   "left garage groove 4-2",
+   "right garage groove 4-2",
+   "front garage panel 4-2",
+   "back garage panel 4-2",
+   "left garage panel 4-2",
+   "right garage panel 4-2",
+   "front garage groove 4-3",
+   "back garage groove 4-3",
+   "left garage groove 4-3",
+   "right garage groove 4-3",
+   "front garage panel 4-3",
+   "back garage panel 4-3",
+   "left garage panel 4-3",
+   "right garage panel 4-3",
+   "front garage groove 4-4",
+   "back garage groove 4-4",
+   "left garage groove 4-4",
+   "right garage groove 4-4",
+   "front garage panel 4-4",
+   "back garage panel 4-4",
+   "left garage panel 4-4",
+   "right garage panel 4-4",
+   "front garage groove 4-5",
+   "back garage groove 4-5",
+   "left garage groove 4-5",
+   "right garage groove 4-5",
+   "front garage panel 4-5",
+   "back garage panel 4-5",
+   "left garage panel 4-5",
+   "right garage panel 4-5",
+   "front garage groove 4-6",
+   "back garage groove 4-6",
+   "left garage groove 4-6",
+   "right garage groove 4-6",
+   "front garage panel 4-6",
+   "back garage panel 4-6",
+   "left garage panel 4-6",
+   "right garage panel 4-6",
+   "front garage groove 4-7",
+   "back garage groove 4-7",
+   "left garage groove 4-7",
+   "right garage groove 4-7",
+   "front garage panel 4-7",
+   "back garage panel 4-7",
+   "left garage panel 4-7",
+   "right garage panel 4-7",
+   "front garage groove 4-8",
+   "back garage groove 4-8",
+   "left garage groove 4-8",
+   "right garage groove 4-8",
+   "front garage panel 4-8",
+   "back garage panel 4-8",
+   "left garage panel 4-8",
+   "right garage panel 4-8",
+   "front garage groove 5-1",
+   "back garage groove 5-1",
+   "left garage groove 5-1",
+   "right garage groove 5-1",
+   "front garage panel 5-1",
+   "back garage panel 5-1",
+   "left garage panel 5-1",
+   "right garage panel 5-1",
+   "front garage groove 5-2",
+   "back garage groove 5-2",
+   "left garage groove 5-2",
+   "right garage groove 5-2",
+   "front garage panel 5-2",
+   "back garage panel 5-2",
+   "left garage panel 5-2",
+   "right garage panel 5-2",
+   "front garage groove 5-3",
+   "back garage groove 5-3",
+   "left garage groove 5-3",
+   "right garage groove 5-3",
+   "front garage panel 5-3",
+   "back garage panel 5-3",
+   "left garage panel 5-3",
+   "right garage panel 5-3",
+   "front garage groove 5-4",
+   "back garage groove 5-4",
+   "left garage groove 5-4",
+   "right garage groove 5-4",
+   "front garage panel 5-4",
+   "back garage panel 5-4",
+   "left garage panel 5-4",
+   "right garage panel 5-4",
+   "front garage groove 5-5",
+   "back garage groove 5-5",
+   "left garage groove 5-5",
+   "right garage groove 5-5",
+   "front garage panel 5-5",
+   "back garage panel 5-5",
+   "left garage panel 5-5",
+   "right garage panel 5-5",
+   "front garage groove 5-6",
+   "back garage groove 5-6",
+   "left garage groove 5-6",
+   "right garage groove 5-6",
+   "front garage panel 5-6",
+   "back garage panel 5-6",
+   "left garage panel 5-6",
+   "right garage panel 5-6",
+   "front garage groove 5-7",
+   "back garage groove 5-7",
+   "left garage groove 5-7",
+   "right garage groove 5-7",
+   "front garage panel 5-7",
+   "back garage panel 5-7",
+   "left garage panel 5-7",
+   "right garage panel 5-7",
+   "front garage groove 5-8",
+   "back garage groove 5-8",
+   "left garage groove 5-8",
+   "right garage groove 5-8",
+   "front garage panel 5-8",
+   "back garage panel 5-8",
+   "left garage panel 5-8",
+   "right garage panel 5-8"
+  ],
+  "stoop": false,
+  "fill": false
+ },
+ "build": {
+  "boxes": {
+   "side bay window floor 3 1": [
+    -13.95,
+    -10.89,
+    27.64,
+    32.67
+   ],
+   "side bay window floor 3 2": [
+    -11.0,
+    -7.07,
+    27.55,
+    32.54
+   ],
+   "side bay window floor 3 3": [
+    -7.39,
+    -4.14,
+    27.76,
+    32.5
+   ],
+   "side bay window floor 2 1": [
+    -13.25,
+    -10.72,
+    18.33,
+    22.86
+   ],
+   "side bay window floor 2 2": [
+    -10.62,
+    -6.74,
+    18.39,
+    23.1
+   ],
+   "side bay window floor 2 3": [
+    -6.57,
+    -3.85,
+    18.7,
+    22.76
+   ],
+   "side bay window floor 1 1": [
+    -13.27,
+    -10.46,
+    8.84,
+    13.53
+   ],
+   "side bay window floor 1 2": [
+    -10.38,
+    -6.88,
+    8.84,
+    13.59
+   ],
+   "side bay window floor 1 3": [
+    -6.81,
+    -3.97,
+    9.07,
+    13.58
+   ],
+   "right A window 1": [
+    1.84,
+    4.61,
+    27.58,
+    32.16
+   ],
+   "right A window 2": [
+    5.38,
+    8.14,
+    27.34,
+    32.27
+   ],
+   "right A window 3": [
+    2.21,
+    5.1,
+    18.4,
+    22.83
+   ],
+   "right A window 4": [
+    5.57,
+    8.56,
+    18.32,
+    22.83
+   ],
+   "right A window 5": [
+    2.32,
+    5.23,
+    8.87,
+    13.34
+   ],
+   "right A window 6": [
+    5.67,
+    8.63,
+    9.02,
+    13.29
+   ],
+   "right A window 7": [
+    -23.19,
+    -20.09,
+    30.46,
+    31.77
+   ],
+   "right A window 8": [
+    -24.02,
+    -20.92,
+    21.54,
+    23.19
+   ],
+   "right A window 9": [
+    -23.28,
+    -20.18,
+    11.9,
+    13.55
+   ]
+  },
+  "footprint": [
+   [
+    [
+     19.3,
+     -15.5
+    ],
+    [
+     -38.2,
+     -15.5
+    ],
+    [
+     -38.2,
+     11.0
+    ],
+    [
+     -38.2,
+     12.0
+    ],
+    [
+     -26.7,
+     12.0
+    ],
+    [
+     -26.7,
+     11.0
+    ],
+    [
+     -18.7,
+     11.0
+    ],
+    [
+     -18.7,
+     13.5
+    ],
+    [
+     19.3,
+     13.5
+    ],
+    [
+     19.3,
+     17.2
+    ],
+    [
+     39.0,
+     17.2
+    ],
+    [
+     39.0,
+     -8.4
+    ],
+    [
+     20.5,
+     -8.4
+    ],
+    [
+     20.5,
+     -12.4
+    ],
+    [
+     19.3,
+     -12.4
+    ],
+    [
+     19.3,
+     -15.5
+    ]
+   ]
+  ],
+  "neighbors": [
+   [
+    [
+     29.0,
+     89.4
+    ],
+    [
+     28.0,
+     35.2
+    ],
+    [
+     27.9,
+     34.3
+    ],
+    [
+     12.7,
+     34.6
+    ],
+    [
+     12.7,
+     35.5
+    ],
+    [
+     1.9,
+     35.7
+    ],
+    [
+     2.7,
+     78.7
+    ],
+    [
+     1.7,
+     78.7
+    ],
+    [
+     1.9,
+     89.9
+    ],
+    [
+     3.0,
+     89.9
+    ],
+    [
+     29.0,
+     89.4
+    ]
+   ],
+   [
+    [
+     -36.6,
+     89.9
+    ],
+    [
+     -9.6,
+     90.1
+    ],
+    [
+     -9.3,
+     35.2
+    ],
+    [
+     -36.3,
+     35.1
+    ],
+    [
+     -36.6,
+     89.9
+    ]
+   ],
+   [
+    [
+     -82.9,
+     11.0
+    ],
+    [
+     -82.2,
+     -15.9
+    ],
+    [
+     -139.0,
+     -17.4
+    ],
+    [
+     -139.7,
+     9.6
+    ],
+    [
+     -82.9,
+     11.0
+    ]
+   ]
+  ],
+  "ground": {
+   "x": [
+    -46.25,
+    46.12,
+    62
+   ],
+   "y": [
+    -31.9,
+    24.62,
+    38
+   ],
+   "hundredths": [
+    "-24 -18 -9 1 12 22 33 43 52 61 70 80 87 92 97 103 111 120 128 134 138 141 146 153 160 166 172 180 187 194 198 194 189 188 190 190 187 185",
+    "-21 -13 -2 9 22 35 46 56 65 75 85 95 101 106 112 119 126 133 140 146 150 154 159 165 171 177 183 188 194 201 206 205 203 204 206 204 200 196",
+    "-14 -5 6 19 32 46 58 69 79 91 103 112 119 124 131 137 143 147 153 158 163 167 173 178 183 188 193 198 204 210 215 217 218 220 221 219 214 210",
+    "-4 4 15 27 40 54 69 82 95 109 122 130 137 144 150 155 158 161 165 171 176 182 188 192 196 200 204 209 214 219 223 227 229 231 231 229 226 223",
+    "3 12 22 33 46 65 87 105 121 137 149 157 165 174 180 180 179 180 185 191 197 205 211 213 214 216 218 222 227 230 233 236 240 241 240 237 236 235",
+    "8 15 25 35 52 80 114 139 156 171 182 188 198 210 216 213 209 209 213 221 227 234 239 239 236 235 236 239 243 245 246 249 252 253 250 247 246 245",
+    "9 15 24 35 57 96 140 170 187 199 207 213 222 234 241 240 237 237 241 247 252 255 257 256 254 253 253 255 258 261 261 262 264 265 262 259 256 254",
+    "7 13 21 34 60 106 155 186 201 210 216 222 231 241 248 250 250 253 257 261 264 265 265 265 265 265 265 267 269 271 271 271 272 273 272 268 263 260",
+    "4 10 18 32 61 111 159 189 202 210 216 223 231 240 246 248 251 255 261 266 269 270 270 271 271 273 273 275 276 277 277 276 277 278 277 274 270 267",
+    "-1 5 14 30 64 116 161 187 200 207 214 221 229 236 239 242 247 253 260 267 272 274 274 275 275 277 278 280 281 281 280 279 279 280 281 279 276 275",
+    "-5 1 10 28 65 118 162 185 197 205 212 219 225 230 233 237 243 250 258 266 273 277 279 279 279 280 282 283 285 285 284 282 282 282 283 283 283 283",
+    "-8 -2 7 25 61 114 159 183 195 203 210 215 220 223 227 233 240 248 256 264 272 278 283 285 284 284 285 287 289 289 288 286 285 285 286 287 287 288",
+    "-7 -2 6 21 54 106 155 181 193 201 206 211 214 218 223 230 237 246 254 262 270 278 284 289 290 290 289 290 292 293 292 289 288 288 289 289 289 290",
+    "-7 -2 5 16 46 99 151 179 191 197 201 205 208 213 219 227 235 243 251 260 268 276 284 290 295 296 295 294 295 297 296 293 291 291 292 292 291 292",
+    "-9 -3 3 13 42 97 151 179 189 194 197 199 204 210 217 225 233 241 249 257 265 274 282 289 296 301 302 301 301 301 299 297 296 296 297 297 296 296",
+    "-11 -6 1 11 42 97 151 178 188 192 194 197 202 209 217 225 232 240 248 256 264 272 280 288 296 302 307 309 308 307 303 301 300 301 303 304 303 302",
+    "-13 -8 -2 10 42 97 150 177 187 191 194 199 205 212 220 227 235 242 250 257 265 272 280 287 295 303 309 314 315 313 308 305 304 305 308 309 309 309",
+    "-15 -10 -4 8 42 97 148 175 185 190 196 202 209 217 224 231 238 246 253 260 267 274 281 289 296 303 310 316 319 318 313 308 307 308 310 312 313 314",
+    "-17 -11 -6 6 38 92 143 172 183 189 196 203 211 218 225 233 240 247 254 261 268 275 282 289 296 303 310 316 320 320 316 311 309 310 313 315 317 318",
+    "-17 -12 -8 3 34 87 139 169 181 187 193 201 209 216 223 231 238 245 252 259 266 273 280 288 295 302 309 316 321 322 318 314 312 313 317 319 321 321",
+    "-18 -14 -10 2 34 90 142 170 181 185 191 198 205 212 220 227 235 242 249 257 264 272 279 286 294 302 309 316 322 323 321 317 315 317 321 323 325 326",
+    "-21 -17 -12 2 37 94 145 172 181 185 190 196 204 211 219 226 234 242 249 257 264 272 280 287 295 303 311 318 323 325 323 319 319 321 325 327 329 330",
+    "-24 -20 -12 4 40 96 146 172 180 184 190 198 206 214 221 229 237 244 252 260 267 275 283 290 298 306 313 320 325 326 323 320 320 323 327 330 332 334",
+    "-25 -19 -10 7 43 98 147 171 179 184 191 201 210 218 225 233 240 248 255 263 270 278 285 293 300 308 315 322 327 328 324 321 320 323 328 332 335 336",
+    "-23 -17 -8 8 42 95 144 170 179 184 194 205 214 222 229 237 244 251 258 266 273 280 288 295 302 309 316 323 328 329 325 322 321 324 330 334 336 338",
+    "-23 -16 -8 7 38 89 139 169 179 185 195 208 219 227 234 241 248 255 262 269 276 283 290 297 304 311 318 325 329 330 327 324 323 327 332 336 338 340",
+    "-24 -18 -10 3 34 85 137 168 179 185 195 209 220 228 235 242 249 257 264 271 278 285 292 299 306 313 320 326 331 332 329 327 326 330 335 338 340 342",
+    "-26 -22 -14 1 35 89 139 167 177 183 192 205 216 224 232 239 247 254 262 269 276 284 291 299 306 313 320 327 332 333 332 329 328 331 335 339 343 345",
+    "-28 -25 -18 0 42 98 144 167 175 180 188 199 209 217 225 233 240 248 256 264 271 279 287 295 302 310 318 325 331 334 334 331 329 330 335 340 345 348",
+    "-29 -26 -20 0 45 103 145 165 172 176 184 194 203 211 219 227 235 242 250 258 266 274 281 289 297 305 313 321 328 332 333 330 327 328 333 339 344 348",
+    "-30 -27 -21 -1 44 102 144 162 169 174 181 191 200 208 215 223 231 238 246 254 262 269 277 285 293 301 309 317 324 330 331 328 325 324 326 331 337 342",
+    "-30 -28 -23 -5 38 98 141 161 168 172 179 188 198 206 213 221 229 236 244 252 259 267 275 283 290 298 306 314 321 326 327 325 322 320 319 321 327 332",
+    "-31 -29 -25 -11 30 91 138 159 166 170 176 187 197 205 213 220 228 236 243 251 258 266 274 281 289 296 304 312 319 323 323 321 318 316 313 313 318 324",
+    "-34 -31 -28 -16 21 82 133 156 163 168 175 186 196 204 212 219 227 234 242 249 257 264 272 279 286 294 301 309 316 319 318 315 312 310 309 309 313 317",
+    "-37 -35 -31 -19 16 73 126 152 160 165 174 184 194 202 209 217 224 231 239 246 253 261 268 275 282 290 297 305 311 314 312 308 303 302 303 305 308 312",
+    "-40 -37 -33 -19 16 70 122 148 157 162 170 179 188 196 203 211 218 225 233 240 248 255 262 270 277 285 292 300 307 309 305 299 293 291 293 297 301 304",
+    "-41 -39 -33 -18 17 69 117 142 152 157 162 168 174 182 190 197 205 213 221 228 236 244 252 259 267 275 284 293 301 304 299 290 284 282 283 287 292 295",
+    "-43 -40 -34 -19 14 62 105 130 141 148 150 151 154 161 169 177 185 193 201 209 217 225 233 241 249 258 269 282 293 298 292 283 278 277 277 280 283 286",
+    "-45 -42 -36 -24 5 48 86 109 124 132 133 131 132 137 145 153 161 169 177 185 193 201 209 218 228 240 255 271 286 292 286 277 274 274 275 276 277 278",
+    "-47 -44 -39 -29 -6 30 65 88 104 112 112 109 109 113 120 128 136 144 152 160 168 177 186 197 210 226 244 263 279 286 280 271 268 271 273 274 272 271",
+    "-48 -45 -41 -33 -14 16 47 71 85 90 87 86 86 89 95 103 111 119 127 135 144 154 166 181 198 216 236 257 273 280 274 266 263 266 270 270 267 263",
+    "-50 -47 -43 -37 -23 1 29 53 65 65 61 61 62 65 71 78 86 94 103 112 123 136 152 170 189 210 231 252 269 276 271 263 260 264 266 266 262 257",
+    "-55 -52 -48 -43 -33 -17 6 28 39 38 34 34 38 41 46 54 62 71 80 92 107 124 143 163 184 206 228 249 266 273 269 262 260 262 263 262 258 254",
+    "-64 -60 -55 -51 -45 -35 -21 -4 7 8 6 7 12 17 22 30 39 49 62 78 96 116 137 158 180 201 222 242 259 267 265 260 256 256 257 257 255 252",
+    "-73 -68 -62 -58 -54 -48 -40 -29 -21 -18 -17 -15 -10 -5 1 8 19 33 50 69 90 111 132 153 174 193 213 231 246 255 255 251 247 246 247 248 248 246",
+    "-80 -74 -68 -63 -59 -54 -49 -43 -37 -33 -30 -28 -24 -20 -15 -8 5 22 42 63 84 105 125 145 164 182 200 216 230 238 240 237 234 233 235 237 237 235",
+    "-85 -79 -72 -67 -63 -58 -54 -50 -45 -40 -37 -34 -30 -27 -23 -16 -3 16 36 57 77 96 115 133 150 167 184 199 211 218 220 220 218 218 220 222 222 220",
+    "-88 -82 -76 -71 -66 -61 -57 -53 -50 -45 -41 -37 -33 -30 -27 -21 -8 10 29 48 67 84 101 118 134 151 166 180 191 197 200 201 201 202 203 204 205 205",
+    "-90 -85 -79 -74 -69 -64 -60 -56 -53 -50 -46 -40 -35 -31 -29 -24 -14 1 18 36 52 69 85 101 117 133 149 162 170 175 178 181 183 184 185 185 187 189",
+    "-91 -87 -81 -76 -71 -66 -62 -59 -56 -53 -50 -44 -38 -33 -30 -27 -21 -10 4 20 36 52 68 84 100 116 130 142 149 153 156 161 166 169 169 167 169 172",
+    "-92 -88 -82 -77 -72 -68 -65 -62 -59 -56 -53 -48 -41 -34 -31 -30 -28 -21 -11 3 18 34 50 66 82 98 112 122 127 131 135 143 153 158 156 153 154 156",
+    "-91 -87 -82 -78 -74 -71 -68 -65 -62 -59 -55 -50 -42 -36 -32 -31 -31 -28 -22 -11 2 17 33 49 65 80 93 101 105 109 116 129 144 151 147 143 142 143",
+    "-89 -85 -81 -78 -75 -73 -70 -68 -65 -62 -57 -51 -44 -38 -33 -32 -32 -31 -28 -22 -12 1 16 32 47 62 73 79 83 88 99 118 135 143 140 134 132 132",
+    "-86 -82 -79 -78 -76 -74 -72 -70 -68 -64 -60 -53 -47 -40 -35 -33 -33 -32 -31 -28 -22 -13 0 15 30 43 52 57 61 70 85 106 123 132 132 127 124 124",
+    "-81 -79 -77 -77 -77 -76 -74 -73 -71 -67 -62 -56 -50 -44 -38 -35 -35 -33 -32 -31 -28 -23 -14 -1 12 24 30 34 41 53 71 88 103 114 120 119 117 117",
+    "-76 -75 -75 -76 -77 -77 -77 -76 -73 -70 -65 -60 -54 -48 -42 -38 -37 -35 -33 -32 -31 -28 -23 -15 -4 4 9 13 21 35 51 65 77 91 101 103 103 103",
+    "-74 -73 -74 -76 -78 -79 -79 -78 -75 -72 -68 -63 -58 -53 -47 -43 -41 -38 -36 -34 -33 -31 -28 -23 -17 -11 -8 -4 4 17 28 38 50 63 72 74 73 73",
+    "-73 -73 -73 -76 -79 -81 -81 -80 -78 -74 -70 -66 -62 -57 -51 -47 -44 -42 -39 -38 -36 -34 -31 -27 -24 -20 -17 -14 -8 0 8 15 24 33 39 39 38 36",
+    "-78 -75 -75 -78 -81 -84 -85 -84 -82 -78 -73 -69 -66 -61 -56 -52 -49 -46 -45 -44 -41 -38 -35 -32 -29 -26 -23 -20 -16 -11 -6 1 8 14 17 17 16 13",
+    "-86 -81 -79 -81 -85 -88 -90 -90 -88 -84 -79 -74 -71 -66 -62 -59 -56 -54 -53 -52 -49 -45 -42 -38 -35 -33 -31 -28 -25 -20 -15 -9 -3 2 5 5 4 2",
+    "-94 -89 -86 -87 -90 -93 -95 -96 -94 -91 -86 -82 -78 -75 -72 -70 -68 -66 -64 -62 -60 -56 -53 -49 -46 -44 -42 -40 -37 -33 -28 -23 -18 -13 -10 -9 -8 -8",
+    "-98 -94 -92 -92 -94 -97 -99 -99 -98 -95 -92 -90 -87 -84 -83 -81 -79 -77 -76 -73 -70 -68 -65 -61 -59 -57 -55 -53 -50 -47 -42 -38 -33 -28 -24 -21 -20 -17"
+   ]
+  }
+ },
+ "built": {
+  "box": [
+   -39.25,
+   -25.28,
+   -2.49,
+   39.12,
+   17.62,
+   35.0
+  ],
+  "sqft": {
+   "brick": 260.0,
+   "concrete": 4880.8,
+   "door": 308.9,
+   "frame": 474.4,
+   "glass": 967.6,
+   "metal": 175.6,
+   "roof": 3781.8,
+   "stone": 111.5,
+   "trim": 5146.6,
+   "trim on belt*": 201.4,
+   "trim on garage door": 287.2,
+   "trim on garage groove*": 162.6,
+   "trim on garage panel*": 139.0,
+   "wood": 13792.1,
+   "wood on A 1": 3383.1
+  }
+ }
+}

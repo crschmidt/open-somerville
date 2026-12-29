@@ -122,6 +122,20 @@ Being random, they show what the whole city is like. They will be scattered, one
 - **The Walk's ground was too coarse, and is now finer.** With a point every 125 ft it was more than 1 ft off in front of 15 of the 58 modeled houses, and at 79 Bailey Rd it hid most of a yard wall. It now has a point every 25 ft (patch 0009), and that wall shows.
 - **24 Houghton St's outline covers two attached houses,** and so does its model. The photo shows a little of the left one.
 
+**What the rest shows so far.** The other 188 houses (`models/batches/pilot-rest.json`) ran on December 29, 2026, ten agents at a time, each house reviewed by a second agent. The owner stopped the run at 127. 124 are finished; [HANDOFF-MODELS.md](HANDOFF-MODELS.md) covers the other 64.
+
+| | Easy photo | Hard photo |
+| --- | ---: | ---: |
+| Finished | 91 | 33 |
+| Passed the second agent the first time | 34 | 13 |
+| Corrected after one round | 57 | 20 |
+
+- **A second agent is stricter than one person looking.** It sent back 80 of 127, where the first 40 had 4 sent back. Most faults were small: a pane, a color, a step, a label. So these shares do not compare with the ones above.
+- **A hard photo did no worse than an easy one.**
+- **After corrections, the agent that ran the batch looked at all 124,** front and back, beside the photo, and sent none back. It looked at eight in the Walk, chosen for garages, shared walls or a doubtful address.
+- **The gate stopped five that are kept:** 148 North St, 24 Wyatt St and 88 Gilman St, where leaves, blossom or glare hide the roofline; 75 Bartlett St, with a basement door its agent measured at about 5 ft tall; and 18 Grand View Ave, whose entry has narrow side windows.
+- **127 houses took 4 hours and 8 minutes,** review and corrections included.
+
 ### 3. Review by risk
 
 Built during the pilot, because it is what lets us go beyond it.
@@ -175,7 +189,7 @@ Try 30: ten apartment blocks, ten shopfronts, ten rows. Give a whole row to one 
 
 - Whether the site's owner minds 39,000 requests.
 - How the method does on houses unlike Banks St: three-deckers, cottages, brick, and streets with few porches.
-- How often a second agent catches what the scores miss. It has not been tried.
+- How often a second agent misses a fault. It finds many, but nobody has counted what it misses.
 - Whether anything here is right on the ground. Nobody has checked a finished model against the real house.
 
 ## Tried, and what came of it
