@@ -1,6 +1,7 @@
 """Build every page, from what is checked in. This is what GitHub runs on a push.
 
     python3 tools/engine.py                      # once, or after engine.json or a patch changes
+    python3 models/kit.py                        # once, or after models/kit.json changes
     .venv/bin/python tools/build.py              # the Walk, atlas, parcel map, street map and transit map
     .venv/bin/python tools/build.py --site _site # and copy what a visitor needs into a new folder
     .venv/bin/python tools/build.py --data       # first make the checked-in data again from sources/

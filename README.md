@@ -19,7 +19,7 @@ Then open <http://localhost:8274/>, which links to all of them.
 | `city/` | Somerville's values: where each source is, its date, size and digest |
 | `data/` | Tables and layers made from the downloaded sources |
 | `inputs/` | The outlines the pages are drawn from, cut from the downloads without the assessor table |
-| `models/` | Finished models of single buildings: a saved record and a GLB file for each. `models/shapes/` has roofs and wall tops measured from the laser scan, one compressed file for each map tile, for the atlas and for the Walk, which draws its own windows on them |
+| `models/` | Finished models of single buildings: a saved record for each, from which the build makes a GLB in `models/glb/`, not checked in. `models/shapes/` has roofs and wall tops measured from the laser scan, one compressed file for each map tile, for the atlas and for the Walk, which draws its own windows on them |
 | `tools/` | The order of the build, and the steps only Somerville has |
 | `engine.json`, `engine-patches/` | Which commit of the shared code to use, and five patches to it |
 
@@ -34,6 +34,7 @@ Needs Python 3.13, Node and git. No source data is downloaded.
 ```sh
 python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt
 python3 tools/engine.py
+python3 models/kit.py
 .venv/bin/python tools/build.py
 ```
 
@@ -49,7 +50,7 @@ Only when a source has a new edition:
 
 The MassGIS and City files download themselves and must match the digests in `city/`. Put four more in `sources/` first: the ground (`tools/walk.py --fetch`), `mbta_rapid_transit.zip` from MassGIS in `sources/massgis/`, and the OpenStreetMap extract and MBTA feed described in [docs/SOURCES.md](docs/SOURCES.md). Commit what changes in `data/` and `inputs/`.
 
-A finished model needs `models/specs/<row>.json` and `models/glb/<row>.glb`. Then `.venv/bin/python tools/walk.py --models` checks it against its building and packs it, and the Walk draws it in Illustrated mode.
+A finished model needs `models/specs/<row>.json`. Then `.venv/bin/python tools/walk.py --models` builds its GLB, checks it against its building and packs it, and the Walk draws it in Illustrated mode.
 
 Heights and tree crowns are already in `data/`. To measure them again, run `tools/fetch_lidar.py` (about 1.4 GB) and `tools/heights.py`, then `tools/fetch_lidar.py --open` and `tools/canopy.py`.
 

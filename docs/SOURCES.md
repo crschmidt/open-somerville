@@ -17,7 +17,7 @@ Checked December 28, 2026. Public downloads only, with no sign-in or key. Digest
 | Routes, stations and stops (Walk) | MBTA schedule feed | Winter 2027, version D | 26 rail shapes, 6 stations, 14 bus routes, 205 stops | MassDOT developer terms |
 | Where rail is underground or elevated (transit map) | MassGIS, `mbta_rapid_transit.zip` | November 2025 | | Use limit "None" |
 | Sound effects (Walk) | OpenMedford | | AI-generated clips, not recordings | [Stability AI Community License](../walk/assets/audio/sfx/SOURCES.md). Read it before commercial use |
-| Assessor photos (building models) | City of Somerville Assessor, served by Vision Government Solutions | Linked from each record in `models/specs/` | 3 buildings | Public government records, not subject to rights restrictions. See below |
+| Assessor photos (building models) | City of Somerville Assessor, served by Vision Government Solutions | Linked from each record in `models/specs/`. Fetched in the batches listed in `models/batches/` | One or more for each finished model | Public government records, not subject to rights restrictions. See below |
 | Car models (Walk) | blender-vehicles | | 3 | [CC0](../walk/assets/tour/traffic/README.md) |
 
 The OpenStreetMap query is [city/somerville.overpassql](../city/somerville.overpassql). The extract's digest is in [city/walk.json](../city/walk.json). OpenStreetMap changes all the time, so running the query again gives a different file and digest. The MBTA feed is `MBTA_GTFS.zip` from cdn.mbta.com, saved in `sources/mbta/`. A later download is a later edition.

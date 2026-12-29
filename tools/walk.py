@@ -100,6 +100,7 @@ def tiles():
 def models():
     """data/walk/models/ and data/walk/shapes/: the finished models and the measured base shapes in models/, packed and
     named in the manifest when there are any. The shapes are one file for each tile."""
+    subprocess.run([sys.executable, str(ROOT / "models/rebuild.py")], check=True, cwd=ROOT)  # models/glb/, from the records
     packer, shaper = load("medford_walk.models", "medford_walk.shapes")
     path = ROOT / "data/walk/manifest.json"
     manifest = json.loads(path.read_text())
