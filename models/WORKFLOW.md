@@ -4,6 +4,8 @@ Instructions for an AI assistant that can view an image and run commands, or a p
 
 The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.json](kit.json). Scripts do all measuring, building, drawing and scoring. Your job is what they cannot do: read the photo, and judge whether the model fits it. Do not write modeling code for one building.
 
+To use this in another city, start with [docs/MODELS-ELSEWHERE.md](../docs/MODELS-ELSEWHERE.md) instead.
+
 | File | What it does |
 | --- | --- |
 | [kit.py](kit.py) | Fetches the Cambridge scripts into `sources/models/kit/` |
@@ -20,6 +22,8 @@ The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.
 | [model.py](model.py) | Runs the steps in order, saves and checks the record |
 | [jobs.py](jobs.py) | The queue, when several houses are modeled at once |
 | [rebuild.py](rebuild.py) | Builds the GLBs from the records alone. `tools/walk.py` runs it |
+| [find_scan.py](find_scan.py) | For [another city](../docs/MODELS-ELSEWHERE.md): which USGS scans cover a spot, and whether they label buildings |
+| [gather_osm.py](gather_osm.py) | For [another city](../docs/MODELS-ELSEWHERE.md): `gather.py` for any address, from OpenStreetMap and USGS. It refuses to run beside Somerville's tables |
 
 Read these from the kit once: `READING.md` (how to write a photo reading) and `SPEC.md` (the list of parts). They hold for Somerville except where this file says otherwise. Skip the kit's `WORKFLOW.md`: its commands are for Cambridge.
 

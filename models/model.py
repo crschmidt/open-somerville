@@ -2,6 +2,7 @@
 """Model a Somerville building. WORKFLOW.md explains the steps. PY is sources/models/venv/bin/python.
 
     PY models/model.py start TARGET [the options of gather.py]     outline, laser, facts, photo, first draft, read.png
+    PY models/model.py start --osm "ADDRESS" [see gather_osm.py]   the same for a building in another city, from OpenStreetMap
     PY models/model.py apply ROW --model ID --thinking LEVEL       your work/<row>/reading.json into the draft, then finish
     PY models/model.py finish ROW                                  camera, model, comparisons, scores, review.png
     PY models/model.py save ROW [--model ID --thinking LEVEL]      models/specs/<row>.json, and the GLB built from it
@@ -68,9 +69,11 @@ def run(name, *args):
 
 
 def start(args):
-    import gather
-    sys.argv = ["gather.py", *args]
-    d = gather.main()
+    name = "gather"
+    if args[:1] == ["--osm"]:  # any address in the United States, from OpenStreetMap
+        name, args = "gather_osm", args[1:]
+    sys.argv = [f"{name}.py", *args]
+    d = importlib.import_module(name).main()
     if d is None:
         return
     for name in ("survey", "draft"):
@@ -314,7 +317,7 @@ def check():
             bad.append("row, struct_id or snapshot is not in data/footprints.csv")
         elif max(abs(r["frame"]["origin"][0] - float(b["x_ft"])), abs(r["frame"]["origin"][1] - float(b["y_ft"]))) > 200:
             bad.append("the origin is far from the building")
-        if set(r["frame"]) != {"epsg", "origin", "x_axis_deg", "z0_navd88_ft"} or r["frame"]["epsg"] != 2249:
+        if set(r["frame"]) != {"epsg", "origin", "x_axis_deg", "z0_navd88_ft"} or (r["frame"]["epsg"] != 2249 and r["snapshot"] != "osm"):
             bad.append("unexpected frame")
         if set(r.get("build", ())) != {"boxes", "footprint", "neighbors", "ground"} or "built" not in r:
             bad.append("it cannot be built from the record alone. Save it again")

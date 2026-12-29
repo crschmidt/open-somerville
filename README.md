@@ -52,6 +52,8 @@ The MassGIS and City files download themselves and must match the digests in `ci
 
 A finished model needs `models/specs/<row>.json`. Then `.venv/bin/python tools/walk.py --models` builds its GLB, checks it against its building and packs it, and the Walk draws it in Illustrated mode.
 
+To model a building in another city with the same scripts, see [docs/MODELS-ELSEWHERE.md](docs/MODELS-ELSEWHERE.md).
+
 Heights and tree crowns are already in `data/`. To measure them again, run `tools/fetch_lidar.py` (about 1.4 GB) and `tools/heights.py`, then `tools/fetch_lidar.py --open` and `tools/canopy.py`.
 
 ## License
