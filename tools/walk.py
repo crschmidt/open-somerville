@@ -58,7 +58,7 @@ def ground_and_transit():
     terrain, boundary, shapes, bus, cities = load("layers.terrain", "layers.boundary", "layers.shapes", "layers.bus", "cities")
     LAYERS.mkdir(parents=True, exist_ok=True)
     retrieved = CITY["osm"]["retrieved"]
-    run(terrain, str(RASTER), "--write", "--date", retrieved)
+    run(terrain, str(RASTER), "--write", "--date", retrieved, "--bridges", str(ROOT / "data/osm"))
     run(boundary)
     shapes.use(cities.load("somerville"))
     outline = LAYERS / "boundary.geojson"

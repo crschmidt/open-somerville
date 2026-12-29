@@ -68,9 +68,14 @@ PROFILE = Profile(
         project="MA_CentralEastern_2021_B21",
         acquired=("2021-03-20", "2021-04-24"),
         raster={"west": -11425, "north": 12925, "step": 10, "cols": 1936, "rows": 1911},
-        grid={"west": -11125, "north": 12625, "step": 125, "cols": 151, "rows": 149},
-        # As in Medford: the water itself is a few feet below zero, so nothing is filled as a pit.
-        pit_ft=-6.0,
+        # A point every 25 ft, where the Walk already cuts its streets, and a narrow average, so front yards, steps and
+        # yard walls meet the ground. Medford has a point every 125 ft and a 90 ft average.
+        grid={"west": -11125, "north": 12625, "step": 25, "cols": 751, "rows": 741},
+        average_ft=20,
+        # The laser's ground has no bridge decks. Near a bridge the wide average keeps a street from dropping into the cut.
+        bridges_ft=(40, 120),
+        # The water itself is about 5 ft below zero and the lowest dry ground about 10, so nothing is filled as a pit.
+        pit_ft=-12.0,
     ),
     # Every line that runs through the city. The Red Line is in a tunnel here (city/walk.json, tunnels), and
     # the four commuter lines pass through without a stop.

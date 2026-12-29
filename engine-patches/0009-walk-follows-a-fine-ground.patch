@@ -1,0 +1,582 @@
+diff --git a/cities/__init__.py b/cities/__init__.py
+index 3b4b817..002e3ff 100644
+--- a/cities/__init__.py
++++ b/cities/__init__.py
+@@ -104,6 +104,8 @@ class Terrain:
+     raster: dict                    # west, north, step, cols, rows of the requested raster, local feet
+     grid: dict                      # west, north, step, cols, rows of the shipped grid, local feet
+     pit_ft: float                   # ground below this is treated as an open excavation
++    average_ft: float = 90          # half width of the average around each grid point
++    bridges_ft: tuple[float, float] | None = None  # around a mapped bridge: the 90 ft average within the first, none of it past the second
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/layers/terrain.py b/layers/terrain.py
+index f9f2dcd..d518509 100644
+--- a/layers/terrain.py
++++ b/layers/terrain.py
+@@ -13,6 +13,7 @@ Building needs numpy (requirements.txt). The check and the tests use only the st
+ """
+ import argparse
+ from datetime import date
++import gzip
+ from hashlib import sha256
+ import json
+ import math
+@@ -27,19 +28,21 @@ import cities  # noqa: E402
+ 
+ SERVICE = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer"
+ FEET = 3937 / 1200  # US survey feet in a metre
+-AVERAGE_FT = 90      # half width of the tent-shaped average around each grid point
++AVERAGE_FT = 90      # half width of the tent-shaped average around each grid point, unless the city names a narrower one
++BRIDGE_FT = 90       # the same, near a bridge
+ PIT_REACH = 2        # grid steps around such a point that may belong to the same pit
+ 
+ 
+ def use(city):
+     """Point the module at one city's grid, lidar project, raster bounds and output file."""
+-    global CITY, ORIGIN, PROJECT, RASTER, GRID, PIT_FT, OUTPUT
++    global CITY, ORIGIN, PROJECT, RASTER, GRID, PIT_FT, OUTPUT, AVERAGE_FT, BRIDGES_FT
+     if city.terrain is None:
+         raise SystemExit(f"No terrain values in the {city.name} profile.")
+     # Cambridge writes data/terrain.json. A city with a town section writes to its own layers folder.
+     OUTPUT = ROOT / "data/terrain.json" if city.town is None else ROOT / city.town.out / "layers/terrain.json"
+     CITY, ORIGIN, PROJECT = city, city.grid.origin, city.terrain.project
+     RASTER, GRID, PIT_FT = city.terrain.raster, city.terrain.grid, city.terrain.pit_ft
++    AVERAGE_FT, BRIDGES_FT = city.terrain.average_ft, city.terrain.bridges_ft
+ 
+ 
+ use(cities.load())
+@@ -76,12 +79,12 @@ def read_raster(raw):
+     return np.frombuffer(raw[:4 * count], "<f4").reshape(shape).astype(float) * FEET
+ 
+ 
+-def average(raster):
++def average(raster, half=None):
+     """Tent-weighted mean around each grid point, so one car park wall cannot set a corner."""
+     import numpy as np
+-    g, r = GRID, RASTER
+-    offsets = np.arange(-AVERAGE_FT + r["step"] / 2, AVERAGE_FT, r["step"])
+-    weights = 1 - abs(offsets) / AVERAGE_FT
++    g, r, half = GRID, RASTER, half or AVERAGE_FT
++    offsets = np.arange(-half + r["step"] / 2, half, r["step"])
++    weights = 1 - abs(offsets) / half
+     weights /= weights.sum()
+ 
+     def along(values, first, count):
+@@ -98,6 +101,43 @@ def average(raster):
+     return along(rows.T, g["west"] - r["west"], g["cols"]).T
+ 
+ 
++def bridges(folder):
++    """Segments [x0, y0, x1, y1] in local feet of every street and path OpenStreetMap maps as a bridge. A motorway's
++    deck is far above the ground the Walk draws, so it is left out."""
++    out = []
++    for name in ("streets", "sidewalks", "paths"):
++        with gzip.open(Path(folder) / f"{name}.json.gz") as stream:
++            features = json.load(stream)["features"]
++        for f in features:
++            if f["tags"].get("bridge", "no") == "no" or f["tags"].get("highway", "").startswith("motorway"):
++                continue
++            for line in f["g"] if isinstance(f["g"][0], list) else [f["g"]]:
++                p = [(line[k] / 10, line[k + 1] / 10) for k in range(0, len(line), 2)]
++                out += [(*a, *b) for a, b in zip(p, p[1:]) if a != b]
++    return out
++
++
++def ease_bridges(grid, raster, segments):
++    """Bare earth has no bridge decks, so on a fine grid a street would drop into the cut it crosses. Near a mapped
++    bridge the ground keeps the wide average, which is a shallow dip."""
++    import numpy as np
++    g, (whole, none) = GRID, BRIDGES_FT
++    far = np.full(grid.shape, np.inf)
++    for x0, y0, x1, y1 in segments:
++        c = np.arange(max(0, math.ceil((min(x0, x1) - none - g["west"]) / g["step"])), min(g["cols"], math.floor((max(x0, x1) + none - g["west"]) / g["step"]) + 1))
++        r = np.arange(max(0, math.ceil((g["north"] - max(y0, y1) - none) / g["step"])), min(g["rows"], math.floor((g["north"] - min(y0, y1) + none) / g["step"]) + 1))
++        if not len(c) or not len(r):
++            continue
++        x, y = g["west"] + c * g["step"] - x0, (g["north"] - r * g["step"] - y0)[:, None]
++        dx, dy = x1 - x0, y1 - y0
++        t = np.clip((x * dx + y * dy) / (dx * dx + dy * dy), 0, 1)
++        part = np.ix_(r, c)
++        far[part] = np.minimum(far[part], np.hypot(x - t * dx, y - t * dy))
++    k = np.clip((none - far) / (none - whole), 0, 1)
++    k = k * k * (3 - 2 * k)
++    return grid * (1 - k) + average(raster, BRIDGE_FT) * k
++
++
+ def fill_pits(grid):
+     """Treat lows below PIT_FT as possible excavations on the flight dates.
+     Grey closing can also raise real depressions. Only use this surface for illustration."""
+@@ -114,8 +154,14 @@ def fill_pits(grid):
+     return np.where(pit, closed, grid), int(pit.sum())
+ 
+ 
+-def build(raw, checked):
+-    grid, filled = fill_pits(average(read_raster(raw)))
++def build(raw, checked, crossings=()):
++    raster = read_raster(raw)
++    grid = average(raster)
++    if BRIDGES_FT:
++        grid = ease_bridges(grid, raster, crossings)
++    grid, filled = fill_pits(grid)
++    eased = {"bridges": {"average_half_width_ft": BRIDGE_FT, "within_ft": BRIDGES_FT[0], "none_past_ft": BRIDGES_FT[1],
++                         "segments": len(crossings), "from": "OpenStreetMap"}} if BRIDGES_FT else {}
+     tenths = [[int(v) for v in row] for row in (grid * 10).round()]
+     flat = [v for row in tenths for v in row]
+     return {
+@@ -143,7 +189,7 @@ def build(raw, checked):
+             "step": GRID["step"], "cols": GRID["cols"], "rows": GRID["rows"],
+             "order": "rows run south from the north edge, values run east from the west edge",
+         },
+-        "processing": {"average_half_width_ft": AVERAGE_FT, "pit_below_ft": PIT_FT, "pit_points_filled": filled},
++        "processing": {"average_half_width_ft": AVERAGE_FT, "pit_below_ft": PIT_FT, "pit_points_filled": filled, **eased},
+         "min_ft": min(flat) / 10,
+         "max_ft": max(flat) / 10,
+         "value_unit": "tenths of a foot",
+@@ -201,6 +247,7 @@ def main():
+     parser.add_argument("--fetch", action="store_true", help="Download the raster to that path first")
+     parser.add_argument("--write", action="store_true", help="Write data/terrain.json (or the city's layers/terrain.json)")
+     parser.add_argument("--date", default=date.today().isoformat(), help="Date the source was checked")
++    parser.add_argument("--bridges", type=Path, help="The folder of the city's OpenStreetMap layers, when its profile sets bridges_ft")
+     parser.add_argument("--check", action="store_true", help="Validate the shipped terrain file offline")
+     cities.add_argument(parser)
+     args = parser.parse_args()
+@@ -213,7 +260,9 @@ def main():
+             parser.error("Give the path of the raster, or --check")
+         if args.fetch:
+             fetch(args.raster)
+-        data = build(args.raster.read_bytes(), args.date)
++        if BRIDGES_FT and not args.bridges:
++            parser.error("This city smooths the ground at its bridges. Give --bridges and the folder of its OpenStreetMap layers")
++        data = build(args.raster.read_bytes(), args.date, bridges(args.bridges) if BRIDGES_FT else ())
+         validate(data)
+         if args.write:
+             OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+diff --git a/layers/test_terrain.py b/layers/test_terrain.py
+index efe9fe0..6ad3510 100644
+--- a/layers/test_terrain.py
++++ b/layers/test_terrain.py
+@@ -88,6 +88,23 @@ class ShippedGrid(unittest.TestCase):
+         self.assertEqual(count, 0)
+         np.testing.assert_array_equal(kept, river)
+ 
++    @unittest.skipUnless(np, "Rebuilding needs numpy")
++    def test_a_bridge_keeps_the_wide_average_and_nothing_past_it_does(self):
++        g, r = terrain.GRID, terrain.RASTER
++        before = terrain.AVERAGE_FT, terrain.BRIDGES_FT, terrain.GRID
++        self.addCleanup(lambda: [setattr(terrain, k, v) for k, v in zip(("AVERAGE_FT", "BRIDGES_FT", "GRID"), before)])
++        terrain.AVERAGE_FT, terrain.BRIDGES_FT = 20, (40, 120)
++        terrain.GRID = {**g, "west": 0, "north": 1000, "step": 25, "cols": 41, "rows": 41}
++        raster = np.full((r["rows"], r["cols"]), 30.0)
++        x = r["west"] + np.arange(r["cols"]) * r["step"]
++        raster[:, (x > 470) & (x < 530)] = 10  # a railway cut from north to south
++        fine, wide = terrain.average(raster), terrain.average(raster, terrain.BRIDGE_FT)
++        eased = terrain.ease_bridges(fine, raster, [(440, 500, 560, 500)])
++        self.assertAlmostEqual(eased[20, 20], wide[20, 20])
++        self.assertGreater(eased[20, 20], fine[20, 20] + 3)
++        np.testing.assert_array_equal(eased[:15], fine[:15])
++        np.testing.assert_array_equal(terrain.ease_bridges(fine, raster, []), fine)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/medford/walk/shapes.test.mjs b/medford/walk/shapes.test.mjs
+index 7822737..5d9ce4b 100644
+--- a/medford/walk/shapes.test.mjs
++++ b/medford/walk/shapes.test.mjs
+@@ -42,6 +42,11 @@ test("a measured shape sets the eave, the storeys and the wall tops", () => {
+   assert.equal(porchLevels(p), 0, "no second porch in front of the measured one");
+ });
+ 
++test("a shape given its height stands there, not on the ground at its middle", () => {
++  const p = plan(b, box, info, (x, y) => 50 + (Math.abs(x - 12) + Math.abs(y - 17) < 1 ? 3 : 0), null, {...shape, z: 50});
++  assert.deepEqual([p.eave, p.top], [72, 84]);
++});
++
+ test("a wall a little short of two storeys still carries two", () => {
+   const short = {...shape, sections: [shape.sections[0], [null, shape.sections[1][1].map(w => w.map((v, i) => (i === 2 || i === 5 ? 18 : v)))]]};
+   const w = plan(b, box, info, ground, null, short).walls.find(v => v.ring === 1 && v.open && v.len === 24);
+diff --git a/medford/walk/src/buildings.mjs b/medford/walk/src/buildings.mjs
+index 59edec8..4ba5044 100644
+--- a/medford/walk/src/buildings.mjs
++++ b/medford/walk/src/buildings.mjs
+@@ -228,7 +228,8 @@ export function createBuildings(ctx) {
+       rest = [];
+       for (const b of plain) {
+         const box = boxOf(b, data.heights, ground);
+-        const p = plan(b, box, fronts.get(b[0]), ground, index, shapes.entry(b));
++        const shape = shapes.entry(b);
++        const p = plan(b, box, fronts.get(b[0]), ground, index, shape && data.terrain.surveyed ? {...shape, z: shape.ground} : shape);
+         if (!p) {
+           rest.push(b);
+           continue;
+diff --git a/medford/walk/src/distance.mjs b/medford/walk/src/distance.mjs
+index f20b98f..81033f3 100644
+--- a/medford/walk/src/distance.mjs
++++ b/medford/walk/src/distance.mjs
+@@ -1,8 +1,8 @@
+ // The distance: what lies beyond the walk's loading range, so a street ends in a roofline and hills
+ // rather than a white band. Illustrated mode only; Geometry mode hides it, since it is simplified.
+ //
+-// - Distant ground: the USGS terrain grid (data.terrain) as one mesh at its full 125 ft spacing, the
+-//   same triangles the ground tiles use, drawn only beyond the loaded range (a shader discard inside
++// - Distant ground: the USGS terrain grid (data.terrain) as one mesh with a post every 125 ft at the
++//   least, split as the ground tiles are, drawn only beyond the loaded range (a shader discard inside
+ //   it), so it never fights the near ground. Its colour is illustration.
+ // - Distant skyline: MassGIS outlines simplified to turned boxes (data/medford/walk/skyline/boxes.gz,
+ //   built by medford_walk/skyline.py), raised to the City's recorded height (data.heights, so the City
+@@ -14,6 +14,7 @@
+ import CITY from "./city.mjs";
+ 
+ const SKYLINE = CITY.data + "/walk/skyline/boxes.gz";
++const POST_FT = 125; // ft between posts at the least: a finer grid would be a million triangles in the haze
+ const FAR = 12000, FAR_PHONE = 7000; // ft: farther structures are lost in the haze
+ 
+ async function getBoxes() {
+@@ -47,7 +48,7 @@ export function createDistance(ctx) {
+   function buildLand() {
+     // Phones take every other post. Inside the walk range the mesh is discarded, so the coarser
+     // triangles only ever show past the ground tiles.
+-    const t = data.terrain, step = t.step * (ctx.phone() ? 2 : 1);
++    const t = data.terrain, step = Math.max(1, Math.round(POST_FT / t.step)) * t.step * (ctx.phone() ? 2 : 1);
+     const cols = Math.floor((t.bounds.east - t.west) / step) + 1, rows = Math.floor((t.north - t.bounds.south) / step) + 1;
+     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3);
+     const low = new THREE.Color(0x8c9278), high = new THREE.Color(0x6f805c), c = new THREE.Color();
+@@ -60,11 +61,11 @@ export function createDistance(ctx) {
+         col.set([c.r, c.g, c.b], 3 * i);
+       }
+     const index = [];
+-    // Each cell is split from its south-west to its north-east post, as the ground tiles are.
++    // Each cell is split from its north-west to its south-east post, as the ground tiles are.
+     for (let r = 0; r < rows - 1; r++)
+       for (let k = 0; k < cols - 1; k++) {
+         const nw = r * cols + k, ne = nw + 1, sw = nw + cols, se = sw + 1;
+-        index.push(sw, se, ne, sw, ne, nw);
++        index.push(sw, se, nw, se, ne, nw);
+       }
+     const g = new THREE.BufferGeometry();
+     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+diff --git a/medford/walk/src/drape.mjs b/medford/walk/src/drape.mjs
+index 5cfdf31..e062f88 100644
+--- a/medford/walk/src/drape.mjs
++++ b/medford/walk/src/drape.mjs
+@@ -1,5 +1,5 @@
+ // Vector ground near the camera: every mapped line, point and area of a tile as triangles lying on
+-// the drawn terrain. Each shape is cut to the two triangles of each 125 ft terrain cell it crosses,
++// the drawn terrain. Each shape is cut to the two triangles of each terrain cell it crosses,
+ // so every vertex lies in the plane of the ground triangle under it and edges stay sharp at eye height.
+ // Pure: `triangulate(contour, holes)` (THREE.ShapeUtils.triangulateShape) and `toRGBA` are passed in.
+ import {TILE_FT} from "./geo.mjs";
+@@ -148,7 +148,7 @@ export function drapeTile(i, j, items, parcels, style, ground, triangulate, toRG
+         for (let c = c0; c <= c1; c++)
+           for (let r = r0; r <= r1; r++) {
+             const ax = x0 + c * step, ay = y0 + r * step, bx = ax + step, by = ay + step;
+-            for (const tri of [[[ax, ay], [bx, ay], [bx, by]], [[ax, ay], [bx, by], [ax, by]]]) {
++            for (const tri of [[[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]]) {
+               const outer = clipRing(poly[0], tri);
+               if (!outer.length || Math.abs(ringArea(outer)) < 1e-4) continue;
+               const holes = poly.slice(1).map(h => clipRing(h, tri)).filter(h => h.length && Math.abs(ringArea(h)) > 1e-4);
+diff --git a/medford/walk/src/fronts.mjs b/medford/walk/src/fronts.mjs
+index bbba518..f43b887 100644
+--- a/medford/walk/src/fronts.mjs
++++ b/medford/walk/src/fronts.mjs
+@@ -325,11 +325,11 @@ function storeysIn(wallH, cls, info) {
+ 
+ /**
+  * The plan of a structure whose shape was measured (shapes.mjs), or null when its walls are too low for a
+- * storey. The shape stands on the Walk's ground at its middle, as a finished model does. Storeys are set by
++ * storey. The shape stands at its height z when the caller gives one, or on the Walk's ground at its middle. Storeys are set by
+  * the eave of the part with the most wall; a lower part carries as many of them as fit under its own eave.
+  */
+ function measuredPlan(shape, {b, box, info, ground, cls, look, obb, floor, area}) {
+-  const Z = ground(...shape.origin);
++  const Z = shape.z ?? ground(...shape.origin);
+   const length = walls => walls.reduce((a, w) => a + Math.hypot(w[3] - w[0], w[4] - w[1]), 0);
+   const parts = shape.sections.filter(([foot]) => foot === null);
+   const main = parts.reduce((a, s) => (!a || length(s[1]) > length(a[1]) ? s : a), null);
+diff --git a/medford/walk/src/geo.mjs b/medford/walk/src/geo.mjs
+index 5bad5bc..8cd4e39 100644
+--- a/medford/walk/src/geo.mjs
++++ b/medford/walk/src/geo.mjs
+@@ -6,6 +6,7 @@ import CITY from "./city.mjs";
+ export const TILE_FT = 1000;
+ export const EYE_FT = 5.5;
+ export const SLAB_FT = 1.5;
++export const SURVEY_FT = 25; // ft between posts, at the most, for a building to stand at its surveyed height
+ 
+ /** A terrain sampler over data/medford/layers/terrain.json. Heights in feet NAVD88. */
+ export function terrain(json) {
+@@ -22,9 +23,9 @@ export function terrain(json) {
+     return a * (1 - tc) * (1 - tr) + b * tc * (1 - tr) + d * (1 - tc) * tr + e * tc * tr;
+   }
+   /**
+-   * Height of the drawn ground mesh at a point: each 125 ft cell is two triangles split from its
+-   * south-west to its north-east post, as groundMesh builds it. Overlays and the walker use this,
+-   * so they sit exactly on the drawn surface.
++   * Height of the drawn ground mesh at a point: each cell of the grid is two triangles split from its
++   * north-west to its south-east post, as groundMesh builds it and as viewer/terrain.js cuts the street
++   * pieces along its 25 ft lattice. Overlays and the walker use this, so they sit exactly on the drawn surface.
+    */
+   function surface(x, y) {
+     const fc = (x - g.west) / g.step, fs = (y - g.north) / g.step;
+@@ -32,10 +33,12 @@ export function terrain(json) {
+     const u = fc - c, w = fs - s;
+     const r = -s; // the post row of the cell's south edge, counted south from the north edge
+     const za = at(c, r), zb = at(c + 1, r), zc = at(c, r - 1), zd = at(c + 1, r - 1);
+-    return u >= w ? za + u * (zb - za) + w * (zd - zb) : za + w * (zc - za) + u * (zd - zc);
++    return u + w <= 1 ? za + u * (zb - za) + w * (zc - za) : zd + (1 - u) * (zc - zd) + (1 - w) * (zb - zd);
+   }
+   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
+-  return {height, surface, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
++  // Whether the posts are close enough to follow the ground beside a building, so a measured one can stand at its surveyed height.
++  const surveyed = g.step <= SURVEY_FT;
++  return {height, surface, surveyed, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+ }
+ 
+ export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];
+diff --git a/medford/walk/src/ground.mjs b/medford/walk/src/ground.mjs
+index 33691d7..1faf827 100644
+--- a/medford/walk/src/ground.mjs
++++ b/medford/walk/src/ground.mjs
+@@ -27,6 +27,8 @@ const WATER_FT = 0.3;
+ // Swimming pools: the water's depth below the deck and the deck's width around a mapped pool (illustration).
+ const POOL_FT = 0.5, DECK_FT = 10;
+ export const SINK = 0.6;
++const VERGE_FT = 6; // ft of lawn level with a yard outside its lot line
++export const YARD_FT = 0.29; // ft a yard's lawn lies above the terrain, level with the sidewalk
+ const DROP = 0.14; // [ground r4] ft a dropped kerb's flare starts above the road (a lip at a driveway)   // ft the far raster ground sits below the street section, so the block always covers it
+ 
+ // A dropped kerb: viewer/ground.js curb() profile (granite, rounded arris) with its top at `top` ft
+@@ -76,6 +78,23 @@ export function skirt(ring, w) {
+   return {quads, outer: [...out, out[0], out[1]]};
+ }
+ 
++/** The band of lawn outside a yard, as counter-clockwise polygons, the way round offRoad cuts. */
++export function vergeOf(ring) {
++  return skirt(ring, VERGE_FT * 10).quads.map(([q]) => (ringArea(q) > 0 ? [q] : [[q[6], q[7], q[4], q[5], q[2], q[3], q[0], q[1]]]));
++}
++
++/** Whether a cut piece of a yard's band is a crumb left between road shapes: under 6 sq ft and nowhere within 1 ft of the lot. */
++export function crumb(ring, lot) {
++  if (Math.abs(ringArea(ring)) >= 600) return false;
++  for (let k = 0; k < ring.length; k += 2)
++    for (let i = 0; i < lot.length; i += 2) {
++      const j = (i + 2) % lot.length, ax = lot[i], ay = lot[i + 1], dx = lot[j] - ax, dy = lot[j + 1] - ay;
++      const t = Math.max(0, Math.min(1, ((ring[k] - ax) * dx + (ring[k + 1] - ay) * dy) / (dx * dx + dy * dy || 1)));
++      if (Math.hypot(ax + t * dx - ring[k], ay + t * dy - ring[k + 1]) < 10) return false;
++    }
++  return true;
++}
++
+ const boxes = new WeakMap();
+ function near(items, x, y, r, draw) {
+   if (!items.length) return;
+@@ -347,7 +366,22 @@ export function createGround(ctx) {
+     // Each yard a slightly different green (mowing, shade, care), so lot lines read on the lawn.
+     const greens = [0xffffff, 0xf1f6e4, 0xe6eed8, 0xfaf4e2, 0xdfe8d0, 0xf6f0dc].map(c => new THREE.Color(c));
+     const yardTint = p => greens[(p[0][0] * 7 + p[0][1] * 13 >>> 0) % greens.length];
+-    yield* lay(yardCut.cut.map(c => c.poly), grass, 0.29, i => yardTint(yardCut.src[yardCut.cut[i].from]));
++    yield* lay(yardCut.cut.map(c => c.poly), grass, YARD_FT, i => yardTint(yardCut.src[yardCut.cut[i].from]));
++    // Where buildings stand at their surveyed height, a yard wall on the lot line shows its foot. The strip from there to the
++    // sidewalk would be a dark trench on the low lawn, so near the walker a band outside each yard is level with it.
++    if (data.terrain.surveyed) {
++      const verge = [], lotOf = [], R = Math.min(r, 320);
++      near(yards, x, y, R, poly => {
++        for (const quad of vergeOf(poly[0]))
++          if (Math.hypot(quad[0][0] / 10 - x, quad[0][1] / 10 - y) < R) {
++            verge.push(quad);
++            lotOf.push(poly[0]);
++          }
++      });
++      yield;
++      const kept = (yield* offRoadSteps(verge, cutters, 500, 4000, toTriangles)).filter(c => !crumb(c.poly[0], lotOf[c.from]));
++      yield* lay(kept.map(c => c.poly), grass, YARD_FT - 0.02);
++    }
+     yield* lay(lotCut.cut.map(c => c.poly), road, 0.3);
+     yield* lay(lawnCut.cut.map(c => c.poly), grass, 0.31);
+     yield* waterways();
+diff --git a/medford/walk/src/meshes.mjs b/medford/walk/src/meshes.mjs
+index a6e95af..70b8845 100644
+--- a/medford/walk/src/meshes.mjs
++++ b/medford/walk/src/meshes.mjs
+@@ -176,7 +176,7 @@ export function groundMesh(THREE, i, j, ground, step, texture, style) {
+   for (let r = 0; r < n; r++)
+     for (let q = 0; q < n; q++) {
+       const a = r * (n + 1) + q, b = a + 1, c = a + n + 1, d = c + 1;
+-      idx.push(a, b, d, a, d, c);
++      idx.push(a, b, c, b, d, c); // split from the north-west to the south-east post, as geo.mjs surface()
+     }
+   const g = new THREE.BufferGeometry();
+   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+diff --git a/medford/walk/src/models.mjs b/medford/walk/src/models.mjs
+index 8530cfe..f535cad 100644
+--- a/medford/walk/src/models.mjs
++++ b/medford/walk/src/models.mjs
+@@ -4,8 +4,9 @@
+ // Geometry mode never draws one. If a model cannot load, its structure is drawn the usual way.
+ //
+ // Interface: createModels(ctx, {materials(), sky()}) -> {ready(), entry(b), add(group, b, record), loading()}
+-import {SINK} from "./ground.mjs";
++import {SINK, YARD_FT} from "./ground.mjs";
+ import {instanceRooms, HOME, OFFICE} from "../../../viewer/rooms.js";
++import {inRings} from "./geo.mjs";
+ import CITY from "./city.mjs";
+ 
+ /** The packed file as typed arrays. Throws when it is not the file its entry describes. */
+@@ -79,6 +80,24 @@ export function footing(rings, low, ground) {
+   return out;
+ }
+ 
++/** Feet from a point to the nearest edge of an outline, 0 inside it. Rings are in tenths of a foot, as a tile's are. */
++export function clear(rings, x, y) {
++  if (rings.some(poly => inRings(x * 10, y * 10, poly))) return 0;
++  let best = Infinity;
++  for (const poly of rings)
++    for (const r of poly)
++      for (let k = 0; k + 1 < r.length; k += 2) {
++        const n = (k + 2) % r.length, ax = r[k] / 10, ay = r[k + 1] / 10, dx = r[n] / 10 - ax, dy = r[n + 1] / 10 - ay;
++        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
++        best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
++      }
++  return best;
++}
++
++/** How far below the lawn a face's foot shade starts, in feet. The shade is 2 ft deep, made for a house front. A yard wall or
++ * a fence can be lower than that and would be black, so it fades from 1 ft to 4 ft clear of the house. */
++export const footShade = far => 1.5 * Math.max(0, Math.min(1, (far - 1) / 3));
++
+ export function createModels(ctx, look) {
+   const {THREE, data} = ctx;
+   const ref = data.manifest.models;
+@@ -122,9 +141,10 @@ export function createModels(ctx, look) {
+   }
+ 
+   function build(model, packed, b, record) {
+-    // The Walk's ground is averaged over a wide area, so the model stands on it as other structures do (boxOf),
+-    // not at its surveyed elevation, which could leave it floating or sunk.
+-    const [cx, cy] = packed.origin, entry = {...packed, origin: [cx, cy, yard(cx, cy)]};
++    // On a fine grid the model stands at its surveyed height, on the lawn. On a coarse one, averaged over a wide area, that
++    // could leave it floating or sunk, so it stands on the ground at its middle as other structures do (boxOf).
++    const [cx, cy] = packed.origin, surveyed = data.terrain.surveyed;
++    const entry = {...packed, origin: [cx, cy, surveyed ? packed.ground_navd88_ft + YARD_FT : yard(cx, cy)]};
+     const mats = look.materials(), sky = look.sky();
+     const material = {brick: mats.plain("brick"), boards: mats.plain("boards"), roof: mats.roof, paint: mats.trim};
+     const c = new THREE.Color();
+@@ -148,7 +168,10 @@ export function createModels(ctx, look) {
+       for (const [name, n] of [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]]) g.setAttribute(name, new THREE.BufferAttribute(part[name], n));
+       // The boards darken toward the ground, so each point needs the ground beside it: on a slope the middle's is too high.
+       const seat = new Float32Array(part.position.length / 3);
+-      for (let i = 0; i < seat.length; i++) seat[i] = Math.min(entry.origin[2], yard(part.position[i * 3], -part.position[i * 3 + 2]));
++      for (let i = 0; i < seat.length; i++) {
++        const x = part.position[i * 3], y = -part.position[i * 3 + 2];
++        seat[i] = Math.min(entry.origin[2], yard(x, y) + (surveyed ? SINK + YARD_FT : 0)) - footShade(clear(b[5], x, y));
++      }
+       g.setAttribute("wallBase", new THREE.BufferAttribute(seat, 1));
+       g.setAttribute("wallInfo", new THREE.BufferAttribute(new Float32Array(seat.length * 2), 2));
+       mesh(g, material[part.kind], `building model ${part.kind} ${b[0]}`);
+diff --git a/medford/walk/terrain.test.mjs b/medford/walk/terrain.test.mjs
+new file mode 100644
+index 0000000..7991eec
+--- /dev/null
++++ b/medford/walk/terrain.test.mjs
+@@ -0,0 +1,86 @@
++// node --test medford/walk/terrain.test.mjs
++// The drawn ground, the walker's ground and the draped street pieces are one surface, whatever the grid. Made-up ground, no town's data.
++import test from "node:test";
++import assert from "node:assert/strict";
++import {existsSync} from "node:fs";
++import {dirname, resolve} from "node:path";
++import {fileURLToPath, pathToFileURL} from "node:url";
++import {terrain} from "./src/geo.mjs";
++import {viewerTerrain} from "./src/data.mjs";
++import {drapeTile} from "./src/drape.mjs";
++import {groundMesh} from "./src/meshes.mjs";
++import {crumb, vergeOf} from "./src/ground.mjs";
++import {offRoad, ringArea} from "./src/streets.mjs";
++import {clear, footShade} from "./src/models.mjs";
++
++const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
++const threePath = resolve(root, "viewer/node_modules/three/build/three.module.js");
++const THREE = existsSync(threePath) ? await import(pathToFileURL(threePath)) : null;
++const skip = THREE ? false : "three is not installed";
++const made = step => {
++  const n = 1000 / step + 1;
++  const values = Array.from({length: n}, (_, r) => Array.from({length: n}, (_, c) => (r * 7919 + c * 104729 + r * c * 31) % 90));
++  return terrain({grid: {west: 0, north: 1000, step}, values});
++};
++
++test("only a fine grid lets a building stand at its surveyed height", () => {
++  assert.deepEqual([made(25).surveyed, made(125).surveyed], [true, false]);
++});
++
++for (const step of [25, 125]) {
++  test(`the drawn ground is the walker's ground on a ${step} ft grid`, {skip}, () => {
++    const t = made(step), g = groundMesh(THREE, 0, 0, t.height, step, null, {ground: 0}).geometry;
++    const p = g.attributes.position, ix = g.index.array;
++    assert.equal(ix.length, 6 * (1000 / step) ** 2);
++    for (let k = 0; k < ix.length; k += 3) {
++      const [a, b, c] = [ix[k], ix[k + 1], ix[k + 2]];
++      const mix = f => 0.5 * f.call(p, a) + 0.3 * f.call(p, b) + 0.2 * f.call(p, c);
++      const drawn = mix(p.getY), walked = t.surface(mix(p.getX), -mix(p.getZ));
++      assert.ok(Math.abs(drawn - walked) < 1e-3, `${drawn} ${walked}`);
++    }
++  });
++
++  test(`a draped street piece lies on the ground all over, on a ${step} ft grid`, {skip}, async () => {
++    const {drapeGeometry} = await import(pathToFileURL(resolve(root, "viewer/terrain.js")));
++    const t = made(step), vt = viewerTerrain(t, () => new THREE.Vector3());
++    const g = drapeGeometry(new THREE.PlaneGeometry(300, 180).rotateX(-Math.PI / 2).rotateY(0.4).translate(511, 0.4, -483), vt, [511, 483]);
++    const p = g.attributes.position, ix = g.index.array;
++    for (let k = 0; k < ix.length; k += 3) {
++      const mid = f => (f.call(p, ix[k]) + f.call(p, ix[k + 1]) + f.call(p, ix[k + 2])) / 3;
++      assert.ok(Math.abs(mid(p.getY) - 0.4 - t.surface(mid(p.getX), -mid(p.getZ))) < 2e-3);
++    }
++  });
++
++  test(`a Geometry shape lies on the ground all over, on a ${step} ft grid`, {skip}, () => {
++    const t = made(step), f = {g: [[3010, 3020, 7030, 3040, 6900, 7110, 2950, 6800]], kind: "area"};
++    const style = {passes: [{layer: "a", kind: "fill", color: "#ffffff"}]};
++    const cut = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(q => new THREE.Vector2(q.x, q.y)), h);
++    const {position: p} = drapeTile(0, 0, [{layer: "a", f}], [], style, t, cut, () => [1, 1, 1, 1]);
++    assert.ok(p.length);
++    for (let k = 0; k < p.length; k += 9) {
++      const mid = m => (p[k + m] + p[k + 3 + m] + p[k + 6 + m]) / 3;
++      assert.ok(Math.abs(mid(1) - 0.04 - t.surface(mid(0), -mid(2))) < 1e-3);
++    }
++  });
++}
++
++test("a house keeps its foot shade, and a yard wall clear of it loses most", () => {
++  const rings = [[[0, 0, 200, 0, 200, 300, 0, 300, 0, 0]]];
++  assert.deepEqual([clear(rings, 10, 10), clear(rings, 25, 10), clear(rings, 23, 34)], [0, 5, 5]);
++  assert.deepEqual([footShade(0), footShade(1), footShade(4), footShade(30)], [0, 0, 1.5, 1.5]);
++});
++
++test("the lawn outside a yard is cut back from the road, whichever way round the lot is drawn", () => {
++  const road = [[[-1000, -100, 1000, -100, 1000, -30, -1000, -30]]]; // its edge is 3 ft from the lot
++  for (const lot of [[0, 0, 500, 0, 500, 900, 0, 900], [0, 900, 500, 900, 500, 0, 0, 0]]) {
++    const cut = offRoad(vergeOf(lot), road).map(c => (c.poly || c)[0]);
++    const low = Math.min(...cut.flatMap(r => r.filter((_, k) => k % 2)));
++    assert.ok(cut.every(r => ringArea(r) > 0));
++    assert.ok(low >= -31 && low <= -29, `the lawn reaches ${low}`);
++  }
++});
++
++test("a small piece of lawn cut off from its lot is dropped, and one against the lot is kept", () => {
++  const lot = [0, 0, 500, 0, 500, 900, 0, 900], at = (y, s) => [100, y, 100 + s, y, 100 + s, y + s, 100, y + s];
++  assert.deepEqual([crumb(at(-50, 20), lot), crumb(at(-20, 20), lot), crumb(at(-60, 40), lot)], [true, false, false]);
++});
+diff --git a/medford_walk/shapes.py b/medford_walk/shapes.py
+index 6d59f17..6a582a2 100644
+--- a/medford_walk/shapes.py
++++ b/medford_walk/shapes.py
+@@ -38,7 +38,7 @@ def one(record, structure, origin):
+     if cover < COVER:
+         raise Refused(f"Shape {row} is refused: it stands on {cover:.0%} of structure {structure[0]}'s outline, less than {COVER:.0%}")
+     chimneys = [[*[v for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)) for v in at(x, y)], z0, z1] for x0, x1, y0, y1, z0, z1 in record["chimneys"]]
+-    return dict(id=structure[0], origin=[round(float(v), 2) for v in middle], sections=sections,
++    return dict(id=structure[0], origin=[round(float(v), 2) for v in middle], ground=round(frame["z0_navd88_ft"], 2), sections=sections,
+                 roof=[[[*at(x, y), z, e] for x, y, z, e in face] for face in record["roof"]], chimneys=chimneys,
+                 source=record["source"], median_ft=record["check"]["median_ft"], within_1ft=record["check"]["within_1ft"])
+ 

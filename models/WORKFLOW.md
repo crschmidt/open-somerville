@@ -114,7 +114,7 @@ This writes the record, then builds the GLB from the record alone, which shows t
 
 To get the GLBs, for Blender for example, run `PY models/rebuild.py`. The GLB is as the kit exports it: **meters, y up**, so building feet `(x, y, z)` are at `(x, z, -y) * 0.3048006`. It includes a slab of `ground`, which the Walk leaves out. To place it, turn by the record's `frame.x_axis_deg` and move to `frame.origin` (EPSG 2249, US survey feet).
 
-The Walk stands the model on its own smoothed ground at the origin and does not read `z0_navd88_ft`, so z = 0 must stay typical ground level. Keep the kit's material names: brick, wood, wall, roof, slate and glass get their own finish there, and anything else is plain paint.
+The Walk stands the model at its surveyed height, `frame.z0_navd88_ft`, on ground with a point every 25 ft. z = 0 must stay typical ground level. Keep the kit's material names: brick, wood, wall, roof, slate and glass get their own finish there, and anything else is plain paint.
 
 ## 8. Look at it in the Walk
 

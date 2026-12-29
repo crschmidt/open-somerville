@@ -13,7 +13,7 @@ Checked December 28, 2026. Public downloads only, with no sign-in or key. Digest
 | Zoning districts | City of Somerville | April 4, 2025, amended through December 12, 2024 | 1,469 | Public Domain |
 | Laser scan | USGS | Flown spring 2021 | 235,202,539 points read for heights. Tree crowns: 24,199 | Public domain |
 | Streets, sidewalks, crossings, signals, shop names, parks, water (Walk) | OpenStreetMap contributors | December 28, 2026, 18:23 UTC | 36,290 elements | [Open Database License](https://www.openstreetmap.org/copyright). Credit required, and a database made from it must stay open |
-| Ground height (Walk) | USGS 3DEP | Fetched December 28, 2026 | -5.3 to 145.8 ft | Public domain |
+| Ground height (Walk) | USGS 3DEP | Fetched December 28, 2026 | -10.0 to 146.4 ft, a point every 25 ft | Public domain |
 | Routes, stations and stops (Walk) | MBTA schedule feed | Winter 2027, version D | 26 rail shapes, 6 stations, 14 bus routes, 205 stops | MassDOT developer terms |
 | Where rail is underground or elevated (transit map) | MassGIS, `mbta_rapid_transit.zip` | November 2025 | | Use limit "None" |
 | Sound effects (Walk) | OpenMedford | | AI-generated clips, not recordings | [Stability AI Community License](../walk/assets/audio/sfx/SOURCES.md). Read it before commercial use |
@@ -43,9 +43,9 @@ The City states its terms. That is the main difference from [Medford's audit](ht
 - **Rail grade is matched within 300 ft on the transit map.** The MBTA's and MassGIS's lines are up to 270 ft apart. The shared limit of 150 ft left part of the Red Line without a grade.
 - **Sidewalk coverage is OpenStreetMap's.** 619 of 665 named streets have a mapped sidewalk. Not mapped does not mean there is none.
 - **In the Walk, windows, wall finishes, colors, roofs, cars and people are illustration.** So are the lettering and sign boards on shops. The shop names are OpenStreetMap's and can be out of date. The Display panel lists what is drawn and not recorded, and Geometry mode shows only records.
-- **A building model is illustration too.** It replaces the drawn front in the Walk's Illustrated mode only. Its card says which parts were measured, read from a photo or guessed. A model must match its building's row and ID and cover at least 70% of its outline. That does not catch a model turned back to front, so look at each one. It stands on the Walk's smoothed ground, not at its surveyed elevation.
+- **A building model is illustration too.** It replaces the drawn front in the Walk's Illustrated mode only. Its card says which parts were measured, read from a photo or guessed. A model must match its building's row and ID and cover at least 70% of its outline. That does not catch a model turned back to front, so look at each one. It stands at its surveyed height.
 - **The assessor photos behind the building models are public government records, not subject to rights restrictions.** That is this project's position. The site that serves them carries a general "All rights reserved" notice and gives no terms for the photos. The project publishes the models and links to the photos. It does not publish the photos themselves, because they can show people and license plates.
-- **Bridges and Green Line viaducts are drawn at ground level.** No deck heights were read. Transit paths are approximate.
+- **Bridges and Green Line viaducts are drawn at ground level.** No deck heights were read. Within 120 ft of a mapped bridge the ground is smoothed, so a street dips a little where it should cross level. Transit paths are approximate.
 - **The Red Line is underground here.** Davis station and its departures are shown, with no train or track.
 - **Tree crowns come from a leaf-off scan in 2021.** Trees planted or cut since are wrong, and no species is known.
 - **Departures and moving trains ask the MBTA from the visitor's browser** when the visitor opens the board or turns on live vehicles.
