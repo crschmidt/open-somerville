@@ -37,7 +37,7 @@ def value(text):
 def extent(p):
     q = p.get("area") or p.get("line")
     if not q:
-        return " ".join(f"{k} {p[k]}" for k in ("wall", "at", "box", "px") if k in p)
+        return " ".join(f"{k} {p[k]}" for k in ("on", "wall", "at", "box", "px") if k in p)
     q = np.array(q, float) if np.ndim(q[0]) else np.array(q, float).reshape(2, 2).T
     return "x {:g} to {:g}, y {:g} to {:g}".format(q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max())
 

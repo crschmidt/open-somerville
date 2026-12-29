@@ -12,12 +12,11 @@
 | Windows named "off the wall" | Wrong wall name, or a wall in the wrong place | Check the wall's `area` |
 | Guessed windows on top of yours | An added mass is not in `blank` | Name each added mass whose windows you list by hand |
 | A roof plane rises through the main roof | A flared skirt or bay roof with sloped `planes` | Give it a `cap` |
-| A loose piece | `rail` starts 0.3 ft above its line | Lower the line, or add posts |
-| Not watertight | A part only touches another, often a lattice on a wall, or bars that cross in one plane | Overlap or separate them. Spend two builds on it at most, then report it |
+| A loose `rail` | `rail` starts 0.3 ft above its line | Lower the line, or add posts |
+| Not watertight, or a loose piece | Two parts share only an edge, or a lattice's own bars do | The output names them. Move or thicken one by 0.03 ft. For a lattice alone, change its height by 0.05 ft |
 | A dark strip or ragged patch on a wall | A roof ends exactly in the plane of that wall | End it 0.4 ft inside the wall |
 | A roof-colored stripe under a parapet, or a dark line along a wall | A flat roof flush with the wall | Inset one of them, 0.02 ft or more |
 | Two surfaces flicker | They lie in one plane with different paint | Give them the same `paint`, or move one 0.03 ft |
-| "No steps lead down" when they do | `backs.py` does not see a flight built from separate treads | Say so in `notes` |
 | A skirt roof under a gable scores feet off | It is scored against the model's top | Score its plane alone with `laser.py <row> box` |
 
 ## Camera and photo
@@ -34,18 +33,18 @@
 
 ## Openings
 
-- An angled window, as in a bay, needs `"wall": "front", "at": 0`, `"turn": [x, y, degrees]` and a `box` worked out from the camera. Degrees is the direction the wall faces, outward from the bay, `atan2(ny, nx)`, less 180. `px` ignores `turn`. Say so in `notes`.
+- On an angled wall, give the opening `"on"` and `px` as in step 3, and it is placed for you. If it is reported past the end of the wall, or almost edge-on, look before you trust it. To place one by hand, use `"wall": "front", "at": 0`, `"turn": [x, y, degrees]` and a `box` about that point. Degrees is `atan2(ny, nx)` of the wall's outward direction, less 180.
 - Do not turn any other measured opening into a `box` just to pass the gate.
 - A door on an upper floor needs a `porches` floor under it, at its sill, or the gate objects. For the floor alone, use `{"raised": true, "roof": false, "rail": false, "levels": [z]}`. `set` and `drop` do not reach parts that `porches` makes: change its entry.
 - `panes.py` crashes if the first `px` window is very wide. Split a long band of windows.
 - `trim`: `"sill"` draws a tan stone sill. If `"casing"` leaves the glass too small, mark `px` around the outside of the trim, not the opening.
-- A slanted window or a single shutter is made by hand, from a `box` with `turn` or a thin `block`.
+- A single shutter is made by hand, from a thin `block`.
 - `glass_from` must be under 1, or the build crashes. On a door in `openings` it is ignored: add that door under `parts`.
 - On a steep wall, give `px` as the window's true top-left and bottom-right corners, not a box around it. Mark the glass, not a white casing.
 - Windows that share one casing are one entry, with `panes` and `post`.
 - `"shutters": true` on a paired window makes them too wide. Use thin blocks.
 - A window behind a `block` counts as buried. Build its surround from separate strips.
-- Doors share one color, and so do window frames. Where the photo shows another in plain view, lay thin blocks over it.
+- Doors share one color, and so do window frames, trim and lattices, unless `colors` has a key for the part. See step 3.
 - A door 1 ft wide or less crashes the build. So does a one-word window name in `solve`.
 - For an opening you know is there but cannot measure, add a `fill` part and say so in `unresolved`.
 
@@ -53,14 +52,13 @@
 
 - Give an added `mass` `"roof": "roof"`, a `thick` and an `overhang`, or its roof takes the wall color and has no edge.
 - `paint` ranges on one part must not overlap, or the later one may not show.
-- `lattice` and `column` take numbers for `z`, not `"ground"`. A lattice ignores its own `material` and takes the model's one `lattice` color.
+- `lattice` and `column` take numbers for `z`, not `"ground"`. A lattice ignores its own `material`: color it with `"lattice on NAME"` in `colors`.
 - `blank` needs each added mass by name. `["*"]` fails.
 - An added `mass` gets an overhang unless you set it to 0. Give a roof that runs into another none on that side. A list of overhangs is ignored where `area` is a polygon.
 - Mansard: one `mass` with four steep planes, a `cap` and a `base`, with separate masses for the lower eave and the top roof. A dormer's face stands at the mansard's foot or beyond.
 - Steep gambrel sides need `thick` near 0.06. A flared tower roof is two masses.
 - A wall gable flush with the front: set the main roof's front `overhang` to 0, add the eaves as `coping`, give the gable a `base` and stand it 0.15 ft proud.
 - `"cap": null` on a drafted chimney crashes the build. Use a thin cap.
-- Some lattice lengths come out not watertight, and a slightly different one fixes it.
 - `steps` fills in solid down to the ground or floor below. For an open flight between decks, use a thin `block` for each tread and a sloped `coping` for each side board.
 - White boards along roof edges are not automatic. Add them as `coping` where the photo shows them.
 - A curved wall edge has no part of its own. Stack thin blocks, and say so in `unresolved`.

@@ -4,6 +4,7 @@
     PY models/photo.py ROW zoom U0 V0 U1 V1 [U0 V0 U1 V1 ...]   zoom-1.png and so on: up to six areas in one picture
     PY models/photo.py ROW zoom "front door" "porch*"           the same around parts of the built model, with its edges beside
     PY models/photo.py ROW feet x=-27.5 U,V [U,V ...]           pixels to feet on a plane, x=, y= or z=
+    PY models/photo.py ROW wall NAME U0,V0,U1,V1 [...]          a window's pixels to its place on a part's wall, at any angle
     PY models/photo.py ROW pixel X,Y,Z [X,Y,Z ...]              feet to pixels
     PY models/photo.py ROW marks                                fit the camera again without each mark in turn: finds a wrong one
 
@@ -174,6 +175,102 @@ def feet(row, name, args):
         print(f"{uv[0]:g},{uv[1]:g} -> x {X[0]:.2f}  y {X[1]:.2f}  z {X[2]:.2f}   one pixel is {px:.2f} ft" + ("   << almost edge-on, so rough" if steep < 0.25 else ""))
 
 
+def walls(parts, name):
+    """The upright faces of a part, seen from above: (start, end, outward normal), and a test for a place inside another mass."""
+    import shapely
+    from shorthand import shape, top_at
+    part = next((p for p in parts if p["name"] == name and "area" in p), None)
+    if part is None:
+        sys.exit(f"No part named {name!r} with an area. Parts with walls: " + ", ".join(p["name"] for p in parts if p["type"] == "mass"))
+    others = [(p, shape(p["area"])) for p in parts if p["type"] == "mass" and p["name"] != name]
+
+    def buried(x, y, z):
+        return any(p.get("base", -9) < z < top_at(p, x, y) and g.contains(shapely.Point(x, y)) for p, g in others)
+    g = shapely.geometry.polygon.orient(shape(part["area"]))
+    P, out = np.array(g.exterior.coords), []
+    for a, b in zip(P[:-1], P[1:]):
+        e = b - a
+        if np.hypot(*e) < 0.8:
+            continue
+        out.append((a, b, np.array([e[1], -e[0]]) / np.hypot(*e)))
+    return out, buried
+
+
+def on_wall(c, faces, buried, px):
+    """Where an opening's pixels fall: the face its middle is on, and [from, to, bottom, top] about that face's middle.
+    Returns (face, middle of the face, box, how squarely the camera sees it, feet past the end of the wall)."""
+    import cv2
+    K = np.array(c["cam"][:7])
+    R, eye = cv2.Rodrigues(K[:3])[0], K[3:6]
+
+    def ray(u, v):
+        return np.array([(u - c["size"][0] / 2) / K[6], (v - c["size"][1] / 2) / K[6], 1]) @ R
+
+    found = []
+    for a, b, n in faces:
+        if (eye[:2] - a) @ n <= 0:
+            continue  # it faces away
+        m, L = (a + b) / 2, np.hypot(*(b - a))
+        # Along the wall as the kit turns a window: its own -x is the outward normal
+        along = np.array([n[1], -n[0]])
+
+        def hit(u, v):
+            d = ray(u, v)
+            t = ((m - eye[:2]) @ n) / (d[:2] @ n)
+            X = eye + d * t
+            return t, float((X[:2] - m) @ along), float(X[2])
+        (_, p, z1), (_, q, z0) = hit(*px[:2]), hit(*px[2:])
+        t, u, z = hit((px[0] + px[2]) / 2, (px[1] + px[3]) / 2)
+        if t <= 0 or buried(*(m + along * np.clip(u, 0.2 - L / 2, L / 2 - 0.2) + n * 0.3), z):
+            continue
+        d = ray((px[0] + px[2]) / 2, (px[1] + px[3]) / 2)
+        found.append((max(0, abs(u) - L / 2), t, (a, b, n), m, [min(p, q), max(p, q), min(z0, z1), max(z0, z1)], abs(d[:2] @ n) / np.linalg.norm(d), L))
+    if not found:
+        return None
+    found.sort(key=lambda f: (round(f[0] * 2), f[1]))  # on the wall first, then the nearest
+    over, _, face, m, box, square, L = found[0]
+    return face, m, box, square, max(over, max(-L / 2 - box[0], box[1] - L / 2, 0))
+
+
+def placed(c, parts, p, photo):
+    """A window or door given as {"on": part, "px": [...]}, with its place worked out. Returns (part, a line about it)."""
+    q = {k: v for k, v in p.items() if k not in ("on", "px")}
+    got = on_wall(c, *walls(parts, p["on"]), p["px"])
+    if got is None:
+        sys.exit(f"{p['name']}: the camera sees no wall of {p['on']} there.")
+    (_, _, n), m, box, square, over = got
+    said = f"{p['name']}: {box[1] - box[0]:.1f} x {box[3] - box[2]:.1f} ft, sill {box[2]:.1f}"
+    ax = int(abs(n[1]) > abs(n[0]))
+    if abs(n[ax]) > 0.9995:  # a straight wall: an ordinary measured opening, which the checks can count
+        q |= {"wall": (("back", "left") if n[ax] > 0 else ("front", "right"))[ax], "at": round(float(m[ax]), 2), "px": [photo, *p["px"]]}
+        said += f", {q['wall']} wall at {q['at']}"
+    else:
+        q |= {"wall": "front", "at": 0, "box": [round(float(v), 2) for v in box], "seen": [photo, *p["px"]],
+              "turn": [*(round(float(v), 3) for v in m), round(float(np.degrees(np.arctan2(n[1], n[0]))) - 180, 2)]}
+        said += f", on the wall facing {np.degrees(np.arctan2(n[1], -n[0])):+.0f} degrees from the street (+ is left)"
+    if over > 0.3:
+        said += f"   << {over:.1f} ft past the end of that wall. Wrong pixels, wrong part, or a camera that is off"
+    if square < 0.25:
+        said += "   << almost edge-on, so its width is rough. Give a usual width by hand if it looks wrong"
+    return q, said
+
+
+def expanded(d):
+    from shorthand import expand
+    load = lambda n: json.loads((d / n).read_text())  # noqa: E731
+    return expand(load("spec.json"), load("facts.json"), load("solved.json")["boxes"])
+
+
+def wall(row, name, args):
+    d = kit.WORK / row
+    c, parts = camera(d, name), expanded(d)
+    for i, px in enumerate(points(args[1:], 4)):
+        q, said = placed(c, parts, {"type": "window", "name": f"{args[0]} window {i + 1}", "from": "photo", "on": args[0], "px": px}, name)
+        print(said)
+        print("  " + json.dumps(q))
+    print('To use one, put {"type": "window", "name": ..., "from": "photo", "on": "' + args[0] + '", "px": [...]} in "parts". apply places it again whenever the camera moves.')
+
+
 def pixel(row, name, args):
     from solve import project
     c = camera(kit.WORK / row, name)
@@ -233,8 +330,8 @@ def main(a):
     row, what, *rest = a
     if what == "marks" and not rest:
         marks(row, name)
-    elif what in ("zoom", "feet", "pixel") and rest:
-        {"zoom": zoom, "feet": feet, "pixel": pixel}[what](row, name, rest)
+    elif what in ("zoom", "feet", "wall", "pixel") and rest:
+        {"zoom": zoom, "feet": feet, "wall": wall, "pixel": pixel}[what](row, name, rest)
     else:
         sys.exit(__doc__)
 

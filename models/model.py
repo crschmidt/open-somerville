@@ -8,7 +8,7 @@
     PY models/model.py check                                       every saved record against data/
 
 Use --by-hand in place of --model and --thinking if a person read the photo or changed spec.json.
-The modeling is the Open Cambridge kit at the commit in kit.json, unedited. This file only calls it in order and writes
+The modeling is the Open Cambridge kit at the commit in kit.json, unedited, built through builder.py. This file only calls it in order and writes
 the saved record, because the kit's own save names Cambridge's assessor pages.
 """
 import contextlib
@@ -17,11 +17,14 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import numpy as np
 
 import kit
 
@@ -32,7 +35,8 @@ sys.path.insert(1, str(kit.SCRIPTS))
 def run(name, *args):
     """One kit script. Returns what it printed, and stops everything if it failed."""
     t = time.time()
-    r = subprocess.run([sys.executable, str(kit.SCRIPTS / f"{name}.py"), *map(str, args)], capture_output=True, text=True,
+    script = HERE / "builder.py" if name == "builder" else kit.SCRIPTS / f"{name}.py"
+    r = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True,
                        env={**os.environ, "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2"})
     out = (r.stdout + r.stderr).strip()
     if r.returncode:
@@ -67,7 +71,7 @@ def start(args):
 
 def finish(row):
     d = kit.WORK / row
-    built = run("solve", d), run("build", d)
+    built = run("solve", d), run("builder", d)
     print(*built, sep="\n", flush=True)
     together(d, "look", "panes", "drape", "paint", "check")  # each reads the built model and writes its own files
     print(run("gate", d))
@@ -75,8 +79,8 @@ def finish(row):
     import review
     review.main(row)
     backs.main(row)
-    if "watertight True" not in built[1]:
-        print("The model is not watertight, and the gate does not check that. Find the part that only touches another and overlap or separate them.")
+    if why := re.search(r"^(Not watertight|Touches nothing).*", built[1], re.M | re.S):
+        print("The gate does not check this:", why[0], sep="\n")
 
 
 def in_sheet_pixels(d, r):
@@ -123,6 +127,22 @@ def named(d, r):
     return r
 
 
+def on_walls(d, r):
+    """Take out the windows and doors given as {"on": part, "px": [...]}, with their pixels in the photo's own."""
+    from sheet import shown
+    later = [p for p in r.get("parts", []) if "on" in p]
+    for p in later:
+        if p.get("type") not in ("window", "door") or np.shape(p.get("px")) != (4,) or not p.get("name"):
+            sys.exit(f'{p.get("name", p)}: a part with "on" is a window or a door with a "name" and "px": [left, top, right, bottom].')
+    if later:
+        r["parts"] = [p for p in r["parts"] if "on" not in p]
+        if r.get("pixels") != "photo":
+            name = r.get("photo", "photo-0") + ".png"
+            k = shown(*next(p["size"] for p in json.loads((d / "facts.json").read_text())["photos"] if p["file"] == name))
+            later = [{**p, "px": [v / k for v in p["px"]]} for p in later]
+    return later
+
+
 def apply(row, who):
     d = kit.WORK / row
     f = d / "reading.json"
@@ -131,8 +151,23 @@ def apply(row, who):
         sys.exit(made.WHO)
     flags = ["--by-hand"] if who["by"] == "person" else ["--model", who["model"], "--thinking", who["thinking"]]
     wrapped = d / "readings.json"  # the kit takes readings of many buildings in one file
-    wrapped.write_text(json.dumps({row: named(d, in_sheet_pixels(d, json.loads(f.read_text())))}, indent=1))
-    print(run("apply", wrapped, row, *flags))
+    reading = json.loads(f.read_text())
+    later = on_walls(d, reading)
+    r = named(d, in_sheet_pixels(d, reading))
+
+    def give():
+        wrapped.write_text(json.dumps({row: r}, indent=1))
+        return run("apply", wrapped, row, *flags)
+    said = give()
+    if later:  # these need the camera, and the camera needs the marks
+        import photo
+        name = r.get("photo", "photo-0")
+        run("solve", d)
+        c, parts = photo.camera(d, name), photo.expanded(d)
+        got = [photo.placed(c, parts, p, name) for p in later]
+        r = {**r, "parts": r.get("parts", []) + [q for q, _ in got]}
+        said = give() + "\nplaced on walls:\n" + "\n".join("  " + s for _, s in got)
+    print(said)
     finish(row)
 
 
@@ -155,7 +190,7 @@ def save(row, who):
     for a, b in zip(rec["sources"]["assessor"], facts["assessor"], strict=True):
         a["url"] = b["url"]
     rec["made_with"]["kit"]["repository"] = kit.PIN["repository"]
-    rec["made_with"]["somerville"] = {"gather.py": facts.get("gathered_with", "an earlier version, digest not kept"), "model.py": digest(HERE / "model.py")[:12]}
+    rec["made_with"]["somerville"] = {"gather.py": facts.get("gathered_with", "an earlier version, digest not kept"), "model.py": digest(HERE / "model.py")[:12], "builder.py": digest(HERE / "builder.py")[:12]}
     out = {}
     for k, v in rec.items():
         out[k] = v

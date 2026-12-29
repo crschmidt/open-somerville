@@ -63,7 +63,15 @@ Change parts in the reading, never in `spec.json`.
 - A gable's eave has two ends, at the wall and at the front. Mark the one the plan names.
 - If a ridge or eave tip is out of the picture or behind leaves, extend its two straight edges until they cross and mark that point. A negative pixel is fine. Leave out any other corner you cannot see.
 
-**Openings.** Give measured ones as `px`, which is what the checks count. List a wall's windows or put the wall in `blank`. For a wall set back behind a porch, add the `window` or `door` under `parts` with its own `at`, or it lands on the wrong plane.
+**Openings.** Give measured ones as `px`, which is what the checks count. List a wall's windows or put the wall in `blank`. For an angled wall, as in a bay, tower or cut corner, or a wall set back behind a porch, name the part it is on and add it under `parts`. It is placed on that part's wall each time you apply:
+
+```json
+{"type": "window", "name": "bay left window", "from": "photo", "on": "front bay", "px": [584, 580, 615, 761]}
+```
+
+`PY models/photo.py <row> wall "front bay" 584,580,615,761` shows where that would land. A `door` works too.
+
+**Colors.** A key such as `"door on front A door 2"`, `"frame on front A window*"` or `"trim on porch rail*"` in `colors` paints that material on those parts alone. Compare each door, railing and lattice with the photo. For part of a wall, use `paint`.
 
 ```sh
 PY models/model.py apply <row> --model <your exact model ID> --thinking unknown

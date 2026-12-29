@@ -102,7 +102,7 @@ Being random, they show what the whole city is like. They will be scattered, one
 - **Trees did not stop either house behind them.** Enough showed to place the camera, and the laser gave the rest.
 - **A row must be modeled together.** 20 Mondamin Ct is right by itself. In the Walk the made-up neighbors stand about 1.6 ft in front of it, leave a half-foot gap on its right, and put a porch across half its entry. It is held back from the site until its row is modeled; its record is on the local branch `model/115139-20-mondamin-ct`.
 - **Backs are the laser's shapes with guessed doors and windows,** in every house. No photo shows one.
-- **Tools the agents asked for more than once:** place a window on an angled wall from its pixels; name the part that is not watertight; stop `backs.py` saying no steps lead down when they do; more than one color for doors and window frames.
+- **Tools the agents asked for more than once are built,** on December 29, 2026: an opening is placed on an angled wall from its pixels; the parts where a model is not closed are named; the questions about backs see photo doors, separate treads and landings beside decks; and a single door, frame, railing or lattice can have its own color. Not used by an agent yet, so the next houses are their first real test.
 
 ### 3. Review by risk
 

@@ -7,7 +7,7 @@
 
 Run python3 models/kit.py once first. tools/walk.py runs this before it packs the models. The GLBs are not checked in.
 
-The builder is the kit's build.py, unedited. It reads a work folder, so each record keeps in "build" what that folder
+The builder is the kit's build.py, unedited, with the additions in builder.py. It reads a work folder, so each record keeps in "build" what that folder
 had and the spec does not:
   boxes       each opening read from a photo, in feet on its wall: [from, to, bottom, top]
   footprint   the building's outline, in the record's frame
@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import builder  # noqa: E402
 import kit  # noqa: E402
 
 SPECS, GLBS = kit.ROOT / "models/specs", kit.ROOT / "models/glb"
@@ -51,6 +52,7 @@ def glb(record):
     """The model of one record, as the bytes of a GLB file."""
     sys.path.insert(1, str(kit.SCRIPTS))
     import build
+    builder.install(build)
     # The saved ground is already smoothed. Its points are the builder's own grid, so they come back as they were.
     build.gaussian_filter = lambda z, *_: z
     saved = record["build"]
@@ -120,7 +122,7 @@ def main():
     a = a.parse_args()
     kit.ready()
     GLBS.mkdir(exist_ok=True)
-    code = hashlib.sha256(json.dumps([kit.PIN["tree"], Path(__file__).read_text(), sys.version, [version(n) for n in LIBRARIES]]).encode())
+    code = hashlib.sha256(json.dumps([kit.PIN["tree"], Path(__file__).read_text(), Path(builder.__file__).read_text(), sys.version, [version(n) for n in LIBRARIES]]).encode())
     want = {}
     for f in SPECS.glob("*.json"):
         key = code.copy()
