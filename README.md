@@ -22,7 +22,7 @@ Then open <http://localhost:8274/>, which links to all of them.
 | `models/` | Finished models of single buildings: a saved record for each, from which the build makes a GLB in `models/glb/`, not checked in. `models/shapes/` has roofs and wall tops measured from the laser scan, one compressed file for each map tile, for the atlas and for the Walk, which draws its own windows on them |
 | `scenes/` | Models of whole streets, drawn in the Walk in place of the made-up street: a GLB for each and a record of where it stands and what it rests on |
 | `tools/` | The order of the build, and the steps only Somerville has |
-| `engine.json`, `engine-patches/` | Which commit of the shared code to use, and twelve patches to it |
+| `engine.json`, `engine-patches/` | Which commit of the shared code to use, and the patches to it |
 
 The builders and the atlas viewer come from OpenMedford at a pinned commit. They are fetched into `.engine/` and are not kept here. [What the three cities share](docs/SHARED.md) explains why, and how the split could work for all of them.
 
