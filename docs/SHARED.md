@@ -83,6 +83,7 @@ Each of these is a small change to the shared code that would help the next town
 | The street and transit pages name Medford in their text | [tools/pages.py](../tools/pages.py) changes the words as it copies them, and stops if they are not found | Read them from the profile |
 | The transit map builds every parcel outline again on each scroll event, about 350 ms a time | `tools/pages.py` keeps the path and redraws once a frame | Take the change |
 | The Walk drew every rail line at street level | A list of underground routes in patch 0003 | Take the patch |
+| The Walk had no way to see the real street | Patch 0014: a town whose manifest names street photos (`photos`), as [tools/street_photos.py](../tools/street_photos.py) makes them, gets a **Street photos** button. `street-photos.mjs` finds the photo nearest the walker and steps along the street, `photo-viewer.mjs` draws a 360, front or rear photo turned to its true direction, and `photo-math.mjs` has the arithmetic and its tests. An open photo is a fourth part of the link. A town with no photos gets no button and the same links as before. Medford's own build was not run | Take the patch |
 
 ## Decisions for people, not code
 

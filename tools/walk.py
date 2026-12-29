@@ -25,6 +25,7 @@ sys.path.insert(1, str(ROOT / "models"))
 import shape_tiles  # noqa: E402
 import outlines  # noqa: E402
 import paving  # noqa: E402
+import street_photos  # noqa: E402
 
 CITY = json.loads((ROOT / "city/walk.json").read_text())
 RASTER = ROOT / "sources/terrain/dem.bsq"
@@ -92,6 +93,8 @@ def tiles():
     manifest = json.loads(files["manifest.json"])
     manifest["heights"] = dict(path="data/walk/heights.csv", sha256=hashlib.sha256(files["heights.csv"]).hexdigest(),
                                bytes=len(files["heights.csv"]), count=n, basis=BASIS, credit="USGS 3DEP laser scan, 2021")
+    if photos := street_photos.manifest():
+        manifest["photos"] = photos
     files["manifest.json"] = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
     build.write(files)
     for m in (fronts, ground, feel, skyline):

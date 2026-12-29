@@ -1,0 +1,1257 @@
+diff --git a/medford/walk/README.md b/medford/walk/README.md
+index 93fd7ad..ff212b6 100644
+--- a/medford/walk/README.md
++++ b/medford/walk/README.md
+@@ -146,6 +146,7 @@ The modules:
+ | `ride-panel.mjs` | ride along: the follow camera and the panel (with `ride.mjs`, the pure rules) | `start(id)`, `end(reason)`, `card(id)`, `available(id)`, `rideable(trip)`, `look(dx, dy)`, `zoom(k)`, `on`, `state` |
+ | `ui.mjs` | the control surface: search, Places, place bar, Illustrated and Geometry, Display, inspector, minimap, walk bar, Turn menu, notices, attribution, load cover | `wire()`, `credits()`, `legend()`, `pick(x, y)`, `notice(text, ms)`, `addSwitch({id, label, title, checked, onChange})` adds a Display switch for any module and returns its input. The inspector reads `rec.storeys` on a structure with no height (Illustrated mode says "height not recorded; drawn from N storeys as illustration"), and any picked object whose `userData` has `record` and `describe()` shows `describe()`'s HTML. A module that owns a kind of object may offer `inspect(hit)` returning `{selected, html}` (the trees do); a tap on near relief reads the structure it belongs to (`buildings.structureAt(x, y)`); a tap on any other illustrated object names it as illustration above the ground record under it |
+ | `minimap.mjs`, `search.mjs`, `views.mjs` | the round minimap, the street, place and address search (used by `ui.mjs`), and the places' opening views (used by `movement.mjs`; camera choices, not records, each on a named OSM street, checked by the tests) | `createMinimap(ctx, canvas)`, `createSearch(ctx)` with `addressOf(loc)`, `streetIndex(paths)`, `rank(items, q, n)`, `norm(text)`, `viewFor(key)` |
++| `street-photos.mjs` | photos of the real street over the Walk, in a town whose manifest names some (`photos`), with `photo-viewer.mjs`, which draws one, and `photo-math.mjs`, the pure part | `on`, `now()`, and `W.streetPhotos`: `open({photo, x, y, heading, feature})`, `near(x, y)`, `close()`. Marks the items `W.cityLayers.near(x, y, ft)` gives |
+ 
+ Shared helpers: `geo.mjs` (terrain, tiles, address, collisions), `style.mjs` (the two styles and their illustration labels), `paint.mjs` (the tile painter), `drape.mjs` (geometry mode vector ground), `meshes.mjs` (structure, marker and post meshes).
+ 
+diff --git a/medford/walk/src/app.mjs b/medford/walk/src/app.mjs
+index 16710fe..6de2f1e 100644
+--- a/medford/walk/src/app.mjs
++++ b/medford/walk/src/app.mjs
+@@ -32,6 +32,7 @@ import {createReports} from "./reports.mjs";
+ import {project} from "./vehicles.mjs";
+ import {createRide} from "./ride-panel.mjs";
+ import {createSound} from "./sound.mjs";
++import {createStreetPhotos} from "./street-photos.mjs";
+ import {HERE_HASH, HERE_NOTICES, askPosition, hereTarget} from "./here.mjs";
+ import CITY from "./city.mjs";
+ 
+@@ -234,7 +235,7 @@ function frame(now) {
+         W.compiledFrom = from;
+       }, () => (compiling = false));
+     }
+-  } else modules.light.render();
++  } else if (!modules.photos.on) modules.light.render(); // nothing of the Walk shows under a street photo
+   if (W.ready) W.workTimes.push(performance.now() - now);
+   if (W.workTimes.length > 2000) W.workTimes.splice(0, 1000);
+   requestAnimationFrame(frame);
+@@ -292,6 +293,8 @@ async function start() {
+   modules.ride = W.ride = createRide(ctx);
+   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
+   modules.sound = W.sound = createSound(ctx);
++  // Photos of the real street, over the Walk (street-photos.mjs). Does nothing in a town without them.
++  modules.photos = createStreetPhotos(ctx);
+   modules.ui = createUI(ctx);
+   // --- light builder: the distance beyond the loaded range (distance.mjs) ---
+   modules.distance = createDistance(ctx);
+diff --git a/medford/walk/src/geo.mjs b/medford/walk/src/geo.mjs
+index 7ffa091..67b7a1d 100644
+--- a/medford/walk/src/geo.mjs
++++ b/medford/walk/src/geo.mjs
+@@ -76,6 +76,7 @@ export function readState(search, hash, places, start = {place: CITY.start.key,
+   const city = q.get("city") !== "0";
+   const sources = q.get("sources") === "1";
+   const parts = String(hash || "").replace(/^#/, "").split(",").map(Number);
++  const photo = /^#?-?[\d.]+,-?[\d.]+,-?[\d.]+,([\w-]{8,90})$/.exec(String(hash || ""))?.[1]; // an open street photo (street-photos.mjs)
+   const first = places.find(p => p.key === start.place) || places[0];
+   let view = {x: first.point[0] / 10, y: first.point[1] / 10, heading: start.heading_deg || 0, place: first.key};
+   const named = places.find(p => "#" + p.key === hash);
+@@ -86,7 +87,7 @@ export function readState(search, hash, places, start = {place: CITY.start.key,
+   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
+     view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
+   }
+-  return {mode, city, ...(sources ? {sources} : {}), ...view};
++  return {mode, city, ...(sources ? {sources} : {}), ...(photo ? {photo} : {}), ...view};
+ }
+ 
+ /** The address for a view: query keeps the mode, the City switch and the source view, the hash keeps position and heading. */
+@@ -104,7 +105,7 @@ export function writeState(s) {
+   // --- end movement.mjs ---
+   const qs = q.toString();
+   const h = ((Math.round(s.heading) % 360) + 360) % 360;
+-  return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h;
++  return (qs ? "?" + qs : "") + "#" + s.x.toFixed(1) + "," + s.y.toFixed(1) + "," + h + (s.photo ? "," + s.photo : "");
+ }
+ 
+ /** Even-odd point in rings given as flat [x0, y0, x1, y1, ...] lists. */
+diff --git a/medford/walk/src/movement.mjs b/medford/walk/src/movement.mjs
+index a5f5034..20a5c98 100644
+--- a/medford/walk/src/movement.mjs
++++ b/medford/walk/src/movement.mjs
+@@ -496,6 +496,7 @@ export function createMovement(ctx) {
+       onLine();
+       turnToPath();
+     },
++    face: h => look(h, shownTilt), // turn on the spot (street-photos.mjs)
+     lookAhead: turnToPath,
+     pace: () => pace,
+     nextPace: () => setPace(faster(pace === "stroll" ? 1 : pace)),
+diff --git a/medford/walk/src/photo-math.mjs b/medford/walk/src/photo-math.mjs
+new file mode 100644
+index 0000000..ad626fb
+--- /dev/null
++++ b/medford/walk/src/photo-math.mjs
+@@ -0,0 +1,151 @@
++// The arithmetic of street photos (street-photos.mjs), with no DOM and no three.js, so Node tests can load it:
++// reading a tile of photos, which way a photo looks, which photos one step away are, and where an item's own
++// photo was taken.
++//
++// A photo is {id, kind, n, t, x, y, h, p, o, posed, next}: its number n, time t in microseconds since 1970, place in
++// local feet, heading, tilt and lean in degrees, whether that direction is a full pose, and whether photo n + 1 is one
++// step along the street.
++const RAD = Math.PI / 180;
++export const wrap = d => ((d % 360) + 540) % 360 - 180;
++export const toward = (x, y) => (Math.atan2(x, y) / RAD + 360) % 360;
++
++/** The photos of one tile file. kinds: the names of the kinds, in the file's order. */
++export function readPhotos(doc, kinds) {
++  let n = 0, t = 0;
++  return doc.n.map((step, i) => {
++    n += step;
++    t += doc.t[i];
++    const run = doc.runs[doc.run[i]];
++    return {id: run.replace("*", String(t)), run, kind: kinds[doc.kind[i]], n, t, x: doc.x[i] / 10, y: doc.y[i] / 10,
++      h: doc.h[i] / 10, p: doc.p[i] / 10, o: doc.o[i] / 10, posed: !!(doc.f[i] & 1), next: !!(doc.f[i] & 2)};
++  });
++}
++
++/** The way a camera points, as unit vectors (east, north, up): ahead through the middle of the picture, right and up in it. */
++export function axes({h, p, o}) {
++  const [H, P, O] = [h * RAD, p * RAD, o * RAD];
++  const ahead = [Math.sin(H) * Math.cos(P), Math.cos(H) * Math.cos(P), Math.sin(P)];
++  const level = [Math.cos(H), -Math.sin(H), 0], over = [-Math.sin(H) * Math.sin(P), -Math.cos(H) * Math.sin(P), Math.cos(P)];
++  return {ahead, right: level.map((v, i) => v * Math.cos(O) - over[i] * Math.sin(O)), up: over.map((v, i) => v * Math.cos(O) + level[i] * Math.sin(O))};
++}
++
++/** Where a direction (east, north, up) falls in a photo, as parts of its width and height from the top left, or null.
++ * lens: {width, height, focal} in pixels, with no focal for a 360 photo. */
++export function inPicture(photo, dir, lens) {
++  const {ahead, right, up} = axes(photo), dot = a => a[0] * dir[0] + a[1] * dir[1] + a[2] * dir[2];
++  const [a, r, u] = [dot(ahead), dot(right), dot(up)];
++  if (!lens.focal) return [0.5 + Math.atan2(r, a) / (2 * Math.PI), 0.5 - Math.asin(u / Math.hypot(a, r, u)) / Math.PI];
++  if (a <= 0) return null;
++  const at = [0.5 + (r / a) * lens.focal / lens.width, 0.5 - (u / a) * lens.focal / lens.height];
++  return at.every(v => v >= 0 && v <= 1) ? at : null;
++}
++
++const NEAR = 12, FAR = 62, STRIDE = 24, APART = 42; // ft and degrees
++/** The photos one step away, at most one in each direction, along the street and round corners.
++ * open(x, y): whether a point is clear of buildings. A photo of a front or rear camera steps only to ones that look about the same way. */
++export function stepsFrom(photo, photos, open = () => true) {
++  const found = [];
++  for (const q of photos) {
++    if (q.kind !== photo.kind || q.id === photo.id) continue;
++    const dx = q.x - photo.x, dy = q.y - photo.y, d = Math.hypot(dx, dy);
++    if (d < NEAR) continue;
++    // The next and the last photo of the same drive are a step even when the car was fast, or photos between are left out.
++    const linked = (photo.next && q.n === photo.n + 1) || (q.next && q.n === photo.n - 1);
++    if (d > FAR && !linked) continue;
++    if (photo.kind !== "360" && Math.abs(wrap(q.h - photo.h)) > 60) continue;
++    found.push({photo: q, heading: toward(dx, dy), distance: d, score: Math.abs(d - STRIDE) + (linked ? -14 : q.run === photo.run ? -4 : 0)});
++  }
++  const kept = [];
++  for (const s of found.sort((a, b) => a.score - b.score)) {
++    if (kept.length === 6) break;
++    if (kept.some(k => Math.abs(wrap(k.heading - s.heading)) < APART)) continue;
++    const clear = [0.25, 0.5, 0.75].every(f => open(photo.x + (s.photo.x - photo.x) * f, photo.y + (s.photo.y - photo.y) * f));
++    if (clear) kept.push(s);
++  }
++  return kept;
++}
++
++/** The step nearest to a heading, or null when none is within 75 degrees of it. */
++export function stepToward(steps, heading) {
++  let best = null, off = 75;
++  for (const s of steps) {
++    const d = Math.abs(wrap(s.heading - heading));
++    if (d < off) [best, off] = [s, d];
++  }
++  return best;
++}
++
++/** The best photo of a kind at a place: near, and taken on the same drive as `like` when there is one. */
++export function photoAt(photos, kind, x, y, reach, like = null) {
++  let best = null, least = Infinity;
++  for (const q of photos) {
++    if (q.kind !== kind) continue;
++    const d = Math.hypot(q.x - x, q.y - y);
++    if (d > reach) continue;
++    const score = d + (like ? Math.min(30, Math.abs(q.t - like.t) / 1e5) : 0);
++    if (score < least) [best, least] = [q, score];
++  }
++  return best;
++}
++
++/** The photo's name in an address or a link. An item's own photo is named after the frame it was drawn on. */
++export const photoName = address => decodeURIComponent(String(address ?? "").split(/[?#]/)[0].split("/").pop()).replace(/\.\w+$/, "").split("__")[0];
++
++/** The SHA-256 digest of a text, as hex. Browsers have it only on https and localhost. */
++export async function digestOf(text) {
++  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
++  return Array.from(new Uint8Array(raw), b => b.toString(16).padStart(2, "0")).join("");
++}
++
++/** The photo an item was found in, from its address: {photo, exact}. An address names a drive and a time, so a photo
++ * that is not in the tiles is placed between the ones taken just before and after it on the same drive. */
++export function photoOf(address, photos) {
++  const id = photoName(address), digits = /\d{13,}/.exec(id);
++  const same = photos.find(q => q.id === id);
++  if (same) return {photo: same, exact: true};
++  if (!digits) return null;
++  const run = id.replace(digits[0], "*"), t = Number(digits[0]);
++  let a = null, b = null;
++  for (const q of photos) {
++    if (q.run !== run) continue;
++    if (q.t <= t && (!a || q.t > a.t)) a = q;
++    if (q.t >= t && (!b || q.t < b.t)) b = q;
++  }
++  if (!a || !b || b.t - a.t > 12e6 || Math.hypot(b.x - a.x, b.y - a.y) > 150) return null;
++  const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0, mix = k => a[k] + (b[k] - a[k]) * f;
++  return {photo: {id, run, kind: a.kind, n: null, t, x: mix("x"), y: mix("y"), h: (a.h + wrap(b.h - a.h) * f + 360) % 360, p: mix("p"), o: mix("o"),
++    posed: a.posed && b.posed, next: false}, exact: false};
++}
++
++/** How high an item usually is above the ground, in feet, or null when its kind has no usual height.
++ * usual: {ft: {kind: height}, beside: {kind: {other kind: height}}}. A signal on a post is lower than one on an arm over
++ * the road, and only the first has a pole at its own place. */
++export function usualHeight(f, items, usual) {
++  for (const [kind, ft] of Object.entries(usual?.beside?.[f.kind] || {}))
++    if (items.some(q => q.kind === kind && Math.hypot(q.x - f.x, q.y - f.y) < 3)) return ft;
++  return usual?.ft?.[f.kind] ?? null;
++}
++
++/** Items at the same place, such as the signs of one post, as lists in the order they came. */
++export function byPlace(items, apart = 1.2) {
++  const places = [];
++  for (const f of items) {
++    const p = places.find(([q]) => Math.hypot(q.x - f.x, q.y - f.y) < apart);
++    if (p) p.push(f);
++    else places.push([f]);
++  }
++  return places;
++}
++
++/** The size of a JPEG from its first bytes: [width, height], or null. A photo of an item can be cut shorter than the camera's own. */
++export function jpegSize(bytes) {
++  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
++  if (v.byteLength < 4 || v.getUint16(0) !== 0xffd8) return null;
++  for (let i = 2; i + 9 < v.byteLength;) {
++    if (v.getUint8(i) !== 0xff) return null;
++    const mark = v.getUint8(i + 1);
++    if (mark >= 0xc0 && mark <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(mark)) return [v.getUint16(i + 7), v.getUint16(i + 5)];
++    i += 2 + v.getUint16(i + 2);
++  }
++  return null;
++}
+diff --git a/medford/walk/src/photo-viewer.mjs b/medford/walk/src/photo-viewer.mjs
+new file mode 100644
+index 0000000..06260c9
+--- /dev/null
++++ b/medford/walk/src/photo-viewer.mjs
+@@ -0,0 +1,176 @@
++// The street photo viewer: one photo filling the window, turned to its true direction, so what is in it lies the way
++// the Walk's own scene does. street-photos.mjs decides which photo; this file draws it and takes the pointer.
++//
++// A photo is drawn by one shader on a box round the eye. For each direction it works out where the photo holds it
++// (photo-math.mjs has the same arithmetic for the tests): a 360 photo by its angles, a front or rear one through a lens
++// of a known focal length. So arrows and marks are placed the same way over all three, in feet from the camera.
++//
++// createPhotoViewer({THREE, canvas, still}) -> {show(image, view), look, turnTo(heading, tilt), turn(dx, dy), zoom(k), spot(dir), fit(),
++//   frame(dt) -> whether it drew, dispose()}
++//   image  an ImageBitmap; view {pose: {h, p, o}, lens: {width, height, focal}, size: [w, h]}; size is the photo's own, before it was made smaller
++//   spot   a direction (east, north, up) -> {x, y} in CSS pixels, or null when it is behind or, unless asked, outside the window
++import {axes, wrap} from "./photo-math.mjs";
++
++const RAD = Math.PI / 180;
++const WIDEST = 95, NEAREST = 18, USUAL = 68; // degrees up and down the window
++const FADE = 0.28; // s
++
++const VERTEX = "varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }";
++// into: scene directions (x east, y up, z south) to the photo's right, up and ahead.
++const FRAGMENT = `
++varying vec3 d;
++uniform sampler2D mapA, mapB;
++uniform mat3 intoA, intoB;
++uniform vec4 lensA, lensB; // focal, centre row and height as parts of the width, and whether there is a photo
++uniform float part;
++vec3 photo(sampler2D map, mat3 into, vec4 lens) {
++  vec3 ground = vec3(0.075, 0.13, 0.15);
++  if (lens.w < 0.5) return ground;
++  vec3 v = into * normalize(d);
++  if (lens.x == 0.0) return texture2D(map, vec2(0.5 + atan(v.x, v.z) / 6.283185307, 0.5 - asin(clamp(v.y, -1.0, 1.0)) / 3.141592654)).rgb;
++  if (v.z <= 0.0) return ground;
++  vec2 at = vec2(0.5 + v.x / v.z * lens.x, (lens.y - v.y / v.z * lens.x) / lens.z);
++  if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) return ground;
++  return texture2D(map, at).rgb;
++}
++void main() {
++  vec3 now = photo(mapB, intoB, lensB);
++  gl_FragColor = vec4(part < 1.0 ? mix(photo(mapA, intoA, lensA), now, part) : now, 1.0);
++}`;
++
++export function createPhotoViewer({THREE, canvas, still = false}) {
++  const renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: "high-performance"});
++  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
++  renderer.setClearColor(0x132126);
++  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(USUAL, 1, 1, 1000);
++  camera.rotation.order = "YXZ";
++  const blank = new THREE.Texture();
++  const uniforms = {mapA: {value: blank}, mapB: {value: blank}, intoA: {value: new THREE.Matrix3()}, intoB: {value: new THREE.Matrix3()},
++    lensA: {value: new THREE.Vector4()}, lensB: {value: new THREE.Vector4()}, part: {value: 1}};
++  const box = new THREE.Mesh(new THREE.BoxGeometry(200, 200, 200),
++    new THREE.ShaderMaterial({uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, depthTest: false, depthWrite: false}));
++  box.frustumCulled = false;
++  scene.add(box);
++  const look = {heading: 0, tilt: 0, fov: USUAL};
++  let view = null, dirty = true, wide = 1, high = 1;
++
++  // How far the photo reaches from its middle, as tangents: null for a 360 photo, which has no edge.
++  function reach() {
++    if (!view?.lens.focal) return null;
++    const {lens, size} = view, k = lens.width / size[0];
++    return {side: lens.width / 2 / lens.focal, up: lens.height / 2 / lens.focal, down: (size[1] * k - lens.height / 2) / lens.focal};
++  }
++  // Keeps the window on the photo. A front or rear photo smaller than the window sits in its middle.
++  function hold() {
++    const r = reach(), deg = t => Math.atan(t) / RAD;
++    look.heading = (look.heading + 360) % 360;
++    if (!r) {
++      look.fov = Math.min(WIDEST, Math.max(NEAREST, look.fov));
++      look.tilt = Math.min(85, Math.max(-85, look.tilt));
++      return;
++    }
++    // At the widest the whole photo's width shows, as on a phone held upright.
++    look.fov = Math.min(Math.max(deg(Math.max(r.side / camera.aspect, (r.up + r.down) / 2)) * 2, NEAREST), Math.max(NEAREST, look.fov));
++    const half = look.fov / 2, across = deg(Math.tan(half * RAD) * camera.aspect), {h, p} = view.pose;
++    const side = Math.max(0, deg(r.side) - across), up = deg(r.up) - half, down = deg(r.down) - half;
++    look.heading = (h + Math.min(side, Math.max(-side, wrap(look.heading - h))) + 360) % 360;
++    look.tilt = up + down <= 0 ? p + (up - down) / 2 : p + Math.min(up, Math.max(-down, look.tilt - p));
++  }
++  /** The angle that fills the window with the photo. */
++  function filling() {
++    const r = reach();
++    if (!r) return USUAL;
++    return Math.min(USUAL, 2 * Math.atan(Math.min((r.up + r.down) / 2, r.side / camera.aspect) * 0.96) / RAD);
++  }
++  function fit() {
++    wide = canvas.clientWidth || innerWidth;
++    high = canvas.clientHeight || innerHeight;
++    renderer.setSize(wide, high, false);
++    camera.aspect = wide / high;
++    hold();
++    dirty = true;
++  }
++  function into(m, pose) {
++    const {ahead, right, up} = axes(pose), row = ([e, n, u]) => [e, u, -n]; // the scene's z is south
++    m.set(...row(right), ...row(up), ...row(ahead));
++  }
++  const drop = t => {
++    if (t === blank) return;
++    t.dispose();
++    t.image?.close?.();
++  };
++  fit();
++  return {
++    look,
++    fit,
++    show(image, next) {
++      const u = uniforms, texture = new THREE.Texture(image);
++      texture.colorSpace = THREE.NoColorSpace; // drawn as it is, with no light or tone of the Walk's
++      texture.generateMipmaps = false;
++      texture.minFilter = texture.magFilter = THREE.LinearFilter;
++      texture.wrapS = next.lens.focal ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
++      texture.flipY = false;
++      texture.needsUpdate = true;
++      drop(u.mapA.value);
++      [u.mapA.value, u.mapB.value] = [u.mapB.value, texture];
++      u.intoA.value.copy(u.intoB.value);
++      u.lensA.value.copy(u.lensB.value);
++      into(u.intoB.value, next.pose);
++      const {lens, size} = next;
++      u.lensB.value.set((lens.focal || 0) / lens.width, lens.height / 2 / lens.width, size[1] / size[0], 1);
++      u.part.value = still || !u.lensA.value.w ? 1 : 0;
++      const kind = !!lens.focal, was = view && !!view.lens.focal;
++      view = next;
++      if (kind !== was) look.fov = filling();
++      hold();
++      dirty = true;
++    },
++    turnTo(heading, tilt = look.tilt) {
++      [look.heading, look.tilt] = [heading, tilt];
++      hold();
++      dirty = true;
++    },
++    /** A drag of dx, dy pixels: the photo follows the pointer. */
++    turn(dx, dy) {
++      const per = look.fov / high;
++      look.heading -= dx * per;
++      look.tilt += dy * per;
++      hold();
++      dirty = true;
++    },
++    zoom(k) {
++      look.fov = 2 * Math.atan(Math.tan(look.fov * RAD / 2) / k) / RAD;
++      hold();
++      dirty = true;
++    },
++    spot([e, n, u], outside = false) {
++      const H = look.heading * RAD, T = look.tilt * RAD;
++      const level = e * Math.sin(H) + n * Math.cos(H), right = e * Math.cos(H) - n * Math.sin(H);
++      const ahead = level * Math.cos(T) + u * Math.sin(T), up = u * Math.cos(T) - level * Math.sin(T);
++      if (ahead <= 0) return null;
++      const k = high / 2 / Math.tan(look.fov * RAD / 2), x = wide / 2 + right / ahead * k, y = high / 2 - up / ahead * k;
++      return !outside && (x < 0 || x > wide || y < 0 || y > high) ? null : {x, y, scale: k / ahead};
++    },
++    frame(dt) {
++      if (uniforms.part.value < 1) {
++        uniforms.part.value = Math.min(1, uniforms.part.value + dt / FADE);
++        dirty = true;
++      }
++      if (!dirty) return false;
++      dirty = false;
++      camera.fov = look.fov;
++      camera.rotation.set(look.tilt * RAD, -look.heading * RAD, 0);
++      camera.updateProjectionMatrix();
++      renderer.render(scene, camera);
++      return true;
++    },
++    dispose() {
++      drop(uniforms.mapA.value);
++      drop(uniforms.mapB.value);
++      box.geometry.dispose();
++      box.material.dispose();
++      renderer.dispose();
++      renderer.forceContextLoss();
++    },
++  };
++}
+diff --git a/medford/walk/src/street-photos.mjs b/medford/walk/src/street-photos.mjs
+new file mode 100644
+index 0000000..dff6ffd
+--- /dev/null
++++ b/medford/walk/src/street-photos.mjs
+@@ -0,0 +1,618 @@
++// Street photos: stand anywhere in the Walk and open the real street there. One photo fills the window; drag or the
++// keys look round, arrows on the ground step to the next photo and round corners, and 360, Front and Rear change the
++// camera where there is one. The walker goes along with the photos, so the round map, the link and Close all follow.
++//
++// The manifest names the photos when a town has them (photos: {path, tiles, credit, label, page, license, zone, first, camera_ft,
++// within, drawn, kinds}), as a town's own builder makes them. Without that there is no button and nothing here runs. The photos stay at their publisher's
++// address: a tile holds only where each was taken and which way it looks (photo-math.mjs reads one). Tiles are asked
++// for near the walker. Photos are 2 to 3 MB each and come in one size, so one is fetched at a time, the next one along
++// the street only after it, and none ahead on a phone or a slow line.
++//
++// Interface: createStreetPhotos(ctx) -> {frame(dt), on}, and with photos W.streetPhotos = {
++//   open({photo, x, y, heading, feature})   a promise, never rejected, of whether a photo opened. With nothing: the
++//       nearest photo to the walker. photo: an id, or the address of an item's own photo. feature: the item to mark.
++//   near(x, y)   the loaded photos within 100 ft, nearest first: [{id, kind, x, y, heading, date}]
++//   close()}
++// With W.cityLayers = {near(x, y, ft, {all}), select(id), kinds()} the items near a photo are marked in it: {id, label,
++// x, y, z?, photo}. They are those of the layers that are on or, when none is, every single
++// thing that has a photo: a sign or a tree, not a crack or a painted line.
++// A link keeps the photo as a fourth part of the hash (geo.mjs).
++import CITY from "./city.mjs";
++import {tileKey, tilesNear} from "./geo.mjs";
++import {byPlace, digestOf, jpegSize, photoAt, photoName, photoOf, readPhotos, stepToward, stepsFrom, toward, usualHeight, wrap} from "./photo-math.mjs";
++import {createPhotoViewer} from "./photo-viewer.mjs";
++
++const STEPS = 310;     // ft: how far off the next photo of a drive may be, where the ones between are left out
++const REACH = 100;     // ft: the nearest photo may be this far from the walker
++const BESIDE = 45;     // ft: another camera's photo this near counts as the same spot
++const GROUND = 22;     // ft: how far ahead an arrow lies on the ground, clear of the camera car
++const MARKED = 24;     // places marked in the window at once, nearest first
++const LISTED = 240;    // items kept ready all round
++const APART = 17;      // px between the marks of one post
++const STALLED = 25000; // ms without a byte before a photo counts as failed
++const TURNING = 75;    // degrees a second while a key is held
++const PATIENCE = 20000; // ms for a tile
++const LOOSE = 0.07;    // a direction known only from the bearing can be 4 degrees off: this part of the distance
++const POINTS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
++const point = h => POINTS[Math.round((((h % 360) + 360) % 360) / 45) % 8];
++const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
++const KEYS = {ArrowUp: "ahead", KeyW: "ahead", ArrowDown: "back", KeyS: "back", ArrowLeft: "left", KeyA: "left", KeyQ: "left",
++  ArrowRight: "right", KeyD: "right", KeyE: "right", Equal: "nearer", NumpadAdd: "nearer", Minus: "wider", NumpadSubtract: "wider"};
++
++export function createStreetPhotos(ctx) {
++  const ref = ctx.data.manifest.photos;
++  if (!ref) return {on: false};
++  const {W, state} = ctx, names = Object.keys(ref.kinds);
++  const still = matchMedia("(prefers-reduced-motion: reduce)");
++  const line = navigator.connection || {};
++  const light = () => ctx.phone() || !!line.saveData || /(^|-)[23]g$/.test(line.effectiveType || "");
++
++  // ---------- where the photos are ----------
++
++  const files = new Map(ref.tiles.map(t => [tileKey(...t.tile), t])), asked = new Map(), tiles = new Map();
++  async function get(key, t) {
++    try {
++      const res = await fetch(CITY.root + ref.path + "/" + t.file + "?v=" + t.sha256.slice(0, 12), {signal: AbortSignal.timeout(PATIENCE)});
++      if (!res.ok) throw new Error(res.status);
++      const doc = JSON.parse(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text());
++      tiles.set(key, readPhotos(doc, names));
++    } catch (err) {
++      asked.delete(key); // asked again next time
++      console.warn(`Street photos of tile ${key} not loaded.`, err);
++    }
++  }
++  function load(x, y, r = 150) {
++    return Promise.all(tilesNear(x, y, r).map(({key}) => {
++      if (!files.has(key)) return null;
++      if (!asked.has(key)) asked.set(key, get(key, files.get(key)));
++      return asked.get(key);
++    }));
++  }
++  function around(x, y, r = 150) {
++    const out = [];
++    for (const {key} of tilesNear(x, y, r))
++      for (const p of tiles.get(key) || []) if (Math.hypot(p.x - x, p.y - y) <= r) out.push(p);
++    return out;
++  }
++  const taken = new Intl.DateTimeFormat("en-US", {timeZone: ref.zone, dateStyle: "long", timeStyle: "short"});
++  const dateOf = p => taken.format(p.t / 1000);
++  const hidden = new Set(ref.left_out?.photos); // digests of the names of photos not to be shown
++  /** Whether a photo is left out. A browser that cannot tell shows only the photos in the tiles, which hold none of them. */
++  const leftOut = async name => !!name && hidden.size > 0 && (globalThis.crypto?.subtle ? hidden.has(await digestOf(name)) : null);
++  const addressOf = p => ref.kinds[p.kind].photo.replace("{id}", encodeURIComponent(p.id));
++
++  // ---------- the photos themselves ----------
++
++  const kept = new Map(); // address -> Blob, the last few
++  let coming = null;      // the one being fetched: {address, abort, part, promise}
++  function fetchPhoto(address, bytes) {
++    if (kept.has(address)) {
++      const blob = kept.get(address);
++      kept.delete(address);
++      kept.set(address, blob);
++      return {address, part: 1, promise: Promise.resolve(blob), abort() {}};
++    }
++    if (coming?.address === address) return coming;
++    coming?.abort();
++    const control = new AbortController(), job = {address, part: 0, abort: () => control.abort()};
++    job.promise = (async () => {
++      let timer = 0;
++      const wait = () => {
++        clearTimeout(timer);
++        timer = setTimeout(() => control.abort(), STALLED);
++      };
++      try {
++        wait();
++        const res = await fetch(address, {signal: control.signal, credentials: "omit", referrerPolicy: "no-referrer"});
++        if (!res.ok) throw new Error(res.status);
++        const all = Number(res.headers.get("content-length")) || bytes || 2.5e6, parts = [], reader = res.body.getReader();
++        for (let n = 0; ;) {
++          const {done, value} = await reader.read();
++          if (done) break;
++          parts.push(value);
++          job.part = Math.min(0.99, (n += value.length) / all);
++          wait();
++        }
++        const blob = new Blob(parts, {type: "image/jpeg"});
++        kept.set(address, blob);
++        while (kept.size > (light() ? 2 : 6)) kept.delete(kept.keys().next().value);
++        return blob;
++      } finally {
++        clearTimeout(timer);
++        if (coming === job) coming = null;
++      }
++    })();
++    job.promise.catch(() => {});
++    return (coming = job);
++  }
++  async function decode(blob, lens) {
++    const size = jpegSize(new Uint8Array(await blob.slice(0, 65536).arrayBuffer())) || [lens.width, lens.height];
++    const most = light() ? 4096 : 8192, k = Math.min(1, most / size[0]);
++    const image = await createImageBitmap(blob, k < 1 ? {resizeWidth: Math.round(size[0] * k), resizeHeight: Math.round(size[1] * k), resizeQuality: "high"} : {});
++    return {image, size};
++  }
++
++  // ---------- the window ----------
++
++  let box = null, viewer = null, now = null, going = 0, steps = [], posts = [], items = true, turning = 0, quiet = false, before = null, wanted = null, looked = 0;
++  const failed = new Set(), $ = s => box.querySelector(s), mv = () => ctx.get("movement"), ui = () => ctx.get("ui");
++
++  function build() {
++    before = document.activeElement;
++    box = document.createElement("section");
++    box.id = "photos";
++    box.className = "sp-empty"; // until the first photo is in
++    box.setAttribute("role", "dialog");
++    box.setAttribute("aria-label", "Street photos");
++    box.innerHTML = `<canvas tabindex="0" aria-label="A photo of the street. Drag or use the left and right arrow keys to look round. The up and down arrow keys step along the street. Plus and minus zoom. Escape goes back to the Walk."></canvas>
++      <div class="sp-marks"></div><div class="sp-arrows"></div>
++      <div class="sp-head card"><h2></h2><p class="sp-when"></p><p class="sp-from"></p><p class="sp-note" hidden></p>
++        <div class="sp-kinds" role="group" aria-label="Camera"></div></div>
++      <button type="button" class="sp-close card">Close <span aria-hidden="true">×</span></button>
++      <div class="sp-steps card"><button type="button" data-go="back">Back</button><button type="button" data-go="ahead" class="pine">Forward</button></div>
++      <div class="sp-bar" hidden><i></i></div>
++      <div class="sp-say card" role="status" hidden><span></span><button type="button" hidden>Try again</button></div>`;
++    for (const name of names) {
++      const b = document.createElement("button");
++      b.type = "button";
++      b.textContent = ref.kinds[name].name;
++      b.dataset.kind = name;
++      b.onclick = () => change(name);
++      $(".sp-kinds").append(b);
++    }
++    if (W.cityLayers) {
++      const b = document.createElement("button");
++      b.type = "button";
++      b.className = "sp-items";
++      b.textContent = "Items";
++      b.title = "Mark the items found near this photo. " + ref.within.note + ".";
++      b.onclick = () => {
++        items = !items;
++        mark();
++      };
++      $(".sp-kinds").append(b);
++    }
++    $(".sp-close").onclick = () => close();
++    for (const b of box.querySelectorAll("[data-go]")) b.onclick = () => along(b.dataset.go === "back");
++    $(".sp-say button").onclick = () => wanted && go(wanted);
++    document.body.append(box);
++    document.body.dataset.photos = "";
++    try {
++      viewer = createPhotoViewer({THREE: ctx.THREE, canvas: $("canvas"), still: still.matches});
++    } catch (err) {
++      console.warn("Street photos cannot be drawn.", err);
++      tear();
++      return false;
++    }
++    // Only the photo, the round map and an item's card can be reached while it is open.
++    for (const el of document.body.children) if (el !== box && !["map", "info", "notice", "cover"].includes(el.id) && !el.classList.contains("foot")) el.inert = true;
++    pointer($("canvas"));
++    $("canvas").focus({preventScroll: true});
++    return true;
++  }
++  function tear() {
++    viewer?.dispose();
++    box?.remove();
++    for (const el of document.body.children) el.inert = false;
++    delete document.body.dataset.photos;
++    box = viewer = now = wanted = null;
++    steps = [];
++    posts = [];
++    turning = 0;
++  }
++  function say(text, again = false) {
++    if (!box) return;
++    $(".sp-say").hidden = !text;
++    $(".sp-say span").textContent = text;
++    $(".sp-say button").hidden = !again;
++  }
++  function streetAt(x, y, h) {
++    const nav = ctx.data.nav, road = nav?.nearest(x, y, h);
++    return road && road.dist < 80 ? nav.sample(road).name || "" : "";
++  }
++  function stand(p, heading) {
++    quiet = true;
++    state.place = null;
++    mv().goTo(p.x, p.y, heading);
++    quiet = false;
++  }
++
++  /** Fetch and show one photo. want: {photo, address, item, feature, flat, heading, tilt}. */
++  async function go(want) {
++    const turn = ++going, {photo} = want, lens = ref.kinds[photo.kind], address = want.address || addressOf(photo);
++    wanted = want;
++    const job = fetchPhoto(address, lens.bytes), began = performance.now();
++    say(now ? "" : "Loading the photo");
++    const bar = setInterval(() => {
++      if (turn !== going || !box) return clearInterval(bar);
++      const slow = performance.now() - began > 250;
++      $(".sp-bar").hidden = !slow;
++      $(".sp-bar i").style.width = Math.round(job.part * 100) + "%";
++      if (performance.now() - began > 1500) say(`Loading the photo, ${Math.round(job.part * 100)}%`);
++    }, 100);
++    let got = null;
++    try {
++      const blob = await job.promise;
++      if (turn !== going || !box) return false;
++      got = await decode(blob, lens);
++    } catch (err) {
++      if (turn !== going || !box) return false;
++      failed.add(photo.id);
++      kept.delete(address);
++      $(".sp-bar").hidden = true;
++      say(now ? "That photo did not load. You are still at the last one." : "This photo did not load. Your connection may be down, or the photo is not there any more.", true);
++      if (now) await survey();
++      return false;
++    } finally {
++      clearInterval(bar);
++    }
++    if (turn !== going || !box) {
++      got.image.close();
++      return false;
++    }
++    failed.delete(photo.id);
++    const held = box.contains(document.activeElement) && document.activeElement.dataset.heading;
++    now = want;
++    box.className = "";
++    $(".sp-bar").hidden = true;
++    say("");
++    viewer.show(got.image, {pose: photo, lens, size: got.size});
++    viewer.turnTo(want.heading ?? photo.h, want.tilt ?? (lens.focal ? photo.p : 0));
++    state.photo = want.item || want.flat ? null : photo.id; // a link opens the plain photo, not an item's marked one
++    if (!want.flat) stand(photo, viewer.look.heading);
++    head();
++    await survey();
++    if (held !== undefined && held !== false && box) (nearestArrow(Number(held)) || $("canvas")).focus({preventScroll: true});
++    if (box && now === want && !light()) {
++      const next = stepToward(steps, viewer.look.heading);
++      if (next && !coming) fetchPhoto(addressOf(next.photo), lens.bytes);
++    }
++    return true;
++  }
++
++  // How the publisher drew the item into its own photo, if it did. One that marks only this item needs no mark of ours.
++  const drawn = want => want.item ? (ref.drawn || []).find(d => want.address.includes(d.in)) : null;
++  function head() {
++    const {photo, item, feature, flat} = now, name = flat ? "" : streetAt(photo.x, photo.y, photo.h);
++    $("h2").textContent = name || "Street photo";
++    $(".sp-when").textContent = dateOf(photo);
++    $(".sp-from").innerHTML = `<a href="${esc(ref.page)}" target="_blank" rel="noopener">${esc(ref.label)}</a>, ${esc(ref.license)}`;
++    const notes = [];
++    if (feature?.label) notes.push(feature.label + ".");
++    if (item) notes.push(drawn(now)?.says || "", "Found by software, not checked on the ground.");
++    if (flat) notes.push("Where this photo was taken is not known here, so it has no arrows.");
++    else if (!photo.posed) notes.push("Its direction is approximate.");
++    $(".sp-note").textContent = notes.filter(Boolean).join(" ");
++    $(".sp-note").hidden = !notes.length;
++  }
++
++  /** The arrows, the cameras and the marks of the photo on show. */
++  async function survey() {
++    const at = now, {photo} = at;
++    if (!at.flat) await load(photo.x, photo.y, STEPS);
++    if (!box || now !== at) return;
++    const here = at.flat ? [] : around(photo.x, photo.y);
++    const clear = (x, y) => !W.inside(x, y);
++    steps = stepsFrom(photo, (at.flat ? [] : around(photo.x, photo.y, STEPS)).filter(p => !failed.has(p.id)), clear);
++    const holder = $(".sp-arrows");
++    holder.replaceChildren(...steps.map(s => {
++      const b = document.createElement("button"), street = streetAt(s.photo.x, s.photo.y, s.heading);
++      b.type = "button";
++      b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 27 20 12l14 15" /></svg>`;
++      b.dataset.heading = s.heading;
++      b.setAttribute("aria-label", `Step ${point(s.heading)}${street ? " along " + street : ""}`);
++      b.title = street ? `${street}, ${point(s.heading)}` : "Step " + point(s.heading);
++      b.onclick = () => step(s);
++      s.button = b;
++      return b;
++    }));
++    for (const b of box.querySelectorAll("[data-kind]")) {
++      const on = b.dataset.kind === photo.kind;
++      b.hidden = !on && !photoAt(here, b.dataset.kind, photo.x, photo.y, BESIDE);
++      b.classList.toggle("on", on);
++      b.setAttribute("aria-pressed", String(on));
++    }
++    mark();
++  }
++  const nearestArrow = h => stepToward(steps, h)?.button;
++
++  function step(s) {
++    const from = now.photo, {photo} = s, flat = !!ref.kinds[photo.kind].focal;
++    // Along a bend the view turns with the street. Otherwise it keeps looking the way it did.
++    const bend = photo.run === from.run ? wrap(photo.h - from.h) : 0, ahead = Math.abs(wrap(s.heading - viewer.look.heading)) < 40;
++    const heading = flat ? photo.h + wrap(viewer.look.heading - from.h) : viewer.look.heading + (ahead && Math.abs(bend) < 50 ? bend : 0);
++    return go({photo, heading, tilt: viewer.look.tilt});
++  }
++  function along(back) {
++    if (!now) return;
++    const s = stepToward(steps, viewer.look.heading + (back ? 180 : 0));
++    if (s) return step(s);
++    say(back ? "No photo behind you here." : "No photo ahead this way. Turn to find an arrow.");
++    clearTimeout(along.timer);
++    along.timer = setTimeout(() => now === wanted && say(""), 2500);
++  }
++  function change(kind) {
++    const {photo} = now;
++    if (photo.kind === kind && !now.item) return;
++    const p = photoAt(around(photo.x, photo.y), kind, photo.x, photo.y, BESIDE, photo);
++    if (p) return go({photo: p, feature: now.feature, heading: ref.kinds[kind].focal ? p.h : viewer.look.heading, tilt: ref.kinds[kind].focal ? p.p : 0});
++  }
++
++  // ---------- items in the photo ----------
++
++  function eye() {
++    const {x, y} = now.photo;
++    return ctx.data.terrain.surface(x, y) + ref.camera_ft;
++  }
++  function seen(x, y) {
++    const {photo} = now, d = Math.hypot(x - photo.x, y - photo.y);
++    for (let k = 6; k < d - 8; k += 6) if (W.inside(photo.x + (x - photo.x) * k / d, photo.y + (y - photo.y) * k / d)) return false;
++    return true;
++  }
++  /** The items that can be marked, one post for each place, nearest first. place() draws the ones in the window. */
++  function mark() {
++    const {photo, feature, flat} = now;
++    const own = feature && Number.isFinite(feature.x) && Number.isFinite(feature.y) ? feature : null;
++    let list = [], every = [];
++    if (!flat) {
++      if (items || own) every = (W.cityLayers?.near(photo.x, photo.y, REACH, {all: true}) || []).filter(f => Number.isFinite(f.x) && Number.isFinite(f.y));
++      if (items) {
++        const on = new Set((W.cityLayers?.kinds?.() || []).filter(k => k.on).map(k => k.kind));
++        list = every.filter(f => f.id !== own?.id && (on.size ? on.has(f.kind) : f.photo && (f.geometry?.type || "Point") === "Point"));
++      }
++    }
++    const far = f => Math.hypot(f.x - photo.x, f.y - photo.y);
++    list = list.filter(f => far(f) > 5 && seen(f.x, f.y)).slice(0, LISTED);
++    if (own && !flat && !drawn(now)?.one) list.unshift(own);
++    const key = [photo.id, own?.id, ...list.map(f => f.id)].join();
++    const button = $(".sp-items");
++    if (button) {
++      button.classList.toggle("on", items);
++      button.setAttribute("aria-pressed", String(items));
++    }
++    if (mark.key === key && posts.length === mark.posts) return;
++    mark.key = key;
++    const had = document.activeElement?.dataset.item;
++    posts = byPlace(list).map(group => {
++      const [f] = group, d = far(f), ground = ctx.data.terrain.surface(f.x, f.y), flatways = [f.x - photo.x, f.y - photo.y];
++      const wide = 2 * (ref.within.ft + (photo.posed ? 0 : d * LOOSE)), stem = document.createElement("b");
++      const marks = group.map(f => {
++        const b = document.createElement("button"), usual = usualHeight(f, every, ref.heights), up = usual ?? (Number.isFinite(f.z) ? f.z - ground : 0);
++        b.type = "button";
++        b.dataset.item = f.id;
++        b.className = f === own ? "own" : "";
++        b.innerHTML = `<i></i><span>${esc(f.label || "Item")}</span>`;
++        b.title = `${f.label || "Item"}, about ${Math.round(d)} ft away. Marked to within about ${Math.round(wide / 2)} ft${up > 1 ? ", at the usual height of its kind" : ""}`;
++        b.onclick = () => W.cityLayers?.select(f.id);
++        return {button: b, up, dir: [...flatways, ground + up - eye()]};
++      }).sort((a, b) => a.up - b.up);
++      return {marks, stem, wide, own: group.includes(own), standing: marks.at(-1).up > 1, foot: [...flatways, ground - eye()]};
++    });
++    // Things that stand come before covers and paint on the road, which would otherwise take all the room.
++    posts.sort((a, b) => b.own - a.own || b.standing - a.standing);
++    mark.posts = posts.length;
++    $(".sp-marks").replaceChildren(...posts.flatMap(p => [p.stem, ...p.marks.map(m => m.button)]));
++    if (had !== undefined) posts.flatMap(p => p.marks).find(m => m.button.dataset.item === had)?.button.focus({preventScroll: true});
++    place();
++  }
++  /** Puts the arrows and marks where they fall in the window. */
++  function place() {
++    if (!now) return;
++    const {photo} = now, look = viewer.look, up = eye();
++    for (const s of steps) {
++      const r = s.heading * Math.PI / 180, x = Math.sin(r) * GROUND, y = Math.cos(r) * GROUND;
++      const at = viewer.spot([x, y, ctx.data.terrain.surface(photo.x + x, photo.y + y) - up]);
++      s.button.hidden = !at;
++      if (at) s.button.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%,-50%) scaleY(.62) rotate(${wrap(s.heading - look.heading)}deg)`;
++    }
++    let room = MARKED;
++    for (const p of posts) {
++      const at = p.marks.map(m => viewer.spot(m.dir)), show = room > 0 && at.some(Boolean), foot = show && p.standing ? viewer.spot(p.foot, true) : null;
++      if (show) room--;
++      let last = Infinity;
++      p.marks.forEach((m, i) => {
++        m.button.hidden = !show || !at[i];
++        if (m.button.hidden) return;
++        last = Math.min(at[i].y, last - APART); // the signs of one post, one above another
++        m.button.style.transform = `translate(${at[i].x}px,${last}px) translate(-50%,-50%)`;
++        m.button.style.setProperty("--wide", Math.min(220, Math.max(26, p.wide * at[i].scale)) + "px");
++      });
++      // A line down to where it stands, so that a mark in front of a far wall does not seem to be on it.
++      const k = at.findLastIndex(Boolean);
++      p.stem.hidden = !foot || k < 0;
++      if (p.stem.hidden) continue;
++      const dx = at[k].x - foot.x, dy = last - foot.y;
++      p.stem.style.height = Math.hypot(dx, dy) + "px";
++      p.stem.style.transform = `translate(${foot.x}px,${foot.y}px) rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
++    }
++  }
++
++  // ---------- looking: pointer, wheel and keys ----------
++
++  function looks() {
++    mv().face(viewer.look.heading);
++    ctx.save();
++  }
++  function pointer(el) {
++    const down = new Map();
++    let apart = 0;
++    const spread = () => {
++      const [a, b] = [...down.values()];
++      return Math.hypot(a[0] - b[0], a[1] - b[1]);
++    };
++    el.addEventListener("pointerdown", e => {
++      el.setPointerCapture(e.pointerId);
++      down.set(e.pointerId, [e.clientX, e.clientY]);
++      if (down.size === 2) apart = spread();
++    });
++    el.addEventListener("pointermove", e => {
++      const was = down.get(e.pointerId);
++      if (!was || !now) return;
++      down.set(e.pointerId, [e.clientX, e.clientY]);
++      if (down.size === 1) viewer.turn(e.clientX - was[0], e.clientY - was[1]);
++      else if (down.size === 2) {
++        const d = spread();
++        if (apart) viewer.zoom(d / apart);
++        apart = d;
++      }
++      if (!now.flat) looks();
++    });
++    for (const type of ["pointerup", "pointercancel"]) el.addEventListener(type, e => down.delete(e.pointerId));
++    el.addEventListener("wheel", e => {
++      e.preventDefault();
++      if (now) viewer.zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004));
++    }, {passive: false});
++  }
++  // Before the Walk's own keys (movement.mjs), which must not move the walker under a photo.
++  addEventListener("keydown", e => {
++    if (!box || e.metaKey || e.ctrlKey || e.altKey || e.key === "Tab") return;
++    e.stopImmediatePropagation();
++    if (e.code === "Escape") {
++      e.preventDefault();
++      return close();
++    }
++    const act = KEYS[e.code];
++    if (!act || !now) return;
++    e.preventDefault();
++    if (act === "nearer" || act === "wider") return viewer.zoom(act === "nearer" ? 1.2 : 1 / 1.2);
++    if (act === "ahead" || act === "back") return void (e.repeat || along(act === "back"));
++    const way = act === "left" ? -1 : 1;
++    if (!still.matches) turning = way;
++    else {
++      viewer.turnTo(viewer.look.heading + way * 20);
++      if (!now.flat) looks();
++    }
++  }, true);
++  addEventListener("keyup", e => {
++    if (["left", "right"].includes(KEYS[e.code])) turning = 0;
++  }, true);
++  addEventListener("blur", () => (turning = 0));
++  addEventListener("resize", () => viewer?.fit());
++
++  // ---------- opening and closing ----------
++
++  async function open(want = {}) {
++    const mine = ++open.count, x = want.x ?? state.x, y = want.y ?? state.y, isAddress = /^https:\/\//.test(want.photo || "");
++    const named = photoName(want.photo), [out] = await Promise.all([leftOut(named), load(x, y)]);
++    if (mine !== open.count) return false;
++    const here = around(x, y);
++    // An item's own photo is a frame with a mark on it, so it is left out with its frame.
++    if (out || (out === null && isAddress && !here.some(p => p.id === named))) return refuse(ref.left_out.says);
++    const lost = tilesNear(x, y, 150).some(t => files.has(t.key) && !tiles.has(t.key));
++    if (want.photo && !isAddress && !lost && !here.some(p => p.id === named)) return refuse("That street photo is not here any more.");
++    let next = null;
++    if (isAddress) {
++      const found = photoOf(want.photo, here);
++      const kind = names.find(k => want.photo.includes("_" + k + "_")) || names.find(k => ref.kinds[k].focal);
++      const time = Number(/\d{13,}/.exec(want.photo)?.[0]);
++      next = found ? {photo: found.photo} : {photo: {id: "", run: "", kind, t: time || Date.parse(ref.first) * 1000, x, y, h: 0, p: 0, o: 0, posed: false}, flat: true};
++      Object.assign(next, {address: want.photo, item: true, feature: want.feature});
++      const f = want.feature;
++      if (found && f && Number.isFinite(f.x)) next.heading = toward(f.x - found.photo.x, f.y - found.photo.y);
++    } else {
++      const photo = here.find(p => p.id === want.photo) || names.reduce((best, k) => best || photoAt(here, k, x, y, REACH), null);
++      if (photo) {
++        const f = want.feature, lens = ref.kinds[photo.kind];
++        next = {photo, feature: f, heading: f && Number.isFinite(f.x) ? toward(f.x - photo.x, f.y - photo.y) : lens.focal && want.heading === undefined ? photo.h : want.heading ?? state.heading};
++      }
++    }
++    if (!next) {
++      ui().notice(lost ? "The list of street photos did not load. Try again." : `No street photo within ${REACH} ft of here.`, 4000);
++      return false;
++    }
++    if (!box) {
++      mv().setWalking(false);
++      if (!build()) {
++        ui().notice("This browser cannot draw the street photos.", 5000);
++        return false;
++      }
++    }
++    return go(next);
++  }
++  open.count = 0;
++  /** Says why a photo is not shown. Gives null, so that a link can tell it from a photo that did not load. */
++  function refuse(text) {
++    ui().notice(text, 5000);
++    return null;
++  }
++
++  function close() {
++    open.count++;
++    going++;
++    coming?.abort();
++    if (!box) return;
++    const at = now, heading = viewer.look.heading, back = before;
++    tear();
++    state.photo = null;
++    if (at && !at.flat) stand(at.photo, heading);
++    ctx.save();
++    (back?.isConnected && back !== document.body ? back : ctx.renderer.domElement).focus({preventScroll: true});
++  }
++
++  // A tap on the round map, or anything else that moves the walker, takes the photo along.
++  ctx.on("moved", async () => {
++    if (!box || quiet || !now) return;
++    const {photo} = now, {x, y} = state;
++    if (await open({x, y, heading: viewer.look.heading}) || !box || now?.photo !== photo || wanted !== now) return;
++    stand(photo, viewer.look.heading);
++  });
++  /** Back to the Walk, at the place a link gave and not where the last photo was taken. */
++  function leave() {
++    now = null;
++    close();
++    state.photo = null;
++    ctx.save();
++  }
++  addEventListener("hashchange", () => {
++    const [x, y, h, id] = location.hash.slice(1).split(",");
++    if (!id && !box) return;
++    quiet = true; // app.mjs moves the walker for the same link
++    setTimeout(() => {
++      quiet = false;
++      if (id) open({photo: id, x: Number(x), y: Number(y), heading: Number(h) || 0}).then(done => done === null && leave());
++    });
++    if (!id) leave();
++  });
++  let first = state.photo;
++  ctx.on("layers", () => {
++    if (first) open({photo: first, x: state.x, y: state.y, heading: state.heading}).then(done => done === null && leave());
++    first = null;
++  });
++
++  const button = document.createElement("button");
++  button.type = "button";
++  button.id = "openPhotos";
++  button.title = "Open the real street where you stand: " + ref.label;
++  button.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>Street photos`;
++  button.onclick = () => open();
++  const card = document.createElement("div");
++  card.className = "card";
++  card.append(button);
++  document.querySelector("#junction").lastElementChild.before(card);
++
++  W.streetPhotos = {
++    open,
++    close,
++    near: (x, y) => around(x, y, REACH).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
++      .map(p => ({id: p.id, kind: p.kind, x: p.x, y: p.y, heading: p.h, date: dateOf(p)})),
++  };
++  return {
++    get on() {
++      return !!box;
++    },
++    now: () => now,
++    frame(dt, time) {
++      if (time - looked > 1000 && W.ready && !W.covered) {
++        looked = time;
++        load(state.x, state.y); // so a click opens at once
++        if (now && !now.flat) mark();
++      }
++      if (!viewer) return;
++      if (turning && now) {
++        viewer.turnTo(viewer.look.heading + turning * TURNING * dt);
++        if (!now.flat) looks();
++      }
++      if (viewer.frame(dt)) place();
++    },
++  };
++}
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+index 9c44ead..365c2c7 100644
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -566,6 +566,7 @@ export function createUI(ctx) {
+       // --- green.mjs (trees): the lidar tree crowns' source ---
+       "Tree crowns: USGS 3DEP lidar, 2021",
+       // --- end green.mjs ---
++      ...(m.photos ? ["Street photos: " + m.photos.credit] : []),
+       "Transit: MBTA, approximate",
+       ...(m.heights ? ["Heights: " + m.heights.credit] : []),
+       ...(m.paving ? ["Paved ground on private lots: " + m.paving.credit] : []),
+diff --git a/medford/walk/street-photos.test.mjs b/medford/walk/street-photos.test.mjs
+new file mode 100644
+index 0000000..7613777
+--- /dev/null
++++ b/medford/walk/street-photos.test.mjs
+@@ -0,0 +1,138 @@
++// Street photos (src/photo-math.mjs): reading a tile, which way a photo looks, the steps between photos, an item's
++// own photo, and the link. Needs no town's data.
++//   node --test medford/walk/street-photos.test.mjs
++import {test} from "node:test";
++import assert from "node:assert/strict";
++import {axes, byPlace, digestOf, inPicture, jpegSize, photoAt, photoName, photoOf, readPhotos, stepToward, stepsFrom, toward, usualHeight, wrap} from "./src/photo-math.mjs";
++import {createStreetPhotos} from "./src/street-photos.mjs";
++import {readState, writeState} from "./src/geo.mjs";
++
++const KINDS = ["360", "front", "rear"], near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
++const T0 = 1764002000000000;
++/** A photo every 24 ft along a street that starts at (x, y) and runs along a heading. */
++const street = (run, n0, x, y, h, count, kind = "360") => Array.from({length: count}, (_, i) => ({id: run.replace("*", T0 + i * 1e6), run, kind, n: n0 + i, t: T0 + i * 1e6,
++  x: x + 24 * i * Math.sin(h * Math.PI / 180), y: y + 24 * i * Math.cos(h * Math.PI / 180), h, p: 0, o: 0, posed: true, next: i < count - 1}));
++
++test("a tile's steps and short names become whole photos", () => {
++  const [a, b] = readPhotos({runs: ["A_*_360_1"], run: [0, 0], kind: [0, 0], n: [70, 1], t: [T0, 1500000], x: [-105, -100], y: [20, 260], h: [3599, 5], p: [-12, 0], o: [0, 7], f: [3, 0]}, KINDS);
++  assert.deepEqual(a, {id: `A_${T0}_360_1`, run: "A_*_360_1", kind: "360", n: 70, t: T0, x: -10.5, y: 2, h: 359.9, p: -1.2, o: 0, posed: true, next: true});
++  assert.equal(b.id, `A_${T0 + 1500000}_360_1`);
++  assert.equal(b.n, 71);
++  assert.ok(!b.posed && !b.next);
++});
++
++test("the middle of a 360 photo is its heading, and east is right of north", () => {
++  const north = {h: 0, p: 0, o: 0}, lens = {width: 4000, height: 2000};
++  assert.deepEqual(inPicture(north, [0, 1, 0], lens), [0.5, 0.5]);
++  near(inPicture(north, [1, 0, 0], lens)[0], 0.75);
++  near(inPicture(north, [-1, 0, 0], lens)[0], 0.25);
++  near(inPicture(north, [0, 1, 1], lens)[1], 0.25);
++  near(inPicture({h: 90, p: 0, o: 0}, [1, 0, 0], lens)[0], 0.5);
++});
++
++test("a camera's directions stay square to each other however it leans", () => {
++  const {ahead, right, up} = axes({h: 213, p: 7, o: -4}), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
++  for (const v of [ahead, right, up]) near(dot(v, v), 1);
++  for (const [a, b] of [[ahead, right], [ahead, up], [right, up]]) near(dot(a, b), 0);
++  assert.ok(up[2] > 0.98);
++});
++
++test("a front photo holds only what is in front of its lens", () => {
++  const lens = {width: 3840, height: 2160, focal: 1920}, photo = {h: 0, p: 0, o: 0};
++  near(inPicture(photo, [1, 2, 0], lens)[0], 0.75);
++  assert.equal(inPicture(photo, [0, -1, 0], lens), null);
++  assert.equal(inPicture(photo, [2, 1, 0], lens), null);
++});
++
++test("steps go on along the street, back, and round the corner, once each way", () => {
++  const main = street("M_*_360_1", 100, 0, 0, 90, 9), side = street("S_*_360_1", 500, 96, -72, 0, 7), again = street("R_*_360_1", 900, 190, 3, 270, 9);
++  const steps = stepsFrom(main[4], [...main, ...side, ...again]);
++  assert.deepEqual(steps.map(s => Math.round(s.heading / 90) % 4).sort(), [0, 1, 2, 3]);
++  assert.equal(stepToward(steps, 80).photo.id, main[5].id);
++  assert.equal(stepToward(steps, 260).photo.id, main[3].id);
++  assert.equal(stepToward(stepsFrom(main[0], main), 270), null);
++});
++
++test("where photos are left out, the ones on either side are one step apart", () => {
++  const main = street("M_*_360_1", 100, 0, 0, 90, 4), gap = [...main.slice(0, 2), ...main.slice(2).map(p => ({...p, x: p.x + 200, y: p.y + 200}))];
++  const ahead = stepsFrom(gap[1], gap).filter(s => s.photo === gap[2]);
++  assert.equal(ahead.length, 1);
++  assert.equal(stepsFrom(gap[2], gap).some(s => s.photo === gap[1]), true);
++  const apart = gap.map((p, i) => i === 1 ? {...p, next: false} : p);
++  assert.equal(stepsFrom(apart[1], apart).some(s => s.photo === apart[2]), false);
++});
++
++test("an item's photo is named after its frame", () => {
++  assert.equal(photoName("https://x.test/delivery/GX01_MP4_1763000000000000_rear_3000__ann_5.jpg?v=1"), "GX01_MP4_1763000000000000_rear_3000");
++  assert.equal(photoName("GX01_MP4_1763000000000000_rear_3000"), "GX01_MP4_1763000000000000_rear_3000");
++  assert.equal(photoName(undefined), "");
++});
++
++test("a name's digest is the one the builder writes", async () => {
++  assert.equal(await digestOf("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
++});
++
++test("a signal on a post is lower than one on an arm", () => {
++  const usual = {ft: {signals: 19.5, signs: 8}, beside: {signals: {poles: 12.5}}}, at = (kind, x) => ({kind, x, y: 0});
++  const items = [at("signals", 0), at("poles", 0.5), at("signals", 20), at("signs", 0), at("covers", 0)];
++  assert.deepEqual(items.map(f => usualHeight(f, items, usual)), [12.5, null, 19.5, 8, null]);
++  assert.equal(usualHeight(items[0], items, undefined), null);
++});
++
++test("the signs of one post are one place", () => {
++  const at = (id, x) => ({id, x, y: 0});
++  assert.deepEqual(byPlace([at("a", 0), at("b", 9), at("c", 0.4), at("d", 9)]).map(p => p.map(f => f.id).join("")), ["ac", "bd"]);
++});
++
++test("no step goes through a building or to another camera", () => {
++  const main = street("M_*_360_1", 100, 0, 0, 90, 3), front = street("F_*_front_1", 100, 0, 30, 90, 3, "front");
++  assert.equal(stepsFrom(main[0], [...main, ...front], x => x < 5).length, 0);
++  assert.equal(stepsFrom(main[0], [...main, ...front]).length, 1);
++});
++
++test("the nearest photo of a camera, taken at about the same time when there is a choice", () => {
++  const a = street("A_*_front_1", 0, 0, 0, 0, 1, "front")[0], b = {...a, id: "b", x: 4, t: a.t + 86400e6};
++  assert.equal(photoAt([b, a], "front", 5, 0, 40).id, "b");
++  assert.equal(photoAt([b, a], "front", 5, 0, 40, {t: a.t}).id, a.id);
++  assert.equal(photoAt([b, a], "rear", 5, 0, 40), null);
++  assert.equal(photoAt([a], "front", 60, 0, 40), null);
++});
++
++test("an item's photo is found by its name, or placed by its time between two others", () => {
++  const run = street("A_*_front_1", 0, 0, 0, 90, 3, "front");
++  const exact = photoOf(`https://x.org/Manhole/${run[1].id}__Manhole_7.jpg`, run);
++  assert.ok(exact.exact && exact.photo === run[1]);
++  const between = photoOf(`https://x.org/signs/A_${T0 + 1500000}_front_1__ann_2.jpg`, run);
++  assert.ok(!between.exact);
++  near(between.photo.x, 36);
++  assert.equal(photoOf("https://x.org/signs/B_1764002000000001_front_1__ann_2.jpg", run), null);
++  assert.equal(photoOf("https://x.org/other.jpg", run), null);
++});
++
++test("the size of a JPEG is read past its other blocks", () => {
++  assert.deepEqual(jpegSize(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 0x07, 0x98, 0x0f, 0, 3, 0, 0, 0])), [3840, 1944]);
++  assert.equal(jpegSize(new Uint8Array([1, 2, 3, 4, 5])), null);
++});
++
++test("headings wrap the short way", () => {
++  assert.equal(wrap(350), -10);
++  assert.equal(wrap(-190), 170);
++  assert.equal(toward(-1, 0), 270);
++});
++
++test("a link keeps an open photo, and a link without one is as before", () => {
++  const places = [{key: "a", point: [0, 0]}], at = {mode: "illustrated", city: true, x: 10, y: -20.5, heading: 90};
++  assert.equal(writeState(at), "#10.0,-20.5,90");
++  const link = writeState({...at, photo: "GS010083_360_1764002320520166_360_3000"});
++  assert.equal(link, "#10.0,-20.5,90,GS010083_360_1764002320520166_360_3000");
++  const back = readState("", link, places);
++  assert.deepEqual([back.x, back.y, back.heading, back.photo], [10, -20.5, 90, "GS010083_360_1764002320520166_360_3000"]);
++  assert.ok(!("photo" in readState("", "#10,-20.5,90", places)));
++  assert.ok(!("photo" in readState("", "#10,-20.5,90,<b>", places)));
++});
++
++test("a town without photos gets no button and no interface", () => {
++  const ctx = {W: {}, data: {manifest: {}}};
++  assert.deepEqual(createStreetPhotos(ctx), {on: false});
++  assert.deepEqual(ctx.W, {});
++});
+diff --git a/medford/walk/walk.css b/medford/walk/walk.css
+index b8ffe4c..e1e8b0c 100644
+--- a/medford/walk/walk.css
++++ b/medford/walk/walk.css
+@@ -294,6 +294,49 @@ body:has(.board:not([hidden])) #info{left:362px}
+   .board-filters{padding:5px 12px}
+ }
+ /* --- end departures board --- */
++/* --- street photos (street-photos.mjs): over the Walk's controls, with the round map and an item's card above --- */
++#photos{position:fixed;inset:0;z-index:20;background:#132126;overflow:hidden}
++#photos canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
++#photos canvas:active{cursor:grabbing}
++body[data-photos] #map{z-index:21}body[data-photos] .foot{z-index:21}body[data-photos] #info{z-index:22;left:auto;right:20px;top:74px}body[data-photos] #notice{z-index:23}
++body[data-photos] .foot .illus,body[data-photos] .foot .notice,body[data-photos] #allSources,body[data-photos] #credits>:after{display:none!important}
++.sp-empty .sp-head,.sp-empty .sp-steps{display:none}
++.sp-head{position:absolute;left:20px;top:18px;display:block;padding:12px 16px 12px;max-width:min(340px,calc(100vw - 130px))}
++.sp-head h2{font:normal 22px/1.15 Georgia,serif;letter-spacing:-.3px}
++.sp-head p{font-size:13px;margin-top:3px}.sp-head .sp-from,.sp-head .sp-note{font-size:12px;color:var(--quiet)}
++.sp-head a{display:inline;padding:0;color:var(--pine);text-decoration:underline;text-underline-offset:2px}
++.sp-kinds{display:flex;gap:3px;margin:9px 0 0 -6px}.sp-kinds button{padding:7px 12px;font-size:13px}
++.sp-kinds .sp-items{margin-left:8px}
++#photos .sp-close{position:absolute;right:20px;top:18px;padding:11px 15px;gap:8px}
++.sp-close span{font-size:19px;line-height:1}
++.sp-steps{position:absolute;left:50%;bottom:calc(var(--foot,24px) + 16px);transform:translateX(-50%)}
++.sp-steps button{min-width:92px;min-height:42px}
++.sp-arrows button,.sp-marks button{position:absolute;left:0;top:0}
++.sp-arrows button{width:76px;height:76px;padding:0;border-radius:50%;background:#fcf4e5d9;box-shadow:var(--shade);will-change:transform}
++.sp-arrows button:hover{background:var(--warm)}.sp-arrows button:active{transform:none}
++.sp-arrows svg{width:44px;height:44px;fill:none;stroke:var(--pine);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
++.sp-marks b{position:absolute;left:-1px;top:0;width:2px;transform-origin:50% 0;background:var(--warm);box-shadow:0 0 0 1px #0005;opacity:.75;pointer-events:none}
++.sp-marks b[hidden]{display:none}
++.sp-marks button{width:26px;height:26px;padding:0;background:none;border-radius:50%}
++.sp-marks button:before{content:"";position:absolute;left:50%;top:50%;width:var(--wide,26px);height:var(--wide,26px);transform:translate(-50%,-50%);border:1.5px dashed #fffc;border-radius:50%;pointer-events:none;opacity:0}
++.sp-marks i{width:14px;height:14px;border-radius:50%;background:var(--warm);border:2.5px solid var(--ink)}
++.sp-marks span{position:absolute;left:50%;bottom:27px;transform:translateX(-50%);padding:4px 9px;border-radius:9px;background:var(--paper);box-shadow:var(--shade);font-size:12.5px;pointer-events:none;opacity:0}
++.sp-marks button:hover,.sp-marks button:focus-visible,.sp-marks .own{z-index:2}
++.sp-marks button:hover span,.sp-marks button:focus-visible span,.sp-marks .own span,.sp-marks button:hover:before,.sp-marks button:focus-visible:before,.sp-marks .own:before{opacity:1}
++.sp-marks .own i{background:var(--rust);border-color:#fff}
++.sp-bar{position:absolute;left:0;right:0;top:0;height:4px;background:#fcf4e540}.sp-bar i{display:block;height:100%;width:0;background:var(--warm)}
++.sp-say{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:9px 15px;font-size:13.5px;max-width:min(400px,84vw)}
++.sp-say button{color:var(--pine);margin-left:6px}
++@media (max-width:1050px){.sp-head{left:10px;top:10px}#photos .sp-close{right:10px;top:10px}body[data-photos] #info{right:10px;top:64px}}
++@media (max-width:790px){
++  .sp-head{padding:9px 12px;max-width:calc(100vw - 112px)}.sp-head h2{font-size:19px}.sp-head p{font-size:12px}
++  .sp-steps{left:auto;right:10px;transform:none;bottom:calc(var(--foot,24px) + 14px)}
++  body[data-photos] #map{bottom:calc(var(--foot,24px) + 14px)}
++  body[data-photos] #info{left:10px;right:auto;top:auto;bottom:calc(var(--foot,24px) + 130px);max-height:42dvh}
++  .sp-arrows button{width:64px;height:64px}
++}
++@media (max-height:530px){.sp-head .sp-from{display:none}}
++/* --- end street photos --- */
+ /* --- SeeClickFix reports (src/reports.mjs): same frame as the board --- */
+ body:has(.reports:not([hidden])) #info{left:362px}
+ .reports .board-head{background:#5a3d12}

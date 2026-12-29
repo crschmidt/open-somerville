@@ -63,6 +63,39 @@ def walk(footprints, heights):
     return len(canopy["rows"]), len(manifest["tiles"])
 
 
+def street_photos():
+    """The Walk's street photos are the ones checked in, on Cyvl's own editions, and only linked to. Returns their number."""
+    folder, city = DATA / "street-photos", json.loads((ROOT / "city/street-photos.json").read_text())
+    index = json.loads((folder / "index.json").read_text())
+    named = json.loads((DATA / "walk/manifest.json").read_text())["photos"]
+    assert named["index_sha256"] == hashlib.sha256((folder / "index.json").read_bytes()).hexdigest() and named["tiles"] == index["tiles"], (
+        "data/walk/ has other street photos. Run tools/walk.py")
+    assert named["kinds"] == city["kinds"] and named["credit"] == city["credit"], "data/walk/ has other photo addresses. Run tools/walk.py"
+    editions = {x["name"]: x["sha256"] for x in json.loads((ROOT / "city/layers.json").read_text())}
+    assert all(editions[name] == digest for name, digest in index["sources"].items()), "data/street-photos/ is from another edition. Run tools/street_photos.py --data"
+    assert {p.name for p in folder.iterdir()} == {"index.json", *(t["file"] for t in index["tiles"])}, "data/street-photos/ differs from its index"
+    left_out = json.loads((ROOT / "city/street-photos-left-out.json").read_text())
+    assert named["left_out"] == {k: left_out[k] for k in ("says", "photos")}, "data/walk/ leaves out other photos. Run tools/walk.py"
+    gone = set(left_out["photos"])
+    assert index["left_out"] == len(gone), "data/street-photos/ leaves out other photos. Run tools/street_photos.py --data"
+    count, kinds = dict.fromkeys(city["kinds"], 0), list(city["kinds"])
+    for t in index["tiles"]:
+        raw = (folder / t["file"]).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == t["sha256"], f"{t['file']} differs from its index"
+        doc = json.loads(gzip.decompress(raw))
+        assert doc["tile"] == t["tile"] and {len(doc[k]) for k in ("run", "kind", "n", "t", "x", "y", "h", "p", "o", "f")} == {t["count"]}
+        assert all(0 <= v - t["tile"][axis == "y"] * 10000 <= 10000 for axis in "xy" for v in doc[axis]), f"{t['file']} has a photo outside its tile"
+        assert all(0 <= h <= 3600 for h in doc["h"]) and max(map(abs, doc["p"])) < 300
+        t_us = 0
+        for run, step, k in zip(doc["run"], doc["t"], doc["kind"]):
+            t_us += step
+            name = doc["runs"][run].replace("*", str(t_us))
+            assert hashlib.sha256(name.encode()).hexdigest() not in gone, f"{t['file']} has a photo that is to be left out"
+            count[kinds[k]] += 1
+    assert count == index["count"]
+    return sum(count.values())
+
+
 def models(footprints):
     """Every finished building model belongs to a current building and is the one the Walk was given. Returns how many."""
     home, manifest = ROOT / "models", json.loads((DATA / "walk/manifest.json").read_text())
@@ -191,6 +224,7 @@ def main():
                 assert not any(p == field.lower() or (p != "own" and p in field.lower()) or field.lower().startswith("own")
                                for p in PERSONAL), f"{path.name} has a personal field: {field}"
     parcel_map(parcels, footprints)
+    print(f"Street photos listed: {street_photos():,}")
     streets()
     transit()
     crowns, walk_tiles = walk(footprints, heights)
