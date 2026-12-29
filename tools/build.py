@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = ("index.html", "atlas.html", "LICENSE", "city", "data", "docs", "map", "streets", "transit", "walk")
+SITE = ("index.html", "atlas.html", "LICENSE", "city", "data", "docs", "map", "scenes", "streets", "transit", "walk")
 
 
 def run(name, *args):

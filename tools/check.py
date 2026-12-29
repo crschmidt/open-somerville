@@ -85,6 +85,27 @@ def models(footprints):
     return len(saved)
 
 
+def scenes(footprints):
+    """Every street model is the file its record names, replaces current buildings, and is in the Walk's list. Returns how many."""
+    home, manifest = ROOT / "scenes", json.loads((DATA / "walk/manifest.json").read_text())
+    ids = {f["source_row"]: f["struct_id"] for f in footprints}
+    records = {p.name: json.loads(p.read_text()) for p in sorted(home.glob("*.json"))}
+    assert {p.name for p in home.iterdir()} == {*records, *(r["file"] for r in records.values())}, "scenes/ has a file no record names"
+    given = {s["path"]: s for s in manifest.get("scenes", [])}
+    assert given.keys() == {f"scenes/{r['file']}" for r in records.values()}, "the Walk lists other street models. Run tools/walk.py --scenes"
+    credited = {x["path"]: x["sha256"] for x in json.loads((ROOT / "city/layers.json").read_text())}
+    for name, r in records.items():
+        raw = (home / r["file"]).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == r["sha256"] == given[f"scenes/{r['file']}"]["sha256"] and len(raw) == r["bytes"], f"{r['file']} differs from {name}"
+        assert credited.get(f"scenes/{r['file']}") == r["sha256"], f"city/layers.json names another {r['file']}"
+        assert raw[:4] == b"glTF" and len(raw) < 25_000_000, f"{r['file']} is not a GLB, or too large for a page"
+        for row, struct in r["rows"]:
+            assert ids.get(str(row)) == struct, f"{name}: row {row} is not a current building"
+        assert r["credit"] and r["measured"] and r["inferred"], f"{name} does not say what it rests on"
+        assert all(0 <= k < len(r["outline"]) for k in r["open"]) and all(len(s) == 5 for s in r["solids"])
+    return len(records)
+
+
 def shapes(footprints):
     """Every measured base shape belongs to a current building and is kept in its tile, and the Walk and the atlas have it. Returns how many."""
     home, manifest = ROOT / "models", json.loads((DATA / "walk/manifest.json").read_text())
@@ -194,7 +215,7 @@ def main():
     streets()
     transit()
     crowns, walk_tiles = walk(footprints, heights)
-    modeled, measured = models(footprints), shapes(footprints)
+    modeled, measured, streets_modeled = models(footprints), shapes(footprints), scenes(footprints)
     home = (ROOT / "index.html").read_text()
     for n in (len(parcels), len(footprints), heights, crowns):
         assert f"{n:,}" in home, f"index.html does not say {n:,}"
@@ -203,7 +224,7 @@ def main():
             target = link[0] or link[1]
             assert (path.parent / target).exists(), f"{path.name} links to {target}, which is missing"
     print(f"Open Somerville checks passed: {len(parcels):,} parcels, {len(footprints):,} buildings, {heights:,} heights, "
-          f"{len(zoning):,} zoning overlaps, {walk_tiles} Walk tiles, {crowns:,} tree crowns, {modeled:,} building models, {measured:,} base shapes.")
+          f"{len(zoning):,} zoning overlaps, {walk_tiles} Walk tiles, {crowns:,} tree crowns, {modeled:,} building models, {measured:,} base shapes, {streets_modeled} street models.")
 
 
 if __name__ == "__main__":
