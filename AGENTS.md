@@ -4,10 +4,10 @@
 - A file that would be wrong in another city belongs here. A file that would be right in any city belongs in the shared code.
 - Read the source itself. Record its address, publisher, date, digest and terms in `city/`. Never guess a missing date.
 - Never read or publish owner names, mailing addresses, values, sales or deeds.
-- `atlas.html`, `map/`, `streets/`, `transit/`, `walk/` and most of `data/walk/` are built and not checked in. `data/` and `inputs/` are made from downloads and are checked in. Change the source or the tool and rebuild with `tools/build.py`, or `tools/build.py --data` when a source changed. Never edit any of them by hand.
+- `atlas.html`, `map/`, `streets/`, `transit/`, `walk/` and most of `data/walk/`, and `models/glb/`, are built and not checked in. `data/` and `inputs/` are made from downloads and are checked in. Change the source or the tool and rebuild with `tools/build.py`, or `tools/build.py --data` when a source changed. Never edit any of them by hand.
 - The state's parcel download has owner names in its assessor table, and the OpenStreetMap extract has phone numbers and emails. Neither is ever checked in, whole or cut down with those parts in it.
 - A push to `main` publishes the site.
-- A finished building model is a record in `models/specs/` and a GLB in `models/glb/`, named by building row. Photos stay out of the repository. A measured base shape is a record in a tile file in `models/shapes/`, changed only with `models/shape_tiles.py`. Run `tools/walk.py --models` after a change to either.
+- A finished building model is a record in `models/specs/`, named by building row. Its GLB in `models/glb/` is built from the record by `models/rebuild.py` and not checked in. Photos stay out of the repository. A measured base shape is a record in a tile file in `models/shapes/`, changed only with `models/shape_tiles.py`. Run `tools/walk.py --models` after a change to either.
 - A building is a snapshot and a source row. A row alone changes meaning in the next edition.
 - Run `python3 tools/check.py` before you share a change. Say what you did not verify.
 - Commit, push or publish only when the owner asks.

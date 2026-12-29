@@ -1,6 +1,6 @@
 # Model one Somerville building
 
-Instructions for an AI assistant that can view an image and run commands, or a person. They take a Somerville address or building row to `models/specs/<row>.json` and `models/glb/<row>.glb`, which the Walk draws.
+Instructions for an AI assistant that can view an image and run commands, or a person. They take a Somerville address or building row to a record, `models/specs/<row>.json`. The model the Walk draws, `models/glb/<row>.glb`, is built from the record and not checked in.
 
 The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.json](kit.json). Scripts do all measuring, building, drawing and scoring. Your job is what they cannot do: read the photo, and judge whether the model fits it. Do not write modeling code for one building.
 
@@ -10,6 +10,7 @@ The modeling scripts are Open Cambridge's, used unchanged at the commit in [kit.
 | [gather.py](gather.py) | Somerville's own first step: building, outline, laser, assessor facts, photo |
 | [low_roofs.py](low_roofs.py) | Finds porch, bay and ell roofs the survey did not label as building |
 | [model.py](model.py) | Runs the steps in order, saves and checks the record |
+| [rebuild.py](rebuild.py) | Builds the GLBs from the records alone. `tools/walk.py` runs it |
 
 Read these from the kit once: `READING.md` (how to write a photo reading) and `SPEC.md` (the list of parts). They hold for Somerville except where this file says otherwise. Skip the kit's `WORKFLOW.md`: its commands are for Cambridge.
 
@@ -160,9 +161,9 @@ PY models/model.py save <row>
 PY models/model.py check
 ```
 
-This writes the record and GLB. The record links to the photo and holds no picture and no owner. If you edited `spec.json` by hand, add `--model` and `--thinking`, or `--by-hand`.
+This writes the record, then builds the GLB from the record alone, which shows that the record is enough. Only the record is checked in. It links to the photo and holds no picture and no owner. Besides the spec it keeps, in `build`, what the kit's `build.py` reads from the work folder: the measured openings, the outline, the neighbors' outlines and the smoothed ground. `built` is the model's box and the area of each material. `rebuild.py` stops if a later build differs, so a new kit or library cannot quietly change a house. To change a saved model, edit its reading and save again, not the record. If you edited `spec.json` by hand, add `--model` and `--thinking`, or `--by-hand`.
 
-The GLB is as the kit exports it: **meters, y up**, so building feet `(x, y, z)` are at `(x, z, -y) * 0.3048006`. It includes a slab of `ground`, which the Walk leaves out. To place it, turn by the record's `frame.x_axis_deg` and move to `frame.origin` (EPSG 2249, US survey feet).
+To get the GLBs, for Blender for example, run `PY models/rebuild.py`. The GLB is as the kit exports it: **meters, y up**, so building feet `(x, y, z)` are at `(x, z, -y) * 0.3048006`. It includes a slab of `ground`, which the Walk leaves out. To place it, turn by the record's `frame.x_axis_deg` and move to `frame.origin` (EPSG 2249, US survey feet).
 
 The Walk stands the model on its own smoothed ground at the origin and does not read `z0_navd88_ft`, so z = 0 must stay typical ground level. Keep the kit's material names: brick, wood, wall, roof, slate and glass get their own finish there, and anything else is plain paint.
 
@@ -259,4 +260,5 @@ These would be right in any city. None is made here: the kit runs unedited.
 | `check.py` | Compares floor area with `BAS` alone | Add enclosed porch codes when the model has them |
 | `solve.py` | Lets the eye sit 1 ft below typical ground, and the gate does not look | Warn when the eye is under 3 ft above the ground beneath it |
 | `draft.py` | Takes the outline as placed right | Shift it to the laser roof, or print the offset |
+| `build.py`, `pack.py` | A saved record cannot be built without the work folder and laser points | Keep the solved boxes, outline, neighbors and smoothed ground in the record, as `rebuild.py` does |
 | `model.py` | Runs the drawing steps one after another | `look`, `panes`, `drape`, `paint` and `check` do not need each other |

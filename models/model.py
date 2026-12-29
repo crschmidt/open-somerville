@@ -4,8 +4,8 @@
     PY models/model.py start TARGET [the options of gather.py]     outline, laser, facts, photo, first draft, read.png
     PY models/model.py apply ROW --model ID --thinking LEVEL       your work/<row>/reading.json into the draft, then finish
     PY models/model.py finish ROW                                  camera, model, comparisons, scores
-    PY models/model.py save ROW [--model ID --thinking LEVEL]      models/specs/<row>.json and models/glb/<row>.glb
-    PY models/model.py check                                       every saved record against data/ and its GLB
+    PY models/model.py save ROW [--model ID --thinking LEVEL]      models/specs/<row>.json, and the GLB built from it
+    PY models/model.py check                                       every saved record against data/
 
 Use --by-hand in place of --model and --thinking if a person read the photo or changed spec.json.
 The modeling is the Open Cambridge kit at the commit in kit.json, unedited. This file only calls it in order and writes
@@ -14,7 +14,6 @@ the saved record, because the kit's own save names Cambridge's assessor pages.
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -88,6 +87,7 @@ def save(row, who):
     import identity
     import made
     import pack
+    import rebuild
     d = kit.WORK / row
     facts = json.loads((d / "facts.json").read_text())
     identity.require_row(facts, identity.source_rows())
@@ -104,24 +104,22 @@ def save(row, who):
         out[k] = v
         if k == "row":
             out["struct_id"] = facts["struct_id"]
-    glb = HERE / "glb" / f"{row}.glb"
-    glb.parent.mkdir(exist_ok=True)
-    shutil.copyfile(d / "model.glb", glb)
-    out["glb_sha256"] = digest(glb)
+    out["build"] = rebuild.inputs(d)
+    out["built"] = rebuild.size((d / "model.glb").read_bytes())
     f = HERE / "specs" / f"{row}.json"
     f.parent.mkdir(exist_ok=True)
     f.write_text(json.dumps(out, indent=1, allow_nan=False) + "\n")
     for p in made.problems(out):
         print("Before sharing:", p)
-    print(f"{f.relative_to(kit.ROOT)} {f.stat().st_size // 1024} KB, {glb.relative_to(kit.ROOT)} {glb.stat().st_size // 1024} KB. No photo inside.")
+    print(f"{f.relative_to(kit.ROOT)} {f.stat().st_size // 1024} KB. No photo inside.")
+    subprocess.run([sys.executable, str(HERE / "rebuild.py"), row], check=True)  # proves the record is enough
     check()
 
 
 def check():
-    """The promises the Walk relies on. Uses only the standard library and the saved files."""
+    """The promises the Walk relies on. Uses only the standard library and the saved records."""
     foot = {r["source_row"]: r for r in kit.read("footprints.csv")}
     specs = sorted((HERE / "specs").glob("*.json"), key=lambda f: int(f.stem))
-    glbs = {f.stem for f in (HERE / "glb").glob("*.glb")}
     for f in specs:
         r = json.loads(f.read_text())
         b = foot.get(f.stem)
@@ -132,17 +130,15 @@ def check():
             bad.append("the origin is far from the building")
         if set(r["frame"]) != {"epsg", "origin", "x_axis_deg", "z0_navd88_ft"} or r["frame"]["epsg"] != 2249:
             bad.append("unexpected frame")
-        if f.stem not in glbs or digest(HERE / "glb" / f"{f.stem}.glb") != r["glb_sha256"]:
-            bad.append("the GLB is missing or is not the one saved with this record")
+        if set(r.get("build", ())) != {"boxes", "footprint", "neighbors", "ground"} or "built" not in r:
+            bad.append("it cannot be built from the record alone. Save it again")
         if any("owner" in k.lower() for k in keys(r)):
             bad.append("an owner field")
         m = r["check"]["model"]
         print(f"{f.stem} {r['address']}: roof {m['median_ft']} ft off at the median, {m['within_1ft']:.1%} within 1 ft, "
-              f"gate {'pass' if r['gate']['pass'] else 'STOP: ' + '; '.join(r['gate']['why'])}. {'; '.join(bad) or 'record and GLB agree'}")
+              f"gate {'pass' if r['gate']['pass'] else 'STOP: ' + '; '.join(r['gate']['why'])}. {'; '.join(bad) or 'record complete'}")
         if bad:
             sys.exit(1)
-    if extra := glbs - {f.stem for f in specs}:
-        sys.exit(f"GLB without a record: {sorted(extra)}")
 
 
 def keys(v):

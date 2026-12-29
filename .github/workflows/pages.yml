@@ -29,6 +29,7 @@ jobs:
           node-version: 24
       - run: pip install -r requirements.txt
       - run: python tools/engine.py
+      - run: python models/kit.py   # the scripts that build the finished models from their records
       - run: python tools/build.py --site _site
       - run: git diff --exit-code   # a page build must not change anything checked in
       - uses: actions/upload-pages-artifact@v5
