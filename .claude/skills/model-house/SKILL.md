@@ -56,7 +56,7 @@ PY models/part.py <row> set A 'area=[-20, 14, -11, 11]'            # or drop, ad
 
 Change parts in the reading, never in `spec.json`.
 
-**Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground.
+**Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground. `models/align.py` automatically runs during `apply` to fit barrel distortion (`k1`), use the street-corridor ground prior, refine the camera onto visible 3D roof/wall edges, and snap opening boxes onto photo gradients (with occlusion guards). Rough ±10–15 px clicks from `read.png` suffice for clear front-facing corners and boxes; still run one `zoom` on steeply foreshortened or heavily occluded side walls so you do not miscount panes or miss obscured openings.
 
 - At the ground, use the foot of the front steps. Take its place from the laser, or count: risers are about 0.6 ft and treads about 0.95 ft.
 - A corner's height is the roof plane's value there, `a x + b y + c`. Work it out.

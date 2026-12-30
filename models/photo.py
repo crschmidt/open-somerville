@@ -114,6 +114,8 @@ def camera(d, name):
 
 
 def zoom(row, name, args):
+    import align
+    align.install()
     from look import edges
     from render import raster
     from solve import project
@@ -161,6 +163,8 @@ def points(args, n):
 
 
 def feet(row, name, args):
+    import align
+    align.install()
     from solve import back
     plane = re.fullmatch(r"([xyz])=(-?\d+(?:\.\d+)?)", args[0]) if args else None
     if not plane:
@@ -200,12 +204,14 @@ def walls(parts, name):
 def on_wall(c, faces, buried, px):
     """Where an opening's pixels fall: the face its middle is on, and [from, to, bottom, top] about that face's middle.
     Returns (face, middle of the face, box, how squarely the camera sees it, feet past the end of the wall)."""
+    import align
     import cv2
     K = np.array(c["cam"][:7])
     R, eye = cv2.Rodrigues(K[:3])[0], K[3:6]
 
     def ray(u, v):
-        return np.array([(u - c["size"][0] / 2) / K[6], (v - c["size"][1] / 2) / K[6], 1]) @ R
+        xn, yn = align.undistort_xy(c["cam"], float(u), float(v), c["size"])
+        return np.array([xn, yn, 1.0]) @ R
 
     found = []
     for a, b, n in faces:
@@ -273,6 +279,8 @@ def wall(row, name, args):
 
 
 def pixel(row, name, args):
+    import align
+    align.install()
     from solve import project
     c = camera(kit.WORK / row, name)
     X = points(args, 3)
@@ -283,6 +291,8 @@ def pixel(row, name, args):
 
 
 def marks(row, name):
+    import align
+    align.install()
     from shorthand import spot
     from solve import camera as fit, project
     d = kit.WORK / row
@@ -291,7 +301,8 @@ def marks(row, name):
     if not ph:
         sys.exit("No marks yet. Put them in reading.json and run model.py apply.")
     size, focal = next((p["size"], p.get("focal_px")) for p in facts["photos"] if p["file"] == f"{name}.png")
-    ground = ph.get("ground", np.median([v for v in survey["ground"].values() if v is not None]))
+    default_g = align.street_ground_z(d, facts, survey) if align.get_config().street_ground else np.median([v for v in survey["ground"].values() if v is not None])
+    ground = ph.get("ground", default_g)
     solved = camera(d, name)
     new = solved.get("renamed", {})  # solve.py may have taken a corner for another one
     M = [m if len(m) == 5 else [*m[:2], *spot(spec, new.get(m[2], m[2]))] for m in ph["marks"]]

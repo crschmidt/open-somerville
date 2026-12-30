@@ -60,6 +60,8 @@ def main(row):
     cams = json.loads(f.read_text())["cameras"] if f.exists() else {}
     if "photo-0" not in cams:
         return print("No camera yet, so no picture. Run this again after model.py apply.")
+    import align
+    align.install()
     from photo import label, load
     from solve import project
     cam = cams["photo-0"]

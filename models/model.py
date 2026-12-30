@@ -41,12 +41,15 @@ sys.path.insert(1, str(kit.SCRIPTS))
 def run(name, *args):
     """One kit script, in this process: loading its libraries again would take longer than most of them run. Returns what it
     printed, and stops everything if it failed."""
+    import align
     import render
     t, out, failed = time.time(), io.StringIO(), False
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
             render.install()
-            if name == "solve":
+            align.install()
+            cfg = align.get_config()
+            if name == "solve" and not (cfg.street_ground or cfg.radial_k1 or cfg.edge_refine or cfg.box_snap):
                 render.remember_camera(Path(args[0]))
             if name == "apply":  # it has no main() to call
                 was, sys.argv = sys.argv, ["apply.py", *map(str, args)]
@@ -287,7 +290,7 @@ def save(row, who):
     for a, b in zip(rec["sources"]["assessor"], facts["assessor"], strict=True):
         a["url"] = b["url"]
     rec["made_with"]["kit"]["repository"] = kit.PIN["repository"]
-    rec["made_with"]["somerville"] = {"gather.py": facts.get("gathered_with", "an earlier version, digest not kept"), "model.py": digest(HERE / "model.py")[:12], "builder.py": digest(HERE / "builder.py")[:12]}
+    rec["made_with"]["somerville"] = {"gather.py": facts.get("gathered_with", "an earlier version, digest not kept"), "model.py": digest(HERE / "model.py")[:12], "builder.py": digest(HERE / "builder.py")[:12], "align.py": digest(HERE / "align.py")[:12]}
     out = {}
     for k, v in rec.items():
         out[k] = v
