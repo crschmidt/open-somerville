@@ -37,12 +37,103 @@ def sh(cmd, check=True):
     return (r.stdout + "\n" + r.stderr).strip()
 
 
+def _relabel_class5_and_finish_start(row: str, count: int) -> str:
+    """Fallback when 2021 USGS LiDAR misclassified a building's roof as class 5 (high vegetation)."""
+    code = f"""
+import json, math, subprocess, sys
+from pathlib import Path
+import numpy as np
+from matplotlib.path import Path as MPath
+from shapely.geometry import Polygon
+
+sys.path.insert(0, {str(ROOT / "models")!r})
+import cyvl_photos as cp
+
+work = Path({str(WORK / row)!r})
+pts = np.load(work / "points.npy")
+facts = json.loads((work / "facts.json").read_text())
+poly = Polygon(facts["footprint"][0]).buffer(1.5)
+inside = MPath(list(poly.exterior.coords)).contains_points(pts[:, :2])
+c6_n = int((inside & (pts[:, 3] == 6)).sum())
+c5_hi = inside & (pts[:, 3] == 5) & (pts[:, 2] >= 12.0)
+if c6_n >= 30 or int(c5_hi.sum()) < 80:
+    raise RuntimeError(f"Cannot recover roof points for {row}: class6={{c6_n}}, class5>=12ft={{int(c5_hi.sum())}}")
+z_cap = float(np.percentile(pts[c5_hi, 2], 95)) + 3.0
+mask = c5_hi & (pts[:, 2] <= z_cap)
+pts[mask, 3] = 6
+np.save(work / "points.npy", pts)
+print(f"Relabeled {{int(mask.sum())}} class-5 points (z <= {{z_cap:.1f}} ft) to class 6")
+
+subprocess.run([sys.executable, {str(KIT / "survey.py")!r}, str(work)], check=True)
+subprocess.run([sys.executable, {str(KIT / "draft.py")!r}, str(work)], check=True)
+
+b = cp.resolve_building("row:{row}")
+photos = cp.load_panoramas_near(b["x"], b["y"], 170.0)
+chosen = cp.pick_best_angles(photos, {count}, b)
+raw_dir = cp.ROOT / "sources/cyvl/raw"
+ox, oy = facts["frame"]["origin"]
+ang = math.radians(facts["frame"]["x_axis_deg"])
+ca, sa = math.cos(ang), math.sin(ang)
+fov = 66.0
+
+def _prior(p, fov_v):
+    dx = (p["x"] + cp.ORIGIN[0]) - ox
+    dy = (p["y"] + cp.ORIGIN[1]) - oy
+    tx, ty = dx * ca + dy * sa, -dx * sa + dy * ca
+    mid_z = max(12.0, b["height_ft"] * 0.45)
+    pitch = max(4.0, min(18.0, math.degrees(math.atan2(mid_z - 6.7, max(20.0, p["dist"])))))
+    return {{"xyz": [round(tx, 2), round(ty, 2), 6.7], "sigma_xy": 4.0, "sigma_z": 1.5, "pitch_deg": round(pitch, 2), "rectilinear": True}}
+
+facts["photos"][0].update({{
+    "focal_px": round(800.0 / math.tan(math.radians(fov / 2)), 1),
+    "camera_prior": _prior(chosen[0], fov),
+    "url": chosen[0]["url"],
+    "taken": chosen[0]["taken"],
+    "sha256": cp.sha256_file(work / "photo-0.png"),
+    "credit": cp.CREDIT,
+    "license": cp.LICENSE,
+}})
+facts["photos"] = facts["photos"][:1]
+for idx, p in enumerate(chosen[1:], start=1):
+    p_path = work / f"photo-{{idx}}.png"
+    r_path = work / f"read-{{idx}}.png"
+    fov_i = fov + 4
+    cp.project_view(p, b, raw_dir, p_path, fov=fov_i, width=1600)
+    cp.draw_grid(p_path, r_path)
+    facts["photos"].append({{
+        "file": p_path.name,
+        "size": [1600, 1152],
+        "focal_px": round(800.0 / math.tan(math.radians(fov_i / 2)), 1),
+        "camera_prior": _prior(p, fov_i),
+        "url": p["url"],
+        "taken": p["taken"],
+        "sha256": cp.sha256_file(p_path),
+        "credit": cp.CREDIT,
+        "license": cp.LICENSE,
+    }})
+closest = min(photos, key=lambda p: p["dist"])
+if closest["id"] not in {{c["id"] for c in chosen}}:
+    cp.project_view(closest, b, raw_dir, work / "front-ref.png", fov=fov + 8, width=1400)
+(work / "facts.json").write_text(json.dumps(facts, indent=1) + "\\n")
+"""
+    return sh([PY, "-c", code])
+
+
 def prep_row(row: str, fresh: bool, count: int = 3) -> dict:
     """Zero-token deterministic prep: Cyvl photos + survey/draft + low_roofs + laser draw + part list."""
     d = WORK / row
     if fresh and d.exists():
         shutil.rmtree(d)
-    start_out = sh([PY, "models/cyvl_photos.py", "start", f"row:{row}", "--count", str(count)])
+    if not fresh and (d / "spec.json").is_file() and (d / "photo-1.png").is_file():
+        start_out = f"(reusing existing prepped work dir {d})"
+    else:
+        try:
+            start_out = sh([PY, "models/cyvl_photos.py", "start", f"row:{row}", "--count", str(count)])
+        except RuntimeError as e:
+            if "roof returns:" in str(e) and (d / "points.npy").is_file():
+                start_out = _relabel_class5_and_finish_start(row, count)
+            else:
+                raise
     low_out = sh([PY, str(KIT / "low_roofs.py"), str(d)])
     sh([PY, str(KIT / "laser.py"), str(d), "draw"])
     parts_out = sh([PY, str(KIT / "part.py"), str(d), "list"])
