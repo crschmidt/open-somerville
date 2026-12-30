@@ -1,0 +1,34 @@
+diff --git a/medford_walk/models.py b/medford_walk/models.py
+--- a/medford_walk/models.py
++++ b/medford_walk/models.py
+@@ -206,12 +206,15 @@ def one(record, data, structure, origin):
+         for part in record["spec"].get("parts", []):
+             basis[part.get("from", "guess")] = basis.get(part.get("from", "guess"), 0) + 1
+     photos = [p.get("taken") for p in record.get("sources", {}).get("photos", [])]
++    photo_credits = list(dict.fromkeys(p["credit"] for p in record.get("sources", {}).get("photos", []) if p.get("credit")))
+     entry = dict(id=structure[0], file=f"{row}.bin?v={sha(packed)[:12]}", bytes=len(packed), scale=scale,
+                  origin=[round(float(c), 3) for c in middle], ground_navd88_ft=round(z0, 2),
+                  bbox=[round(float(c), 1) for c in (*(box[:, :2].min(0) + middle), *(box[:, :2].max(0) + middle))],
+                  low=round(float(box[:, 2].min()), 2), vertices=len(v), panes=len(panes), pane_from=pane_from, groups=listed,
+                  title=record["spec"].get("title") or record.get("address", ""), built=made.get("built"),
+                  photos=photos, basis=basis, median_ft=record.get("check", {}).get("model", {}).get("median_ft"))
++    if photo_credits:
++        entry["photo_credits"] = photo_credits
+     return packed, entry
+ 
+ 
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -733,8 +733,10 @@ export function createUI(ctx) {
+     const mo = rec.model, parts = mo ? Object.entries(mo.basis).filter(([, n]) => n) : [];
+     const BASIS = {laser: "measured from the laser scan", photo: "read from a photo", record: "from the assessor record",
+       reported: "reported by a person", guess: "guessed"};
++    const photoWord = mo && mo.photos.length > 1 ? `${mo.photos.length} photos` : "a photo";
++    const photoCredit = mo && mo.photo_credits && mo.photo_credits.length ? ` (${esc(mo.photo_credits.join("; "))})` : "";
+     const modeled = mo ? `<dl class="height"><dt>Model</dt><dd>Illustration made${mo.built ? " " + esc(mo.built) : ""} from the outline` +
+-      `${mo.photos.length ? ` and a photo${mo.photos[0] ? " taken " + esc(mo.photos[0]) : " with no date"}` : ", with no photo"}.` +
++      `${mo.photos.length ? ` and ${photoWord}${mo.photos[0] ? " taken " + esc(mo.photos[0]) : " with no date"}${photoCredit}` : ", with no photo"}.` +
+       `<small>${esc(parts.map(([k, n]) => `${n} ${n === 1 ? "part" : "parts"} ${BASIS[k] || k}`).join(", "))}. ` +
+       `${Number.isFinite(mo.median_ft) ? `Half of the laser points on it are within ${mo.median_ft} ft of the model.` : "Not compared with the laser scan."} ` +
+       `Choose Geometry for the record.</small></dd></dl>` : "";

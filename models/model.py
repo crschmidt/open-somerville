@@ -287,6 +287,10 @@ def save(row, who):
     made.sign(d, who)
     rec = pack.record(d)
     rec["sources"]["outline"] = facts["outline"]
+    for a, b in zip(rec["sources"]["photos"], facts["photos"], strict=True):
+        for k in ("credit", "license"):
+            if b.get(k):
+                a[k] = b[k]
     for a, b in zip(rec["sources"]["assessor"], facts["assessor"], strict=True):
         a["url"] = b["url"]
     rec["made_with"]["kit"]["repository"] = kit.PIN["repository"]
