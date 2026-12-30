@@ -129,6 +129,31 @@ def doubled(d):
         print(f'Guessed windows on "{wall}" overlap yours ({", ".join(dict.fromkeys(names))}). Put "{wall}" in "blank".')
 
 
+def overhanging(d):
+    """Openings whose outer edges stick past every wall behind them (catches raw parts and narrow corner protrusions that off_wall misses)."""
+    import shapely
+    from shorthand import SIDE, expand, shape, top_at
+    spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
+    parts = expand(spec, facts, solved["boxes"])
+    walls = [(q, shape(q["area"]).buffer(0.25)) for q in parts if q["type"] in ("mass", "dormer") and "area" in q]
+    for p in parts:
+        if p["type"] not in ("window", "door") or p.get("hidden") or "turn" in p:
+            continue
+        b = p.get("box") or solved["boxes"].get(p["name"])
+        if not b:
+            continue
+        u0, u1, z0, z1 = b
+        ax, sg = SIDE[p["wall"]]
+        bad = []
+        for side, u in (("low edge", u0 + 0.15), ("high edge", u1 - 0.15)):
+            x, y = (p["at"] - sg * 0.35, u) if ax == 0 else (u, p["at"] - sg * 0.35)
+            pt = shapely.Point(x, y)
+            if not any(q.get("base", -9) < z0 + 0.5 and geom.contains(pt) and top_at(q, x, y) > z1 - 0.8 for q, geom in walls):
+                bad.append(f"{side} ({u:.1f})")
+        if bad:
+            print(f'Opening "{p["name"]}" sticks past its wall at {", ".join(bad)} (box {[round(v, 1) for v in b]}). Check its px or host wall.')
+
+
 def finish(row):
     d = kit.WORK / row
     porches_fit(d)
@@ -141,6 +166,7 @@ def finish(row):
     review.main(d)
     backs.main(d)
     doubled(d)
+    overhanging(d)
     if why := re.search(r"^(Not watertight|Touches nothing).*", built[1], re.M | re.S):
         print("The gate does not check this:", why[0], sep="\n")
 

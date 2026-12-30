@@ -300,8 +300,9 @@ def cmd_start(args):
 
     work = ROOT / "sources/models/work" / b["row"]
     facts = json.loads((work / "facts.json").read_text())
-    # Stamp full Cyvl CC BY 4.0 provenance on photo-0
+    # Stamp full Cyvl CC BY 4.0 provenance and exact rectilinear focal length on photo-0
     facts["photos"][0].update({
+        "focal_px": round(800.0 / math.tan(math.radians(args.fov / 2)), 1),
         "url": chosen[0]["url"],
         "taken": chosen[0]["taken"],
         "sha256": sha256_file(work / "photo-0.png"),
@@ -313,11 +314,13 @@ def cmd_start(args):
     for idx, p in enumerate(chosen[1:], start=1):
         p_path = work / f"photo-{idx}.png"
         r_path = work / f"read-{idx}.png"
-        project_view(p, b, raw_dir, p_path, fov=args.fov + 4, width=1600)
+        fov_i = args.fov + 4
+        project_view(p, b, raw_dir, p_path, fov=fov_i, width=1600)
         draw_grid(p_path, r_path)
         facts["photos"].append({
             "file": p_path.name,
             "size": [1600, 1152],
+            "focal_px": round(800.0 / math.tan(math.radians(fov_i / 2)), 1),
             "url": p["url"],
             "taken": p["taken"],
             "sha256": sha256_file(p_path),
@@ -326,6 +329,13 @@ def cmd_start(args):
         })
         extra_reads.append(r_path.name)
         print(f"Added photo-{idx} = {p['id']} ({p['dist']:.1f} ft, brg {p['brg']:.0f}°) + {r_path}")
+    # Also project the closest straight-on view as front-ref.png (visual reference only, not solved as a 3rd camera)
+    closest = min(photos, key=lambda p: p["dist"])
+    if closest["id"] not in {c["id"] for c in chosen}:
+        ref_path = work / "front-ref.png"
+        project_view(closest, b, raw_dir, ref_path, fov=args.fov + 8, width=1400)
+        extra_reads.append(ref_path.name)
+        print(f"Added straight-on reference {ref_path.name} = {closest['id']} ({closest['dist']:.1f} ft, brg {closest['brg']:.0f}°)")
     (work / "facts.json").write_text(json.dumps(facts, indent=1) + "\n")
     extra_note = f" (and {', '.join(extra_reads)})" if extra_reads else ""
     print(f"Ready! Next: inspect {work / 'read.png'}{extra_note}, fill in {work / 'reading.json'}, then run model.py apply {b['row']}")
@@ -353,7 +363,7 @@ def main():
     p_start = sub.add_parser("start", help="Extract top Cyvl views, run model.py start, and stamp CC BY 4.0 credits")
     p_start.add_argument("target", help='Address (e.g. "19 Banks St") or row:<N>')
     p_start.add_argument("--radius", type=float, default=170.0)
-    p_start.add_argument("--count", type=int, default=2, help="Number of distinct angles to prepare (default: 2; use 3-4 for corner lots)")
+    p_start.add_argument("--count", type=int, default=3, help="Number of distinct angles to prepare (default: 3; left 3/4, straight-on, right 3/4)")
     p_start.add_argument("--fov", type=float, default=78.0)
 
     args = ap.parse_args()

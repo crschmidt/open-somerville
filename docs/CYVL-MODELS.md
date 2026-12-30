@@ -86,13 +86,13 @@ This single command:
    sources/models/venv/bin/python models/model.py apply <row> --model "<model>" --thinking unknown
    ```
 
-2. **Optional second camera (`photo-1`):** Once `photo-0` fits cleanly, add `"photo-1"` marks and edges (read from `read-1.png`) under `spec["photos"]["photo-1"]` in `sources/models/work/<row>/spec.json`, point any pole-obscured or opposite-side window's `"px"` to `["photo-1", u0, v0, u1, v1]`, and run:
+2. **Optional second camera (`photo-1`):** Once `photo-0` fits cleanly, add `"photo-1"` marks and edges (read from `read-1.png`) under `spec["photos"]["photo-1"]` in `sources/models/work/<row>/spec.json`, add any pole-obscured or opposite-side openings under `spec["openings"]` with `"photo": "photo-1"` (so `shorthand.py` snaps them to the wall surface and runs `off_wall()` bounds checks—avoid adding plain axis-aligned openings directly to `spec["parts"]`, which bypasses `off_wall()`), and run:
 
    ```sh
    sources/models/venv/bin/python models/model.py finish <row>
    ```
 
-   For an **angled wall** (such as a chamfered bay corner) seen in `photo-1`, use `models/photo.py`'s `placed(solved["cameras"]["photo-1"], spec["parts"], part, "photo-1")` helper to compute its `box` and `turn` automatically.
+   For an **angled wall** (such as a chamfered bay corner) seen in `photo-1`, use `sources/models/kit/building-models/photo.py`'s `placed(solved["cameras"]["photo-1"], spec["parts"], part, "photo-1")` helper to compute its `box` and `turn` and append that to `spec["parts"]`.
 
 ## Step 6: Save, check, and verify credit
 
