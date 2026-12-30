@@ -122,7 +122,15 @@ for cam_name in expected_cams:
     if cam_name not in solved.get("cameras", {{}}):
         issues.append(f"camera '{{cam_name}}' was not solved in spec['photos'] / solved.json")
 mv_warnings = triangulate.multiview_check(d)
-print(json.dumps({{"ok": not issues, "gate": gate, "issues": issues, "multiview_warnings": mv_warnings}}))
+cam_warnings = []
+per_cam = gate.get("photos") or ({{next(iter(solved.get("cameras", {{}})), "photo-0"): gate}} if solved.get("cameras") else {{}})
+for cname, stats in per_cam.items():
+    o_val, c_val = stats.get("outline"), stats.get("corner_px")
+    if (o_val is not None and o_val < 0.65) or (c_val is not None and c_val > 12.0):
+        cam_warnings.append(
+            f"{{cname}}: outline={{o_val}}, corner_px={{c_val}} — check compare.png for missing roof/dormer/bay/stoop geometry or shifted marks (run photo.py --photo {{cname}} marks) unless clearly explained by tree/pole/neighbor occlusion."
+        )
+print(json.dumps({{"ok": not issues, "gate": gate, "issues": issues, "multiview_warnings": mv_warnings, "camera_warnings": cam_warnings}}))
 """
     raw = sh([PY, "-c", code])
     return json.loads(raw.splitlines()[-1])
@@ -253,7 +261,7 @@ Check strictly for concrete visual or structural defects:
 2. Wrong door count, wrong door placement vs porch steps/railings, or missing porch lattice/windows. Note: Cyvl's GoPro Max 360° camera has a stitch seam at `yaw ≈ ±90°` that blurs/ghosts straight-on views, and dark shaded porch bays or angled bay windows behind railings can look like doors at low zoom—only flag a door/window count mismatch if it is unmistakably clear in the zoomed crops or multiple unblurred views.
 3. Flattened bays (e.g. a real 3-sided/chamfered bay modeled as a flat 90° box) or clearly wrong window pane groupings (e.g. 4 panes instead of 3 pairs = 6).
 4. Major roof, dormer, or back-deck mismatch, or clearly wrong foundation/door/siding colors.
-5. Any deterministic audit `issues` above, and inspect any `multiview_warnings` (dismiss if occluded by a tree/pole in that view; flag if it is actually a wrong-plane or phantom opening).
+5. Any deterministic audit `issues` above, plus inspect any `multiview_warnings` (dismiss if occluded by a tree/pole; flag if wrong-plane or phantom) and any `camera_warnings` (`outline < 0.65` or `corner_px > 12`: inspect `compare.png`'s red wireframe on that camera for missing roof/dormer/bay/stoop geometry or shifted marks, and flag it unless occlusion clearly explains it).
 
 Approve ONLY if there are no clear defects. Otherwise return `approved: false` with a concise, actionable `issues` list (only real, verifiable defects — no nitpicks smaller than a window frame).
 """
@@ -267,9 +275,17 @@ Approve ONLY if there are no clear defects. Otherwise return `approved: false` w
             break
 
         phase(f"Fix {row} (#{attempt})")
+        cam_tip = (
+            "\n\nCamera alignment warnings (inspect `compare.png` for missing roof/dormer/bay/stoop geometry or run "
+            f"`{PY} {KIT}/photo.py {d} --photo <cam> marks` to find and fix shifted marks):\n"
+            + "\n".join(f"- {w}" for w in audit.get("camera_warnings", []))
+            if audit.get("camera_warnings")
+            else ""
+        )
         fix_prompt = (
             f"The independent audit/review found these issues on row `{row}`:\n"
             + "\n".join(f"- {iss}" for iss in combined_issues)
+            + cam_tip
             + f"\n\nYou MUST fix every deterministic audit issue (gate, overlapping openings, overhanging openings, porch door behind railing, missing solved camera). "
             f"For subjective visual claims from the reviewer (such as door count or occluded features), zoom in with `{PY} {KIT}/photo.py {d} --photo photo-1 zoom ...` to verify: "
             f"if the zoomed crop proves the reviewer misread a shadow, angled bay window, or 360° stitch seam, DO NOT introduce a wrong feature just to appease the reviewer—push back in `rebuttals` citing the `zoom-*.png` filename so the next reviewer can inspect the same crop. "
