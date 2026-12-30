@@ -5,7 +5,8 @@ Run via `run_workflow(ScriptPath="<repo>/models/cyvl_workflow.py", Args={...})`.
 Args:
   count (int): number of Cyvl 360° angles to project (default 3)
   solve_all (bool): require solving all projected photo-N cameras in spec["photos"] (default True)
-  rows (list[str]): optional list of building rows to model in parallel
+  rows (list[str]): optional list of building rows to model concurrently
+  workers (int): number of concurrent worker slots pulling from the row queue (default 5; alias: batch_size)
   fresh (bool): if True, remove existing sources/models/work/<row> before starting (default False)
   model (str): modeler agent tier ("inherit", "pro", "flash"; default "inherit")
   reviewer_model (str): blind reviewer agent tier (default "inherit")
@@ -13,6 +14,8 @@ Args:
   save (bool): run model.py save + walk/make/check on approval (default True)
   model_id (str): model ID string recorded in made_with (default "gemini-3-pro")
 """
+import asyncio
+from collections import deque
 import json
 import os
 import shutil
@@ -63,6 +66,8 @@ def render_closeup(row: str) -> str:
     d = WORK / row
     out = d / "closeup.png"
     code = f"""
+import asyncio
+from collections import deque
 import json, pickle, sys
 from pathlib import Path
 import cv2, numpy as np
@@ -118,7 +123,9 @@ for k in ("off_the_wall", "odd_size", "buried"):
         issues.append(f"{{k}}: {{', '.join(gate[k])}}")
 issues.extend(warnings)
 solved = json.loads((d / "solved.json").read_text()) if (d / "solved.json").is_file() else {{"boxes": {{}}, "cameras": {{}}}}
-for cam_name in expected_cams:
+facts = json.loads((d / "facts.json").read_text()) if (d / "facts.json").is_file() else {{}}
+active_cams = [Path(p["file"]).stem for p in facts.get("photos", []) if str(p.get("file", "")).startswith("photo-")]
+for cam_name in (active_cams or expected_cams):
     if cam_name not in solved.get("cameras", {{}}):
         issues.append(f"camera '{{cam_name}}' was not solved in spec['photos'] / solved.json")
 mv_warnings = triangulate.multiview_check(d)
@@ -143,11 +150,19 @@ Rules to minimize tokens and maximize accuracy:
 - Batch all image reads in parallel and batch all `laser.py box` queries in one shell call.
 - Inspect `read.png`, `read-1.png`, `read-2.png` (and `front-ref.png` if present), and `laser.png` BEFORE writing `reading.json`.
 - Watch for Cyvl's GoPro Max 360° dual-lens stitch seam at `yaw ≈ ±90°` (a vertical blurry/ghosted band that can duplicate or smear a column/opening on a straight-on view): always cross-check any feature near a blurry seam against the other two 3/4 views.
+- Dropping unusable cameras: if a projected photo (`photo-1`, `photo-2`, or even `photo-0` when other views are clear) is looking at the wrong building, blocked by another building, or > ~60% occluded by a tree/truck so it cannot pass the gate's `outline` check despite accurate marks, drop it instead of spinning or returning `blocked`: remove its entry from `facts.json["photos"]` and `spec["photos"]` (and any `openings` referencing it), and record the dropped filename and reason in `spec["unresolved"]`. Keep at least 2 usable cameras whenever available; only return `status: "blocked"` if no camera has a usable view of the building.
 - Check for chamfered/3-sided front or side bays, exact window pane groupings (e.g. 3 pairs = 6 panes), exact door count and color, porch lattice on both sides, small porch windows, and true foundation/siding colors.
+- Window alignment & proportions: windows in the same story row, gable pair, or bay tier must share matching width, sill height, and head height unless `front-ref.png`/zoom clearly shows a different-sized window (e.g. small stair/bath window). Never let power lines, hedges, porch railings, or 360° blur shrink or shift one window's `px` box relative to its unobstructed twin — expand `px` (or match dimensions) to align with the twin.
+- Dormers, cross-gables, and mansards: never leave a visible dormer, cross-gable, or bay face blank without verifying against `photo-0`/`photo-1`/`photo-2`. On mansard roofs, project dormers out to the mansard face/eave so the sloped mansard roof never clips the lower half of dormer windows.
 - Put `photo-1` axis-aligned openings under `spec["openings"]` with `"photo": "photo-1"` (NOT raw `spec["parts"]`, which skips `off_wall()`). Only put angled-wall windows placed via `{KIT}/photo.py`'s `placed()` and guessed back openings in `spec["parts"]`.
 - Use `{PY} {KIT}/photo.py DIR --photo photo-1 zoom U0 V0 U1 V1 ...` on the front porch or tight corners so downspouts or neighbor windows are never included in `px` (note: before the first `apply`/`finish`, pass pixel boxes `U0 V0 U1 V1` to `photo.py zoom`; part-name zooms and `triangulate.py` require a solved camera in `solved.json` first). For exact 3D coordinates of a bay corner, porch column, or fence post seen in 2+ solved photos, use `{PY} models/triangulate.py DIR photo-0:u0,v0 photo-1:u1,v1`. Do NOT assume a two-family house has two front doors: zoom in on the front porch to verify exact door count (1 vs 2), mailboxes, and whether a dark opening behind the railing is a door or a window.
 - Always include `"Data by Cyvl, CC BY 4.0, https://openstreet3d.org"` in `notes`, and document unseen walls/guesses in `unresolved`.
-- Do NOT run `model.py save` or git commands; stop once `model.py finish` passes the gate with zero `overhanging`/`doubled`/`Not watertight` warnings.
+- Anti-loop & iteration discipline (STRICT):
+  - Never hill-climb camera `marks` or `spec.json` blindly: before editing marks on a camera, run `{PY} {KIT}/photo.py DIR --photo <cam> marks` and inspect `compare.png` to identify the specific outlier mark(s) or geometry mismatch.
+  - Cap camera-mark tuning to at most 2 targeted edits per camera per pass. If metrics oscillate or stop improving after 2 edits, keep the best state, inspect `compare.png` and `views.png`, and stop — do NOT run repeated `edit_file` -> `model.py finish` loops chasing micro-improvements.
+  - Once `model.py finish` passes the gate with zero audit warnings and `compare.png`/`views.png` look aligned (note: `edge-aligned` cameras often still report a larger `corner_px` against raw hand-clicked marks even when the wireframe fits), STOP immediately and return `status: "ready"`.
+- Mandatory final self-check: once `model.py finish` passes the gate with zero warnings, read `views.png` and `compare.png` in parallel to verify (a) aligned window rows/pairs, (b) non-blank dormers/gables/bays, (c) unclipped mansard dormers, (d) accurate porch steps/posts/railings, and (e) aligned red wireframes on unobstructed cameras before returning `status: "ready"`.
+- Do NOT run `model.py save` or git commands; stop once `model.py finish` passes the gate with zero `overhanging`/`doubled`/`Not watertight` warnings and the visual self-check is clean.
 """
 
 MODELER_SCHEMA = {
@@ -175,21 +190,14 @@ REVIEWER_SCHEMA = {
 }
 
 
-async def model_one(row: str) -> dict:
-    fresh = bool(args.get("fresh", False))
+async def model_one(row: str, prep: dict) -> dict:
     model_tier = args.get("model", "inherit")
     reviewer_tier = args.get("reviewer_model", "inherit")
     max_rounds = int(args.get("max_rounds", 2))
-    do_save = bool(args.get("save", True))
+    solve_all = bool(args.get("solve_all", True))
     model_id = args.get("model_id", "gemini-3-pro")
 
-    count = int(args.get("count", 3))
-    solve_all = bool(args.get("solve_all", True))
-    phase(f"Prep {row}")
-    prep = prep_row(row, fresh=fresh, count=count)
     d = prep["dir"]
-    log(f"Prepared {d} (reads: {', '.join(prep['reads'])})")
-
     phase(f"Model {row}")
     modeler = agent(MODELER_SYSTEM, role=f"Modeler {row}", model=model_tier)
     read_list = ", ".join(f"`{d}/{n}`" for n in prep["reads"])
@@ -231,9 +239,9 @@ Workflow:
     rebuttals = []
     for attempt in range(1, max_rounds + 2):
         phase(f"Audit & Review {row} (#{attempt})")
-        audit = deterministic_audit(row, expected_photos=prep["photos"] if solve_all else None)
-        closeup = render_closeup(row)
-        log(f"Deterministic audit ok={audit['ok']} issues={audit['issues']}")
+        audit = await asyncio.to_thread(deterministic_audit, row, prep["photos"] if solve_all else None)
+        closeup = await asyncio.to_thread(render_closeup, row)
+        log(f"[{row}] Deterministic audit ok={audit['ok']} issues={audit['issues']}")
 
         zooms = sorted(p.name for p in Path(d).glob("zoom-*.png"))
         zoom_line = (
@@ -262,6 +270,7 @@ Check strictly for concrete visual or structural defects:
 3. Flattened bays (e.g. a real 3-sided/chamfered bay modeled as a flat 90° box) or clearly wrong window pane groupings (e.g. 4 panes instead of 3 pairs = 6).
 4. Major roof, dormer, or back-deck mismatch, or clearly wrong foundation/door/siding colors.
 5. Any deterministic audit `issues` above, plus inspect any `multiview_warnings` (dismiss if occluded by a tree/pole; flag if wrong-plane or phantom) and any `camera_warnings` (`outline < 0.65` or `corner_px > 12`: inspect `compare.png`'s red wireframe on that camera for missing roof/dormer/bay/stoop geometry or shifted marks, and flag it unless occlusion clearly explains it).
+6. If the modeler dropped a `photo-N` camera (missing from `compare.png`/`solved.json` and noted in `spec["unresolved"]`), check the original `photo-N.png`: accept the drop if that view truly shows the wrong building, another structure blocking it, or > ~60% tree/truck occlusion; flag it only if the dropped photo was actually clear and usable.
 
 Approve ONLY if there are no clear defects. Otherwise return `approved: false` with a concise, actionable `issues` list (only real, verifiable defects — no nitpicks smaller than a window frame).
 """
@@ -290,29 +299,84 @@ Approve ONLY if there are no clear defects. Otherwise return `approved: false` w
             f"For subjective visual claims from the reviewer (such as door count or occluded features), zoom in with `{PY} {KIT}/photo.py {d} --photo photo-1 zoom ...` to verify: "
             f"if the zoomed crop proves the reviewer misread a shadow, angled bay window, or 360° stitch seam, DO NOT introduce a wrong feature just to appease the reviewer—push back in `rebuttals` citing the `zoom-*.png` filename so the next reviewer can inspect the same crop. "
             f"Fix all genuine issues in `{d}/spec.json` (keeping axis-aligned openings in `spec['openings']` with `\"photo\": \"photo-N\"`), "
-            f"and run `{PY} models/model.py finish {row}` until all genuine issues and audit warnings are gone."
+            f"and run `{PY} models/model.py finish {row}` until all genuine issues and audit warnings are gone. "
+            f"Do NOT loop on camera marks: run `photo.py --photo <cam> marks` once, make at most 2 targeted mark edits per camera, then inspect `compare.png`/`views.png` and finish once the gate passes and the reported issues are resolved."
         )
         res = await modeler(fix_prompt, MODELER_SCHEMA)
         rebuttals = res.get("rebuttals") or []
         log(f"Modeler fix #{attempt}: {res['status']} — {res['summary']}" + (f" | rebuttals={rebuttals}" if rebuttals else ""))
 
     del modeler
-
-    if approved and do_save:
-        phase(f"Save {row}")
-        save_out = sh([PY, "models/model.py", "save", row, "--model", model_id, "--thinking", "unknown"])
-        log(save_out.splitlines()[0] if save_out else f"Saved {row}")
-
     return {"row": row, "approved": approved, "issues": last_issues}
 
 
-rows = args.get("rows") or ([str(args["row"])] if "row" in args else [])
+rows = [str(r) for r in (args.get("rows") or ([args["row"]] if "row" in args else []))]
 if not rows:
     raise SystemExit("Pass Args={'row': '<row>'} or Args={'rows': ['<row>', ...]}")
 
-results = await parallel(rows, model_one) if len(rows) > 1 else [await model_one(rows[0])]
+fresh = bool(args.get("fresh", False))
+count = int(args.get("count", 3))
+do_save = bool(args.get("save", True))
+model_id = args.get("model_id", "gemini-3-pro")
+n_workers = min(len(rows), max(1, int(args.get("workers", args.get("batch_size", 5)))))
 
-if args.get("save", True) and any(r["approved"] for r in results):
+
+async def safe_model_one(row: str, prep: dict) -> dict:
+    try:
+        return await model_one(row, prep)
+    except BudgetExceeded:
+        raise
+    except Exception as e:
+        log(f"[{row}] ERROR modeling: {e}")
+        return {"row": row, "approved": False, "issues": [f"workflow error: {e}"]}
+
+
+queue = deque(rows)
+prep_lock = asyncio.Lock()
+save_lock = asyncio.Lock()
+results_by_row: dict[str, dict] = {}
+done_count = 0
+
+
+async def run_worker(slot: int):
+    global done_count
+    while queue:
+        r = queue.popleft()
+        try:
+            async with prep_lock:
+                prep = await asyncio.to_thread(prep_row, r, fresh, count)
+            log(f"[slot {slot}] Prepared {r} ({', '.join(prep['reads'])})")
+        except Exception as e:
+            log(f"[slot {slot}] ERROR prepping {r}: {e}")
+            results_by_row[r] = {"row": r, "approved": False, "issues": [f"prep error: {e}"]}
+            done_count += 1
+            continue
+
+        res = await safe_model_one(r, prep)
+        if do_save and res.get("approved"):
+            try:
+                async with save_lock:
+                    save_out = await asyncio.to_thread(
+                        sh, [PY, "models/model.py", "save", r, "--model", model_id, "--thinking", "unknown"]
+                    )
+                log(f"[slot {slot}] {save_out.splitlines()[0] if save_out else f'Saved {r}'}")
+            except Exception as e:
+                log(f"[slot {slot}] ERROR saving {r}: {e}")
+                res["save_error"] = str(e)
+        results_by_row[r] = res
+        done_count += 1
+        log(f"[slot {slot}] Finished {r} (approved={res.get('approved')}) — {done_count}/{len(rows)} complete")
+
+
+phase(f"Worker Pool ({n_workers} slots, {len(rows)} buildings)")
+if n_workers > 1:
+    await parallel(range(1, n_workers + 1), run_worker)
+else:
+    await run_worker(1)
+
+results = [results_by_row[r] for r in rows]
+
+if do_save and any(r["approved"] and not r.get("save_error") for r in results):
     phase("Rebuild Walk & Check")
     sh([VENV_PY, "tools/walk.py", "--models"])
     sh([VENV_PY, "tools/make.py"])

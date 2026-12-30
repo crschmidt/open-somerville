@@ -185,27 +185,64 @@ def load_panoramas_near(bx: float, by: float, radius: float) -> list[dict]:
     return out
 
 
-def pick_best_angles(photos: list[dict], count: int = 4) -> list[dict]:
-    """Select well-spaced viewing angles around the building, prioritizing 3/4 oblique views (65-110 ft)."""
+def _nearby_blockers(building: dict, radius: float = 220.0) -> list[tuple[float, float, float]]:
+    """Return (x, y, approx_radius_ft) of other tall buildings near `building` for line-of-sight filtering."""
+    bx, by, row = building["x"], building["y"], str(building["row"])
+    out = []
+    with (ROOT / "data/footprints.csv").open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["source_row"] == row:
+                continue
+            x = float(r["x_ft"]) - ORIGIN[0]
+            y = float(r["y_ft"]) - ORIGIN[1]
+            if abs(x - bx) > radius or abs(y - by) > radius:
+                continue
+            h = float(r["height_ft"]) if r.get("height_ft") else 0.0
+            area = float(r["published_area_sqft"]) if r.get("published_area_sqft") else 0.0
+            if h >= 12.0 and area >= 250.0:
+                out.append((x, y, max(8.0, 0.48 * math.sqrt(area))))
+    return out
+
+
+def _occluded(px: float, py: float, bx: float, by: float, blockers: list[tuple[float, float, float]]) -> bool:
+    """True if the 2D ray from camera (px, py) to building (bx, by) passes through another building."""
+    dx, dy = bx - px, by - py
+    seg2 = dx * dx + dy * dy
+    if seg2 < 1.0:
+        return False
+    for cx, cy, rad in blockers:
+        t = ((cx - px) * dx + (cy - py) * dy) / seg2
+        if 0.05 < t < 0.85:
+            qx, qy = px + t * dx, py + t * dy
+            if math.hypot(cx - qx, cy - qy) < rad:
+                return True
+    return False
+
+
+def pick_best_angles(photos: list[dict], count: int = 4, building: dict | None = None) -> list[dict]:
+    """Select well-spaced, unobstructed viewing angles around the building, prioritizing 55-85 ft street views."""
     if not photos:
         return []
-    # Score each photo: sweet spot for camera solving is 60-100 ft (close enough for detail,
-    # far enough to see the whole roof and a side wall).
+    blockers = _nearby_blockers(building) if building else []
+    bx = building["x"] if building else 0.0
+    by = building["y"] if building else 0.0
+
     def score(p):
         d = p["dist"]
-        dist_pen = abs(d - 75.0)
+        dist_pen = abs(d - 70.0) + 2.5 * max(0.0, d - 85.0)
         # Slight bonus for 3/4 angles (~45-70° or 110-135° off travel direction) vs straight-on 90°
         ang = abs(abs(p["rel"]) - 90.0)
-        oblique_bonus = -12.0 if 18.0 <= ang <= 45.0 else 0.0
-        return dist_pen + oblique_bonus
+        oblique_bonus = -10.0 if 18.0 <= ang <= 45.0 else 0.0
+        occ_pen = 500.0 if (building and _occluded(p["x"], p["y"], bx, by, blockers)) else 0.0
+        return occ_pen + dist_pen + oblique_bonus
 
     ranked = sorted(photos, key=score)
     chosen = []
     for p in ranked:
         if len(chosen) >= count:
             break
-        # Ensure angular separation (>= 22° in bearing around the building)
-        if all(abs(((p["brg"] - c["brg"] + 540) % 360) - 180) >= 22.0 for c in chosen):
+        # Ensure angular separation (>= 15° in bearing around the building)
+        if all(abs(((p["brg"] - c["brg"] + 540) % 360) - 180) >= 15.0 for c in chosen):
             chosen.append(p)
     return chosen
 
@@ -260,7 +297,7 @@ def cmd_find(args):
     photos.sort(key=lambda p: p["dist"])
     print(f"Building row:{b['row']} ({b['struct_id']}) — {b['address']} | height {b['height_ft']:.1f} ft | local ({b['x']:.1f}, {b['y']:.1f})")
     print(f"Found {len(photos)} Cyvl 360° panoramas within {args.radius:.0f} ft:\n")
-    best_ids = {p["id"] for p in pick_best_angles(photos, count=args.count)}
+    best_ids = {p["id"] for p in pick_best_angles(photos, count=args.count, building=b)}
     for p in photos:
         star = "*" if p["id"] in best_ids else " "
         print(f" {star} dist={p['dist']:5.1f}ft  brg={p['brg']:5.1f}°  yaw={p['rel']:+6.1f}°  taken={p['taken']}  {p['id']}")
@@ -270,7 +307,7 @@ def cmd_find(args):
 def cmd_extract(args):
     b = resolve_building(args.target)
     photos = load_panoramas_near(b["x"], b["y"], args.radius)
-    chosen = pick_best_angles(photos, count=args.count)
+    chosen = pick_best_angles(photos, count=args.count, building=b)
     if not chosen:
         sys.exit(f"No Cyvl 360° photos found within {args.radius} ft of {b['address']}")
     out_dir = Path(args.out or (ROOT / "sources/cyvl/views" / b["row"]))
@@ -288,7 +325,7 @@ def cmd_extract(args):
 def cmd_start(args):
     b = resolve_building(args.target)
     photos = load_panoramas_near(b["x"], b["y"], args.radius)
-    chosen = pick_best_angles(photos, count=max(1, args.count))
+    chosen = pick_best_angles(photos, count=max(1, args.count), building=b)
     if not chosen:
         sys.exit(f"No Cyvl 360° photos found within {args.radius} ft of {b['address']}")
     raw_dir = ROOT / "sources/cyvl/raw"
