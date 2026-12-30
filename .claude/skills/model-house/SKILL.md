@@ -20,7 +20,7 @@ You turn a photo, a floor sketch and laser points into `models/specs/<row>.json`
 ```sh
 PY models/model.py start row:<row> --archive      # add --pid if your prompt gives one
 cat KIT/READING.md KIT/SPEC.md                    # the photo reading, and the list of parts
-PY models/low_roofs.py <row>; PY models/laser.py <row> draw; PY models/part.py <row> list
+PY KIT/low_roofs.py DIR; PY KIT/laser.py DIR draw; PY KIT/part.py DIR list
 ```
 
 Give `laser.py` its numbers as separate arguments: a shell variable holding several counts as one.
@@ -38,7 +38,7 @@ Look at `DIR/sketch-0.png`, `DIR/laser.png` and `DIR/read.png`. Before writing a
 Then measure what the draft lacks: porch floors, front steps, back decks and stairs.
 
 ```sh
-PY models/laser.py <row> box -30 -18 0 12 1 16     # x, y and z ranges: planes, levels, wall lines
+PY KIT/laser.py DIR box -30 -18 0 12 1 16     # x, y and z ranges: planes, levels, wall lines
 ```
 
 A plane it prints goes straight into `"top": {"planes": [[a, b, c]]}`. It is a roof only if the outline, sketch or photo shows one there. Hedges and parked vans make planes too.
@@ -50,13 +50,13 @@ Put walls at the sketch's size, centered under the laser's roof, with the differ
 Write `DIR/reading.json` as `READING.md` describes, as one object with no row number. Keep the key `"pixels": "photo"` that `start` put there. Every pixel is then a photo pixel, as numbered on `read.png` and the close-ups. Each `zoom` prints the name of a new picture.
 
 ```sh
-PY models/photo.py <row> zoom 480 480 900 860  900 100 1300 560    # up to six areas in one picture
-PY models/part.py <row> set A 'area=[-20, 14, -11, 11]'            # or drop, add, put, cut
+PY KIT/photo.py DIR zoom 480 480 900 860  900 100 1300 560    # up to six areas in one picture
+PY KIT/part.py DIR set A 'area=[-20, 14, -11, 11]'            # or drop, add, put, cut
 ```
 
 Change parts in the reading, never in `spec.json`.
 
-**Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground. `models/align.py` automatically runs during `apply` to fit barrel distortion (`k1`), use the street-corridor ground prior, refine the camera onto visible 3D roof/wall edges, and snap opening boxes onto photo gradients (with occlusion guards). Rough ±10–15 px clicks from `read.png` suffice for clear front-facing corners and boxes; still run one `zoom` on steeply foreshortened or heavily occluded side walls so you do not miscount panes or miss obscured openings.
+**Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground. The kit's `solve.py` automatically runs during `apply` to fit barrel distortion (`k1`), use the street-corridor ground prior, refine the camera onto visible 3D roof/wall edges, and snap opening boxes onto photo gradients (with occlusion guards). Rough ±10–15 px clicks from `read.png` suffice for clear front-facing corners and boxes; still run one `zoom` on steeply foreshortened or heavily occluded side walls so you do not miscount panes or miss obscured openings.
 
 - At the ground, use the foot of the front steps. Take its place from the laser, or count: risers are about 0.6 ft and treads about 0.95 ft.
 - A corner's height is the roof plane's value there, `a x + b y + c`. Work it out.
@@ -69,7 +69,7 @@ Change parts in the reading, never in `spec.json`.
 {"type": "window", "name": "bay left window", "from": "photo", "on": "front bay", "px": [584, 580, 615, 761]}
 ```
 
-`PY models/photo.py <row> wall "front bay" 584,580,615,761` shows where that would land. A `door` works too.
+`PY KIT/photo.py DIR wall "front bay" 584,580,615,761` shows where that would land. A `door` works too.
 
 **Colors.** A key such as `"door on front A door 2"`, `"frame on front A window*"` or `"trim on porch rail*"` in `colors` paints that material on those parts alone. Compare each door, railing and lattice with the photo. For part of a wall, use `paint`.
 
@@ -83,7 +83,7 @@ This builds, compares and scores in about 10 seconds, or less if the marks stay 
 
 Read the SUMMARY and look at `DIR/review.png`. Passing the gate is not the goal. In this order:
 
-1. **Camera.** The eye is 4 to 6 ft above the street, or a little less from a car. The front door is 6.5 to 7 ft tall with its sill at the top of the steps, and windows are 2.5 to 4 ft wide. If not, fix this first. `PY models/photo.py <row> marks` finds a wrong mark.
+1. **Camera.** The eye is 4 to 6 ft above the street, or a little less from a car. The front door is 6.5 to 7 ft tall with its sill at the top of the steps, and windows are 2.5 to 4 ft wide. If not, fix this first. `PY KIT/photo.py DIR marks` finds a wrong mark.
 2. **The photo painted on the model.** Siding ends where walls end.
 3. **Red edges on the photo.** Rooflines, porch posts, bays and steps lie on the real ones.
 4. **The four views.** Follow each ridge and eave to its end. A ridge that stops short leaves a stray gable. Each lower roof meets a wall or a roof. Nothing floats or pokes through.
@@ -99,10 +99,10 @@ A front fence or yard wall is a large part of how a house meets the street, so m
 
 ```sh
 PY models/lot.py <row>                                    # the lot line in house feet, and lot.png: that line on the photo
-PY models/photo.py <row> feet x=-37.2 705,1195 780,925     # y and z of a post's foot and top, on the plane the fence stands in
+PY KIT/photo.py DIR feet x=-37.2 705,1195 780,925         # y and z of a post's foot and top, on the plane the fence stands in
 ```
 
-Most fences stand on the lot line or just inside it. Compare the fence's foot with the red line, choose its plane, then read posts, corners, heights and gate openings with `feet`. Do not place a fence with `z=0`: the ground is seen edge-on and slopes. The laser often caught the top of a fence or board: `PY models/laser.py <row> box -38 -27 -20 20 1 7` finds its plane and height, which beats the lot line. If the foot is hidden, the plane is unsure: check it against a picket's width or the laser. Under `parts`:
+Most fences stand on the lot line or just inside it. Compare the fence's foot with the red line, choose its plane, then read posts, corners, heights and gate openings with `feet`. Do not place a fence with `z=0`: the ground is seen edge-on and slopes. The laser often caught the top of a fence or board: `PY KIT/laser.py DIR box -38 -27 -20 20 1 7` finds its plane and height, which beats the lot line. If the foot is hidden, the plane is unsure: check it against a picket's width or the laser. Under `parts`:
 
 ```json
 {"type": "fence", "name": "front fence", "from": "photo", "style": "picket", "line": [[-31, 14], [-31, 3]], "h": 3.2, "material": "trim"},

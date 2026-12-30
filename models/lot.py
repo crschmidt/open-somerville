@@ -60,12 +60,10 @@ def main(row):
     cams = json.loads(f.read_text())["cameras"] if f.exists() else {}
     if "photo-0" not in cams:
         return print("No camera yet, so no picture. Run this again after model.py apply.")
-    import align
-    align.install()
     from photo import label, load
     from solve import project
     cam = cams["photo-0"]
-    _, im, _ = load(row, "photo-0")
+    _, im, _ = load(d, "photo-0")
     im = cv2.resize(im, tuple(cam["size"]), interpolation=cv2.INTER_AREA)
     W, H = cam["size"]
     for q in lots:
@@ -95,5 +93,5 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     kit.ready()
-    sys.path.insert(1, str(kit.SCRIPTS))
+    sys.path.insert(0, str(kit.SCRIPTS))
     main(sys.argv[1])

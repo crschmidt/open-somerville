@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Main roof runs out over the front porch | The porch roof is labeled vegetation, so the draft took the whole outline as one wing | Shorten `A`, add the porch as a `mass` with its own plane |
 | `bay 1` as tall as the house at the back | Leftover outline with no building returns | `drop` it, add the porch or ell |
-| Everything on one side is off | A hidden or wrongly named corner | `photo.py <row> marks`, then look at the mark it points to |
+| Everything on one side is off | A hidden or wrongly named corner | `KIT/photo.py DIR marks`, then look at the mark it points to |
 | Roof fits, door too tall, sill too low | No mark near the ground | Mark the foot of the steps |
 | Floor area far above the assessor's | The check adds up `BAS` only and the model's slice includes enclosed porches | Add `UEP`, `FEP` and similar by hand and compare |
 | Windows named "off the wall" | Wrong wall name, or a wall in the wrong place | Check the wall's `area` |
@@ -19,7 +19,7 @@
 | A dark strip or ragged patch on a wall | A roof ends exactly in the plane of that wall | End it 0.4 ft inside the wall |
 | A roof-colored stripe under a parapet, or a dark line along a wall | A flat roof flush with the wall | Inset one of them, 0.02 ft or more |
 | Two surfaces flicker | They lie in one plane with different paint | Give them the same `paint`, or move one 0.03 ft |
-| A skirt roof under a gable scores feet off | It is scored against the model's top | Score its plane alone with `laser.py <row> box` |
+| A skirt roof under a gable scores feet off | It is scored against the model's top | Score its plane alone with `KIT/laser.py DIR box` |
 
 ## Camera and photo
 
@@ -79,7 +79,7 @@
 - One City outline can cover two attached houses. Model both, and say which one the photo shows.
 - Eaves can differ by a foot between front and sides. A white band under a roof edge can be a flat frieze.
 - Wall returns high up can lie 0.6 ft inside the real wall. Use the lower ones.
-- On a dark flat roof most returns can be labeled vegetation, so it looks unmeasured. Look at `laser.py <row> draw` before giving up.
+- On a dark flat roof most returns can be labeled vegetation, so it looks unmeasured. Look at `KIT/laser.py DIR draw` before giving up.
 
 ## When to stop
 

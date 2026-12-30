@@ -9,8 +9,8 @@
     PY models/model.py check                                       every saved record against data/
 
 Use --by-hand in place of --model and --thinking if a person read the photo or changed spec.json.
-The modeling is the Open Cambridge kit at the commit in kit.json, unedited, built through builder.py and drawn through
-render.py. This file only calls it in order, in one process, and writes the saved record, because the kit's own save names Cambridge's assessor pages.
+The modeling is the Open Cambridge kit at the commit in kit.json, unedited. This file only calls it in order, in one
+process, and writes the saved record, because the kit's own save names Cambridge's assessor pages.
 """
 import contextlib
 import fnmatch
@@ -35,22 +35,21 @@ import numpy as np  # noqa: E402
 import kit  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(1, str(kit.SCRIPTS))
+sys.path.insert(0, str(kit.SCRIPTS))
 
 
 def run(name, *args):
     """One kit script, in this process: loading its libraries again would take longer than most of them run. Returns what it
     printed, and stops everything if it failed."""
-    import align
     import render
     t, out, failed = time.time(), io.StringIO(), False
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
             render.install()
-            align.install()
-            cfg = align.get_config()
-            if name == "solve" and not (cfg.street_ground or cfg.radial_k1 or cfg.edge_refine or cfg.box_snap):
-                render.remember_camera(Path(args[0]))
+            if name == "solve":
+                import solve
+                if not solve.get_config().enabled:
+                    render.remember_camera(Path(args[0]))
             if name == "apply":  # it has no main() to call
                 was, sys.argv = sys.argv, ["apply.py", *map(str, args)]
                 try:
@@ -71,12 +70,21 @@ def run(name, *args):
     return f"[{name} {time.time() - t:.1f} s]\n{out.getvalue().strip()}\n"
 
 
+def _local(name):
+    """Load a Somerville-specific script from models/ even though kit.SCRIPTS is first on sys.path."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(f"somerville_{name}", HERE / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def start(args):
     name = "gather"
     if args[:1] == ["--osm"]:  # any address in the United States, from OpenStreetMap
         name, args = "gather_osm", args[1:]
     sys.argv = [f"{name}.py", *args]
-    d = importlib.import_module(name).main()
+    d = _local(name).main()
     if d is None:
         return
     for name in ("survey", "draft"):
@@ -121,53 +129,17 @@ def doubled(d):
         print(f'Guessed windows on "{wall}" overlap yours ({", ".join(dict.fromkeys(names))}). Put "{wall}" in "blank".')
 
 
-def true_sides(d):
-    """The gate scores window boxes as if every side were upright in the photo. Where that fails, score the sides as the camera
-    sees them, which is the fair test for a tilted photo or a steep wall. The limit is higher, 0.65 for 0.60: with every box moved
-    0.8 ft on purpose, one house of five still scored 0.62."""
-    import cv2
-    import gate
-    from panes import corners
-    from shorthand import expand
-    f = d / "gate.json"
-    g = json.loads(f.read_text())
-    reason = "window boxes do not sit on edges in the photo"
-    if reason not in g["why"]:
-        return
-    spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
-    score = []
-    for name, cam in solved["cameras"].items():
-        slopes = gate.slope(cv2.imread(str(d / f"{name}.png")))
-        for p in expand(spec, facts, solved["boxes"]):
-            if "px" not in p or p["px"][0] != name or p.get("hidden") or "turn" in p or p["name"] not in solved["boxes"]:
-                continue
-            q = np.array(corners(p, solved["boxes"][p["name"]], cam), float)
-            for a, b in zip(q, np.roll(q, -1, 0)):
-                n = np.array([b[1] - a[1], a[0] - b[0]])
-                t = np.linspace(0.1, 0.9, 15)[:, None]
-                score.append(gate.rank(slopes, a * (1 - t) + b * t, np.tile(n / (np.hypot(*n) + 1e-9), (15, 1))).mean())
-    now = round(float(np.mean(score)), 2) if len(score) >= 12 else 0
-    if now < 0.65:
-        print(f"Window boxes: {g['boxes']} as upright boxes, {now} along their true sides. Look at openings.png. Sunlit white trim on pale siding can score low when the boxes are right: if so, say it in your report and leave the gate stopped.")
-        return
-    g.update(boxes_upright=g["boxes"], boxes=now, why=[w for w in g["why"] if w != reason])
-    g["pass"] = not g["why"]
-    f.write_text(json.dumps(g, indent=1))
-    print(f"Window boxes: {g['boxes_upright']} as upright boxes, but {now} along their true sides, so the photo is only tilted. " + ("The gate passes." if g["pass"] else "The gate still stops: " + "; ".join(g["why"])))
-
-
 def finish(row):
     d = kit.WORK / row
     porches_fit(d)
-    built = run("solve", d), run("builder", d)
+    built = run("solve", d), run("build", d)
     print(*built, sep="\n", flush=True)
     for name in ("look", "panes", "drape", "paint", "check", "gate"):  # the photo's view is drawn once for all of them
         print(run(name, d), flush=True)
-    true_sides(d)
     import backs
     import review
-    review.main(row)
-    backs.main(row)
+    review.main(d)
+    backs.main(d)
     doubled(d)
     if why := re.search(r"^(Not watertight|Touches nothing).*", built[1], re.M | re.S):
         print("The gate does not check this:", why[0], sep="\n")
@@ -294,7 +266,7 @@ def save(row, who):
     for a, b in zip(rec["sources"]["assessor"], facts["assessor"], strict=True):
         a["url"] = b["url"]
     rec["made_with"]["kit"]["repository"] = kit.PIN["repository"]
-    rec["made_with"]["somerville"] = {"gather.py": facts.get("gathered_with", "an earlier version, digest not kept"), "model.py": digest(HERE / "model.py")[:12], "builder.py": digest(HERE / "builder.py")[:12], "align.py": digest(HERE / "align.py")[:12]}
+    rec["made_with"]["somerville"] = {"gather.py": facts.get("gathered_with", "an earlier version, digest not kept"), "model.py": digest(HERE / "model.py")[:12]}
     out = {}
     for k, v in rec.items():
         out[k] = v
