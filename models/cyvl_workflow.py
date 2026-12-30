@@ -107,6 +107,8 @@ buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
     model.doubled(d)
     model.overhanging(d)
+    model.overlapping_openings(d)
+    model.blocked_doors(d)
 warnings = [ln for ln in buf.getvalue().splitlines() if ln.strip()]
 issues = []
 if not gate.get("pass"):
@@ -115,54 +117,10 @@ for k in ("off_the_wall", "odd_size", "buried"):
     if gate.get(k):
         issues.append(f"{{k}}: {{', '.join(gate[k])}}")
 issues.extend(warnings)
-# Check for overlapping openings (same wall or 3D bounding-box collision, e.g. duplicate bay frames)
-from shorthand import SIDE, expand
-spec = json.loads((d / "spec.json").read_text())
-facts = json.loads((d / "facts.json").read_text())
 solved = json.loads((d / "solved.json").read_text()) if (d / "solved.json").is_file() else {{"boxes": {{}}, "cameras": {{}}}}
 for cam_name in expected_cams:
     if cam_name not in solved.get("cameras", {{}}):
         issues.append(f"camera '{{cam_name}}' was not solved in spec['photos'] / solved.json")
-parts = expand(spec, facts, solved["boxes"])
-boxes3d = []
-for p in parts:
-    if p["type"] not in ("window", "door") or p.get("hidden"):
-        continue
-    b = p.get("box") or solved["boxes"].get(p["name"])
-    if not b:
-        continue
-    u0, u1, z0, z1 = b
-    if "turn" in p:
-        tx, ty, deg = p["turn"]
-        rad = np.radians(deg)
-        c, s = np.cos(rad), np.sin(rad)
-        pts = [(tx + c * p["at"] - s * u, ty + s * p["at"] + c * u) for u in (u0, u1)]
-        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
-        bb = (min(xs) - 0.3, max(xs) + 0.3, min(ys) - 0.3, max(ys) + 0.3, z0, z1)
-    else:
-        ax, sg = SIDE[p["wall"]]
-        bb = (p["at"] - 0.4, p["at"] + 0.4, u0, u1, z0, z1) if ax == 0 else (u0, u1, p["at"] - 0.4, p["at"] + 0.4, z0, z1)
-    boxes3d.append((p["name"], bb))
-for i, (n1, a) in enumerate(boxes3d):
-    for n2, b in boxes3d[i + 1 :]:
-        if a[0] < b[1] and a[1] > b[0] and a[2] < b[3] and a[3] > b[2] and a[4] < b[5] and a[5] > b[4]:
-            issues.append(f"overlapping openings: {{n1}} and {{n2}}")
-# Check for front doors whose centerline sits directly behind a porch railing (within 5 ft in front)
-rails = [p for p in parts if p.get("type") == "rail" and len(p.get("line", [])) == 2]
-for p in parts:
-    if p.get("type") != "door" or p.get("hidden") or "turn" in p or p.get("wall") != "front":
-        continue
-    b = p.get("box") or solved["boxes"].get(p["name"])
-    if not b:
-        continue
-    yc = (b[0] + b[1]) / 2.0
-    z0 = b[2]
-    for r in rails:
-        (x1, y1, rz1), (x2, y2, rz2) = r["line"]
-        if abs(x1 - x2) < 0.8 and 0.5 < (p["at"] - x1) < 6.0 and abs(rz1 - z0) < 2.0:
-            lo, hi = min(y1, y2), max(y1, y2)
-            if lo + 0.3 < yc < hi - 0.3:
-                issues.append(f"front door '{{p['name']}}' (center y={{yc:.1f}}) sits directly behind porch railing '{{r['name']}}' (y={{lo:.1f}}..{{hi:.1f}})")
 mv_warnings = triangulate.multiview_check(d)
 print(json.dumps({{"ok": not issues, "gate": gate, "issues": issues, "multiview_warnings": mv_warnings}}))
 """
@@ -179,7 +137,7 @@ Rules to minimize tokens and maximize accuracy:
 - Watch for Cyvl's GoPro Max 360° dual-lens stitch seam at `yaw ≈ ±90°` (a vertical blurry/ghosted band that can duplicate or smear a column/opening on a straight-on view): always cross-check any feature near a blurry seam against the other two 3/4 views.
 - Check for chamfered/3-sided front or side bays, exact window pane groupings (e.g. 3 pairs = 6 panes), exact door count and color, porch lattice on both sides, small porch windows, and true foundation/siding colors.
 - Put `photo-1` axis-aligned openings under `spec["openings"]` with `"photo": "photo-1"` (NOT raw `spec["parts"]`, which skips `off_wall()`). Only put angled-wall windows placed via `{KIT}/photo.py`'s `placed()` and guessed back openings in `spec["parts"]`.
-- Use `{PY} {KIT}/photo.py DIR --photo photo-1 zoom ...` on the front porch or tight corners so downspouts or neighbor windows are never included in `px`. For exact 3D coordinates of a bay corner, porch column, or fence post seen in 2+ solved photos, use `{PY} models/triangulate.py DIR photo-0:u0,v0 photo-1:u1,v1`. Do NOT assume a two-family house has two front doors: zoom in on the front porch to verify exact door count (1 vs 2), mailboxes, and whether a dark opening behind the railing is a door or a window.
+- Use `{PY} {KIT}/photo.py DIR --photo photo-1 zoom U0 V0 U1 V1 ...` on the front porch or tight corners so downspouts or neighbor windows are never included in `px` (note: before the first `apply`/`finish`, pass pixel boxes `U0 V0 U1 V1` to `photo.py zoom`; part-name zooms and `triangulate.py` require a solved camera in `solved.json` first). For exact 3D coordinates of a bay corner, porch column, or fence post seen in 2+ solved photos, use `{PY} models/triangulate.py DIR photo-0:u0,v0 photo-1:u1,v1`. Do NOT assume a two-family house has two front doors: zoom in on the front porch to verify exact door count (1 vs 2), mailboxes, and whether a dark opening behind the railing is a door or a window.
 - Always include `"Data by Cyvl, CC BY 4.0, https://openstreet3d.org"` in `notes`, and document unseen walls/guesses in `unresolved`.
 - Do NOT run `model.py save` or git commands; stop once `model.py finish` passes the gate with zero `overhanging`/`doubled`/`Not watertight` warnings.
 """

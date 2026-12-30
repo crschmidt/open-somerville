@@ -300,9 +300,28 @@ def cmd_start(args):
 
     work = ROOT / "sources/models/work" / b["row"]
     facts = json.loads((work / "facts.json").read_text())
-    # Stamp full Cyvl CC BY 4.0 provenance and exact rectilinear focal length on photo-0
+    ox, oy = facts["frame"]["origin"]
+    ang = math.radians(facts["frame"]["x_axis_deg"])
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def _prior(p, fov):
+        dx = (p["x"] + ORIGIN[0]) - ox
+        dy = (p["y"] + ORIGIN[1]) - oy
+        tx, ty = dx * ca + dy * sa, -dx * sa + dy * ca
+        mid_z = max(12.0, b["height_ft"] * 0.45)
+        pitch = max(4.0, min(18.0, math.degrees(math.atan2(mid_z - 6.7, max(20.0, p["dist"])))))
+        return {
+            "xyz": [round(tx, 2), round(ty, 2), 6.7],
+            "sigma_xy": 4.0,
+            "sigma_z": 1.5,
+            "pitch_deg": round(pitch, 2),
+            "rectilinear": True,
+        }
+
+    # Stamp full Cyvl CC BY 4.0 provenance, exact rectilinear focal length, and soft GPS pose prior on photo-0
     facts["photos"][0].update({
         "focal_px": round(800.0 / math.tan(math.radians(args.fov / 2)), 1),
+        "camera_prior": _prior(chosen[0], args.fov),
         "url": chosen[0]["url"],
         "taken": chosen[0]["taken"],
         "sha256": sha256_file(work / "photo-0.png"),
@@ -321,6 +340,7 @@ def cmd_start(args):
             "file": p_path.name,
             "size": [1600, 1152],
             "focal_px": round(800.0 / math.tan(math.radians(fov_i / 2)), 1),
+            "camera_prior": _prior(p, fov_i),
             "url": p["url"],
             "taken": p["taken"],
             "sha256": sha256_file(p_path),

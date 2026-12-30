@@ -48,6 +48,7 @@ def run(name, *args):
             render.install()
             if name == "solve":
                 import solve
+                _local("cyvl_prior").install(Path(args[0]))
                 if not solve.get_config().enabled:
                     render.remember_camera(Path(args[0]))
             if name == "apply":  # it has no main() to call
@@ -73,8 +74,12 @@ def run(name, *args):
 def _local(name):
     """Load a Somerville-specific script from models/ even though kit.SCRIPTS is first on sys.path."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location(f"somerville_{name}", HERE / f"{name}.py")
+    key = f"somerville_{name}"
+    if key in sys.modules:
+        return sys.modules[key]
+    spec = importlib.util.spec_from_file_location(key, HERE / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[key] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -154,6 +159,57 @@ def overhanging(d):
             print(f'Opening "{p["name"]}" sticks past its wall at {", ".join(bad)} (box {[round(v, 1) for v in b]}). Check its px or host wall.')
 
 
+def overlapping_openings(d):
+    """Openings whose 3D bounding boxes collide or overlap (e.g. colliding corner bay or sunroom frames)."""
+    from shorthand import SIDE, expand
+    spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
+    parts = expand(spec, facts, solved["boxes"])
+    boxes3d = []
+    for p in parts:
+        if p["type"] not in ("window", "door") or p.get("hidden"):
+            continue
+        b = p.get("box") or solved["boxes"].get(p["name"])
+        if not b:
+            continue
+        u0, u1, z0, z1 = b
+        if "turn" in p:
+            tx, ty, deg = p["turn"]
+            rad = np.radians(deg)
+            c, s = np.cos(rad), np.sin(rad)
+            pts = [(tx + c * p["at"] - s * u, ty + s * p["at"] + c * u) for u in (u0, u1)]
+            xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+            bb = (min(xs) - 0.3, max(xs) + 0.3, min(ys) - 0.3, max(ys) + 0.3, z0, z1)
+        else:
+            ax, _ = SIDE[p["wall"]]
+            bb = (p["at"] - 0.4, p["at"] + 0.4, u0, u1, z0, z1) if ax == 0 else (u0, u1, p["at"] - 0.4, p["at"] + 0.4, z0, z1)
+        boxes3d.append((p["name"], bb))
+    for i, (n1, a) in enumerate(boxes3d):
+        for n2, b in boxes3d[i + 1 :]:
+            if a[0] < b[1] and a[1] > b[0] and a[2] < b[3] and a[3] > b[2] and a[4] < b[5] and a[5] > b[4]:
+                print(f'Overlapping openings: "{n1}" and "{n2}". Adjust their px/boxes or blank an auto-filled wall.')
+
+
+def blocked_doors(d):
+    """Front doors whose centerline sits directly behind a fixed porch railing."""
+    from shorthand import expand
+    spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
+    parts = expand(spec, facts, solved["boxes"])
+    rails = [p for p in parts if p.get("type") == "rail" and len(p.get("line", [])) == 2]
+    for p in parts:
+        if p.get("type") != "door" or p.get("hidden") or "turn" in p or p.get("wall") != "front":
+            continue
+        b = p.get("box") or solved["boxes"].get(p["name"])
+        if not b:
+            continue
+        yc, z0 = (b[0] + b[1]) / 2.0, b[2]
+        for r in rails:
+            (x1, y1, rz1), (x2, y2, _) = r["line"]
+            if abs(x1 - x2) < 0.8 and 0.5 < (p["at"] - x1) < 6.0 and abs(rz1 - z0) < 2.0:
+                lo, hi = min(y1, y2), max(y1, y2)
+                if lo + 0.3 < yc < hi - 0.3:
+                    print(f'Front door "{p["name"]}" (center y={yc:.1f}) sits directly behind porch railing "{r["name"]}" (y={lo:.1f}..{hi:.1f}).')
+
+
 def finish(row):
     d = kit.WORK / row
     porches_fit(d)
@@ -167,6 +223,8 @@ def finish(row):
     backs.main(d)
     doubled(d)
     overhanging(d)
+    overlapping_openings(d)
+    blocked_doors(d)
     if why := re.search(r"^(Not watertight|Touches nothing).*", built[1], re.M | re.S):
         print("The gate does not check this:", why[0], sep="\n")
 
