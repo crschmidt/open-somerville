@@ -190,24 +190,53 @@ def overlapping_openings(d):
 
 
 def blocked_doors(d):
-    """Front doors whose centerline sits directly behind a fixed porch railing."""
-    from shorthand import expand
+    """Doors blocked by a porch railing, buried below a landing/steps, or overhanging the edge of their steps."""
+    from shorthand import SIDE, expand, shape
     spec, facts, solved = (json.loads((d / f"{n}.json").read_text()) for n in ("spec", "facts", "solved"))
     parts = expand(spec, facts, solved["boxes"])
     rails = [p for p in parts if p.get("type") == "rail" and len(p.get("line", [])) == 2]
+    steps = [p for p in parts if p.get("type") == "steps"]
+    blocks = [(p, shape(p["area"]).bounds) for p in parts if p.get("type") == "block" and "area" in p and isinstance(p.get("z"), list) and isinstance(p["z"][1], (int, float))]
     for p in parts:
-        if p.get("type") != "door" or p.get("hidden") or "turn" in p or p.get("wall") != "front":
+        if p.get("type") != "door" or p.get("hidden") or "turn" in p:
             continue
         b = p.get("box") or solved["boxes"].get(p["name"])
         if not b:
             continue
-        yc, z0 = (b[0] + b[1]) / 2.0, b[2]
-        for r in rails:
-            (x1, y1, rz1), (x2, y2, _) = r["line"]
-            if abs(x1 - x2) < 0.8 and 0.5 < (p["at"] - x1) < 6.0 and abs(rz1 - z0) < 2.0:
-                lo, hi = min(y1, y2), max(y1, y2)
-                if lo + 0.3 < yc < hi - 0.3:
-                    print(f'Front door "{p["name"]}" (center y={yc:.1f}) sits directly behind porch railing "{r["name"]}" (y={lo:.1f}..{hi:.1f}).')
+        u0, u1, z0, _ = b
+        yc = (u0 + u1) / 2.0
+        ax, sg = SIDE[p["wall"]]
+        if p["wall"] == "front":
+            for r in rails:
+                (x1, y1, rz1), (x2, y2, _) = r["line"]
+                if abs(x1 - x2) < 0.8 and 0.5 < (p["at"] - x1) < 6.0 and abs(rz1 - z0) < 2.0:
+                    lo, hi = min(y1, y2), max(y1, y2)
+                    if lo + 0.3 < yc < hi - 0.3:
+                        print(f'Front door "{p["name"]}" (center y={yc:.1f}) sits directly behind porch railing "{r["name"]}" (y={lo:.1f}..{hi:.1f}).')
+        # Check landings / porch floor blocks immediately outside the door
+        for blk, (bx0, by0, bx1, by1) in blocks:
+            b_u0, b_u1 = (by0, by1) if ax == 0 else (bx0, bx1)
+            b_near = (bx1 if sg < 0 else bx0) if ax == 0 else (by1 if sg < 0 else by0)
+            b_far = (bx0 if sg < 0 else bx1) if ax == 0 else (by0 if sg < 0 else by1)
+            outside = (b_far < p["at"] - 0.3 and b_near >= p["at"] - 1.0) if sg < 0 else (b_far > p["at"] + 0.3 and b_near <= p["at"] + 1.0)
+            if not outside or b_u1 < u0 or b_u0 > u1:
+                continue
+            bz = blk["z"][1]
+            if bz > z0 + 0.35 and bz < z0 + 4.0:
+                print(f'Door "{p["name"]}" (sill z={z0:.1f}) is buried by "{blk["name"]}" (top z={bz:.1f}).')
+            if (u0 < b_u0 - 0.35 or u1 > b_u1 + 0.35) and abs(bz - z0) < 1.5:
+                print(f'Door "{p["name"]}" (span {u0:.1f}..{u1:.1f}) overhangs landing "{blk["name"]}" ({b_u0:.1f}..{b_u1:.1f}).')
+        # Check steps immediately outside the door
+        for st in steps:
+            if st.get("wall") != p["wall"]:
+                continue
+            s0, s1 = min(st["span"]), max(st["span"])
+            dist = (p["at"] - st["at"]) * (-sg)
+            if -0.5 <= dist <= 4.5 and s1 > u0 and s0 < u1:
+                if st["z"] > z0 + 0.35 and st["z"] < z0 + 4.0:
+                    print(f'Door "{p["name"]}" (sill z={z0:.1f}) is buried by steps "{st["name"]}" (top z={st["z"]:.1f}).')
+                if u0 < s0 - 0.35 or u1 > s1 + 0.35:
+                    print(f'Door "{p["name"]}" (span {u0:.1f}..{u1:.1f}) overhangs steps "{st["name"]}" ({s0:.1f}..{s1:.1f}).')
 
 
 def finish(row):
