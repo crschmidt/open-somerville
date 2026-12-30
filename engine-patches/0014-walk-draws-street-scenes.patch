@@ -97,8 +97,7 @@ index 16710fe..d9ce6b6 100644
  // ---------- test hooks and the frame time report ----------
  
  W.stats = () => ({mode: ctx.state.mode, city: ctx.state.city, tiles: W.tiles.size, loading: W.loading,
--  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() && modules.buildings.settled() &&
-+  structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.scenes.settled() && modules.ground.settled() && modules.buildings.settled() &&
+   structures: modules.buildings.count(), settled: W.ready && W.loading === 0 && modules.ground.settled() && modules.buildings.settled() &&
      // --- green.mjs (trees): settled waits for the trees; stats report them ---
      (!modules.green.settled || modules.green.settled()),
    green: modules.green.stats ? modules.green.stats() : null,
