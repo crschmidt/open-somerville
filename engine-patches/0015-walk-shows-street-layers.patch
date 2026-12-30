@@ -1,0 +1,702 @@
+diff --git a/medford/walk/README.md b/medford/walk/README.md
+index 93fd7ad..3329b7d 100644
+--- a/medford/walk/README.md
++++ b/medford/walk/README.md
+@@ -142,6 +142,7 @@ The modules:
+ | `green.mjs` | trees and greenery (with `green-plan.mjs`, the pure part: species habits, lidar crowns, fitting, distance budgets, pits, shrubs) | `settled()`, `stats()`, `record(i)`, `inspect(hit)` |
+ | `movement.mjs` | movement and collisions: street-following Walk, steps, turns, wall sliding, drag, wheel and pinch | `goTo(x, y, heading)` exactly there; `goPlace`, `goStreet`, `goAddress` onto the nearest street; `setWalking(on)`, `walking()`, `toggleWalk()`, `stepBy(feet)`, `hold(dir)`, `reverse()`, `lookAhead()`, `pace()`, `setPace(p)`, `nextPace()`, `junctions()`, `chooseTurn(item)`, `jumpTurn()`, `clearTurn()`, `turn()`, `street()`, `position()`, `inside(x, y)`, `setCapture(on)`. Emits `walking`, `moved`, `street`, `pace`, `turn`, `notice`, `escape`, `pick` |
+ | `life.mjs` | street life and transit (with `life-streets.mjs`, the pure plan, and `life-props.mjs`, the furniture meshes) | `stats()`, `setLive(on)`, `liveUpdate(list)`, `liveHold()`, `livePose(id)`, `liveDrawn()`, `audible(x, y, range)` (for the sound) |
++| `street-layers.mjs` | signs, poles, painted lines, pavement scores and other things recorded on the street, as layers a person can switch on in Display, with a card and a photo for each. Only for a town whose manifest names them (`streetLayers`), and off until asked for. `W.cityLayers` | `near(x, y, ft, {all})`, `get(id)`, `select(id)`, `kinds()`, `show(key, on)`, `pick(cx, cy, hits)`; emits `layerfeature`, `layerfeatures` |
+ | `sound.mjs` | street sound effects on `viewer/street-sound.mjs` (see [Sound effects](#sound-effects)) | `wire()` the switch and the starting gestures, `stats()` the engine's state, voices and events; `edgeIndex(polys)`, `footfalls(...)`, `birdKind(...)` pure |
+ | `ride-panel.mjs` | ride along: the follow camera and the panel (with `ride.mjs`, the pure rules) | `start(id)`, `end(reason)`, `card(id)`, `available(id)`, `rideable(trip)`, `look(dx, dy)`, `zoom(k)`, `on`, `state` |
+ | `ui.mjs` | the control surface: search, Places, place bar, Illustrated and Geometry, Display, inspector, minimap, walk bar, Turn menu, notices, attribution, load cover | `wire()`, `credits()`, `legend()`, `pick(x, y)`, `notice(text, ms)`, `addSwitch({id, label, title, checked, onChange})` adds a Display switch for any module and returns its input. The inspector reads `rec.storeys` on a structure with no height (Illustrated mode says "height not recorded; drawn from N storeys as illustration"), and any picked object whose `userData` has `record` and `describe()` shows `describe()`'s HTML. A module that owns a kind of object may offer `inspect(hit)` returning `{selected, html}` (the trees do); a tap on near relief reads the structure it belongs to (`buildings.structureAt(x, y)`); a tap on any other illustrated object names it as illustration above the ground record under it |
+diff --git a/medford/walk/src/app.mjs b/medford/walk/src/app.mjs
+index 16710fe..7362087 100644
+--- a/medford/walk/src/app.mjs
++++ b/medford/walk/src/app.mjs
+@@ -22,6 +22,7 @@ import {createDistance} from "./distance.mjs";
+ import {createGreen} from "./green.mjs";
+ import {createMovement} from "./movement.mjs";
+ import {createLife} from "./life.mjs";
++import {createStreetLayers} from "./street-layers.mjs";
+ import {createUI} from "./ui.mjs";
+ import {catalog} from "./departures.mjs";
+ import {createBoard} from "./board.mjs";
+@@ -288,6 +289,7 @@ async function start() {
+   modules.buildings = createBuildings(ctx);
+   modules.green = createGreen(ctx);
+   modules.life = createLife(ctx);
++  if (m.streetLayers) modules.streetLayers = W.cityLayers = createStreetLayers(ctx); // things recorded on the street, when a town has them
+   // Ride along runs after the street life has moved the live vehicles and before the light renders.
+   modules.ride = W.ride = createRide(ctx);
+   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).
+diff --git a/medford/walk/src/geo.mjs b/medford/walk/src/geo.mjs
+index 7ffa091..7850e73 100644
+--- a/medford/walk/src/geo.mjs
++++ b/medford/walk/src/geo.mjs
+@@ -97,6 +97,7 @@ export function writeState(s) {
+   if (s.sources) q.set("sources", "1"); // buildings coloured by source (sources.mjs)
+   // --- light.mjs: keep a chosen light look in the link ---
+   if (s.light && s.light !== "springAfterRain") q.set("light", s.light);
++  if (s.layers) q.set("layers", s.layers); // street-layers.mjs: the layers that are on
+   // --- end light.mjs ---
+   // --- movement.mjs [gauntlet feel r4]: keep the pace and the Rooftops view in the link ---
+   if (s.pace && s.pace !== 1) q.set("pace", s.pace);
+diff --git a/medford/walk/src/street-layers.mjs b/medford/walk/src/street-layers.mjs
+new file mode 100644
+index 0000000..d05658c
+--- /dev/null
++++ b/medford/walk/src/street-layers.mjs
+@@ -0,0 +1,529 @@
++// Street layers: things recorded on the street (signs, poles, painted lines, pavement scores) that a person can switch
++// on, see in place and click for the record and its photo. The manifest names an index when a town has one
++// (streetLayers: {path, sha256, count, credit}), and the index says everything a town decides: the layers with their
++// titles, colours and counts, who saw them, and one file for each 1,000 ft tile. A town without one gets nothing here.
++//
++// Every layer is off when the page opens, unless the link names some (?layers=signs,curbs). No tile is asked for until
++// one is on, and then only near the walker. Nothing here changes what the other modules draw.
++//
++// Points are pins: a disc that faces the walker on a thin stem. Lines, discs and areas lie on the terrain, cut to its
++// triangles by drape.mjs. The street section stands up to 0.42 ft above the terrain (sidewalks, kerbs), so ground shapes
++// are drawn where they are but tested for depth as if they were LIFT higher: see over(). That keeps them clear of the
++// pavement without moving them on the screen, which raising them would do.
++//
++// Interface: createStreetLayers(ctx) -> {frame(), near(x, y, ft, {all}), get(id), select(id), kinds(), show(key, on),
++//   pick(cx, cy, hits), settled(), stats()}. A feature is {id, kind, label, x, y, z, geometry, props, photo}, in local
++//   feet, and photo is the full address of the picture it was seen in, or null.
++// Events: "layerfeature" with the feature when one is selected, "layerfeatures" with the tile's key when a tile is in.
++import {inRings, tileKey, tilesNear} from "./geo.mjs";
++import {clipRing, polygons, ribbon, shapesOf} from "./drape.mjs";
++import CITY from "./city.mjs";
++
++const REACH = 560, REACH_PHONE = 400; // ft from the walker a tile is loaded and a pin can be seen
++const KEEP = 300; // ft further away a tile is dropped
++const SLICE = 4; // ms of building a frame
++const LIFT = 0.55; // ft the ground shapes are tested above the terrain
++const PIN_FT = 1.15, STACK_FT = 1.5; // a pin's width, and how far apart pins on one post stand
++
++const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
++
++/** Points kept as the first one and then steps, as flat absolute numbers. */
++export function unpack(steps) {
++  const out = steps.slice(0, 2);
++  for (let i = 2; i < steps.length; i++) out.push(out[i - 2] + steps[i]);
++  return out;
++}
++
++const nested = g => (Array.isArray(g[0]) ? g : [g]);
++const pairs = flat => {
++  const out = [];
++  for (let i = 0; i < flat.length; i += 2) out.push([flat[i] / 10, flat[i + 1] / 10]);
++  return out;
++};
++
++/** The middle of a line along its length, in the units given. */
++function middle(flat) {
++  let len = 0;
++  for (let i = 2; i < flat.length; i += 2) len += Math.hypot(flat[i] - flat[i - 2], flat[i + 1] - flat[i - 1]);
++  let left = len / 2;
++  for (let i = 2; i < flat.length; i += 2) {
++    const d = Math.hypot(flat[i] - flat[i - 2], flat[i + 1] - flat[i - 1]);
++    if (d && left <= d) return [flat[i - 2] + ((flat[i] - flat[i - 2]) * left) / d, flat[i - 1] + ((flat[i + 1] - flat[i - 1]) * left) / d];
++    left -= d;
++  }
++  return [flat[0], flat[1]];
++}
++
++/** One tile's file as features by layer. `flat` holds the shape in tenths of a foot for drawing and picking. */
++export function readTile(doc, index) {
++  const key = tileKey(...doc.tile), out = new Map();
++  for (const la of index.layers) {
++    const d = doc.layers[la.key];
++    if (!d) continue;
++    const names = Object.keys(d.facts);
++    out.set(la.key, d.g.map((g, i) => {
++      const point = la.draw === "pin" || la.draw === "disc";
++      const flat = point ? g : nested(g).map(unpack);
++      let at = g, geometry = {type: "Point", coordinates: [g[0] / 10, g[1] / 10]};
++      if (!point) {
++        const main = flat.reduce((a, b) => (b.length > a.length ? b : a));
++        if (la.draw === "line") {
++          at = middle(main);
++          geometry = flat.length > 1 ? {type: "MultiLineString", coordinates: flat.map(pairs)} : {type: "LineString", coordinates: pairs(flat[0])};
++        } else {
++          at = [0, 0];
++          for (let k = 0; k < main.length; k++) at[k % 2] += (2 * main[k]) / main.length;
++          geometry = {type: "MultiPolygon", coordinates: polygons(flat)};
++        }
++      }
++      const props = {};
++      for (const n of names) if (d.facts[n][i] != null) props[n] = d.facts[n][i];
++      return {id: `${la.key}/${key}/${i}`, kind: la.key, label: d.name[i], x: at[0] / 10, y: at[1] / 10, geometry, props,
++        photo: d.photo[i] ? index.photos[d.folder[i]] + d.photo[i] + index.photo_type : null, flat};
++    }));
++  }
++  return out;
++}
++
++const segment = (x, y, ax, ay, bx, by) => {
++  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
++  return Math.hypot(ax + t * dx - x, ay + t * dy - y);
++};
++
++/** How far a point (ft) is from what is drawn of a feature: 0 on it. */
++export function distanceTo(f, la, x, y) {
++  if (la.draw === "pin") return Math.hypot(f.x - x, f.y - y);
++  if (la.draw === "disc") return Math.max(0, Math.hypot(f.x - x, f.y - y) - la.radius);
++  let d = Infinity;
++  if (la.draw === "area" && inRings(x * 10, y * 10, f.flat)) return 0;
++  for (const r of f.flat) {
++    const n = r.length;
++    for (let i = 2; i < n; i += 2) d = Math.min(d, segment(x * 10, y * 10, r[i - 2], r[i - 1], r[i], r[i + 1]));
++    if (la.draw === "area") d = Math.min(d, segment(x * 10, y * 10, r[n - 2], r[n - 1], r[0], r[1]));
++  }
++  return Math.max(0, d / 10 - (la.draw === "line" ? la.width / 2 : 0));
++}
++
++/** The feature a click on the ground at (x, y) means: a disc before a line before an area, then the nearest, then the
++ * smaller of two areas. `slack` is how far off a click may be, in feet. `lists` are [layer, features]. */
++export function onGround(lists, x, y, slack) {
++  const order = {disc: 0, line: 1, area: 2};
++  let best = null, score = null;
++  for (const [la, features] of lists) {
++    if (!(la.draw in order)) continue;
++    for (const f of features) {
++      const d = distanceTo(f, la, x, y);
++      if (d > (la.draw === "area" ? 0 : slack)) continue;
++      const s = [order[la.draw], d, la.draw === "area" ? sizeOf(f) : 0];
++      if (!score || s[0] - score[0] < 0 || (s[0] === score[0] && (s[1] - score[1] || s[2] - score[2]) < 0)) (best = f), (score = s);
++    }
++  }
++  return best;
++}
++function sizeOf(f) {
++  let a = 0;
++  for (const r of f.flat) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1];
++  return Math.abs(a);
++}
++
++const colorOf = (la, f) => (la.colors && la.colors[f.props[la.by]]) || la.color;
++
++/** The card for a feature, in the inspector's own style. */
++export function cardOf(f, index) {
++  const rows = Object.entries(index.facts).filter(([k]) => f.props[k] != null)
++    .map(([k, name]) => `<dt>${esc(name)}</dt><dd>${esc(typeof f.props[k] === "number" ? f.props[k].toLocaleString("en-US") : f.props[k])}</dd>`);
++  return `<h2>${esc(f.label)}</h2><p class="sub">${esc(index.seen)}</p>` +
++    (f.photo ? `<p class="act"><button type="button" class="pine" data-layer-photo="${esc(f.id)}">See photo</button></p>` : "") +
++    (rows.length ? `<dl class="facts">${rows.join("")}</dl>` : "") +
++    `<p class="small">${esc(index.how)} <a href="${esc(index.page)}" target="_blank" rel="noopener">${esc(index.credit)}</a></p>`;
++}
++
++/** Ground shapes keep their place on the screen and take the depth of a point LIFT ft higher on the same line of sight. */
++const OVER = `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
++  float above = cameraPosition.y - (modelMatrix * vec4(transformed, 1.0)).y;
++  mvPosition.xyz *= 1.0 - (above > 0.0 ? min(${LIFT.toFixed(2)} / above, 0.12) : 0.12);
++  gl_Position = projectionMatrix * mvPosition;`;
++const over = m => {
++  m.onBeforeCompile = s => (s.vertexShader = s.vertexShader.replace("#include <project_vertex>", OVER));
++  m.customProgramCacheKey = () => "streetLayers";
++  m.userData.shared = true;
++  return m;
++};
++
++export function createStreetLayers(ctx) {
++  const {THREE, data, camera, renderer, W} = ctx, ref = data.manifest.streetLayers, terrain = data.terrain;
++  const root = new THREE.Group();
++  root.name = "street layers";
++  ctx.scene.add(root); // not in the world group: the inspector's own ray must not meet it
++  const on = new Set(), tiles = new Map(), files = new Map(), asked = new Map(), mats = new Map();
++  const named = new URLSearchParams(location.search).get("layers") || "";
++  ctx.state.layers = named; // until the index is in, so a link keeps it
++  let index = null, jobs = [], checked = -1e9, marked = null, mark = null, open = null;
++
++  const get = async (path, sha) => {
++    const res = await fetch(CITY.root + path + "?v=" + sha.slice(0, 12));
++    if (!res.ok) throw new Error(path + ": " + res.status);
++    return path.endsWith(".gz") ? JSON.parse(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text()) : res.json();
++  };
++  const folder = ref.path.slice(0, ref.path.lastIndexOf("/") + 1);
++  const layer = key => index.layers.find(l => l.key === key);
++  const ready = get(ref.path, ref.sha256).then(doc => {
++    index = doc;
++    for (const t of doc.tiles) files.set(tileKey(...t.tile), t);
++    for (const k of named.split(",")) if (layer(k)) on.add(k);
++    panel();
++    save();
++  }).catch(err => console.warn("Street layers not loaded.", err));
++
++  // ---------- drawing ----------
++
++  const rgb = hex => new THREE.Color(hex).toArray();
++  const triangulate = (outer, holes) => THREE.ShapeUtils.triangulateShape(outer.map(p => new THREE.Vector2(...p)), holes.map(h => h.map(p => new THREE.Vector2(...p))));
++
++  /** One polygon (ft) as triangles on the terrain, cut where the terrain bends. */
++  function lay(poly, color, position, colors) {
++    const s = terrain.step, g = terrain;
++    let l = Infinity, b = Infinity, r = -Infinity, t = -Infinity;
++    for (const [x, y] of poly[0]) (l = Math.min(l, x)), (r = Math.max(r, x)), (b = Math.min(b, y)), (t = Math.max(t, y));
++    const put = (all, tris) => {
++      for (const tri of tris) for (const v of tri) {
++        const [x, y] = all[v];
++        position.push(x, g.surface(x, y), -y);
++        colors.push(...color);
++      }
++    };
++    for (let c = Math.floor((l - g.west) / s); c <= Math.floor((r - g.west) / s); c++)
++      for (let q = Math.floor((b - g.north) / s); q <= Math.floor((t - g.north) / s); q++) {
++        const ax = g.west + c * s, ay = g.north + q * s, bx = ax + s, by = ay + s;
++        for (const cell of [[[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]]) {
++          const outer = clipRing(poly[0], cell);
++          if (outer.length < 3) continue;
++          const holes = poly.slice(1).map(h => clipRing(h, cell)).filter(h => h.length);
++          put(outer.concat(...holes), triangulate(outer, holes));
++        }
++      }
++  }
++  const shapes = (la, f) => la.draw === "area" ? polygons(f.flat)
++    : la.draw === "line" ? f.flat.flatMap(r => ribbon(r, la.width)) : shapesOf({kind: "dot", radius: la.radius}, {g: f.flat});
++
++  function* ground(t, la) {
++    const position = [], colors = [];
++    // Large areas first and, where the index asks for it (fade), fainter, so a crack shows on worn pavement.
++    const list = [...(t.features.get(la.key) || [])], area = new Map(la.draw === "area" ? list.map(f => [f, sizeOf(f) / 200]) : []);
++    if (la.draw === "area") list.sort((a, b) => area.get(b) - area.get(a));
++    for (const f of list) {
++      const c = [...rgb(colorOf(la, f)), la.fade ? Math.max(0.25, Math.min(1, la.fade / area.get(f))) : 1];
++      for (const p of shapes(la, f)) lay(p, c, position, colors);
++      yield;
++    }
++    if (tiles.get(t.key) !== t) return;
++    const geo = new THREE.BufferGeometry();
++    geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
++    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
++    const opacity = la.opacity || 0.92;
++    if (!mats.has(opacity)) mats.set(opacity, over(new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide})));
++    const mesh = new THREE.Mesh(geo, mats.get(opacity));
++    mesh.name = "street layer " + la.key;
++    // Areas first, then lines, then discs, each over the one before.
++    mesh.renderOrder = 20 + (la.draw === "area" ? 0 : la.draw === "line" ? 30 : 60) + index.layers.indexOf(la) * 0.1;
++    mesh.visible = on.has(la.key);
++    t.meshes.set(la.key, mesh);
++    root.add(mesh);
++  }
++
++  const size = {value: 1}, reach = () => (ctx.phone() ? REACH_PHONE : REACH);
++  const discs = new THREE.ShaderMaterial({transparent: true, uniforms: {size, reach: {value: reach()}}, vertexColors: true,
++    vertexShader: `uniform float size, reach; varying vec3 tint; varying float seen;
++      void main() {
++        vec4 p = modelViewMatrix * vec4(position, 1.0);
++        float d = length(p.xyz);
++        p.xyz *= 1.0 - min(1.5 / d, 0.5); // in front of the post it stands for
++        tint = color; seen = 1.0 - smoothstep(reach * 0.8, reach, d);
++        gl_Position = projectionMatrix * p;
++        gl_PointSize = clamp(size * ${PIN_FT.toFixed(2)} / d, size * 0.0085, size * 0.05);
++      }`,
++    fragmentShader: `varying vec3 tint; varying float seen;
++      void main() {
++        float r = length(gl_PointCoord - 0.5) * 2.0;
++        if (r > 1.0 || seen < 0.02) discard;
++        gl_FragColor = vec4(r > 0.76 ? vec3(1.0) : tint, seen);
++        #include <colorspace_fragment>
++      }`});
++  const stems = new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false});
++  discs.userData.shared = stems.userData.shared = true;
++
++  /** All the pins of a tile, built again when a pin layer is switched. Pins on one post stand one above another. */
++  function pins(t) {
++    for (const o of t.pins) root.remove(o), o.geometry.dispose();
++    t.pins = [];
++    const at = [], color = [], foot = [], stem = [], posts = new Map();
++    t.balls = [];
++    for (const la of index.layers) {
++      if (la.draw !== "pin" || !on.has(la.key)) continue;
++      const c = rgb(la.color);
++      for (const f of t.features.get(la.key) || []) {
++        const post = Math.round(f.x / 1.2) + "," + Math.round(f.y / 1.2), taken = posts.get(post) || [];
++        let h = la.height;
++        while (taken.some(v => Math.abs(v - h) < STACK_FT * 0.9)) h += STACK_FT;
++        posts.set(post, [...taken, h]);
++        const z = terrain.surface(f.x, f.y);
++        at.push(f.x, z + h, -f.y);
++        color.push(...c);
++        foot.push(f.x, z, -f.y, f.x, z + h, -f.y);
++        stem.push(...c, ...c);
++        f.z = z + h;
++        t.balls.push(f);
++      }
++    }
++    if (!at.length) return;
++    const make = (Kind, position, colors, material, order) => {
++      const geo = new THREE.BufferGeometry();
++      geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
++      geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
++      const o = new Kind(geo, material);
++      o.renderOrder = order;
++      t.pins.push(o);
++      root.add(o);
++    };
++    make(THREE.LineSegments, foot, stem, stems, 100);
++    make(THREE.Points, at, color, discs, 101);
++  }
++
++  function build(t) {
++    pins(t);
++    for (const la of index.layers) {
++      if (la.draw === "pin" || !on.has(la.key) || t.meshes.has(la.key) || !t.features.has(la.key)) continue;
++      t.meshes.set(la.key, null);
++      jobs.push(ground(t, la));
++    }
++  }
++
++  function load(key) {
++    if (!files.has(key)) return Promise.resolve(null);
++    if (!asked.has(key)) asked.set(key, get(folder + files.get(key).file, files.get(key).sha256).then(doc => {
++      const t = {key, features: readTile(doc, index), meshes: new Map(), pins: [], balls: []};
++      for (const list of t.features.values()) for (const f of list) f.z = terrain.surface(f.x, f.y) + (layer(f.kind).height || 0);
++      tiles.set(key, t);
++      build(t);
++      ctx.emit("layerfeatures", key);
++      return t;
++    }).catch(err => {
++      console.warn(`Street layers of tile ${key} not loaded.`, err);
++      setTimeout(() => asked.delete(key), 10000); // ask again later
++      return null;
++    }));
++    return asked.get(key);
++  }
++  function drop(t) {
++    for (const o of [...t.pins, ...t.meshes.values()]) if (o) root.remove(o), o.geometry.dispose();
++    tiles.delete(t.key);
++    asked.delete(t.key);
++  }
++
++  function frame(dt, now) {
++    if (marked && (!W.selected || W.selected.layerfeature !== marked)) unmark();
++    if (!index || (!on.size && !tiles.size)) return;
++    size.value = renderer.domElement.height / 2 / Math.tan((camera.fov * Math.PI) / 360);
++    if (now - checked > 250) {
++      checked = now;
++      const x = camera.position.x, y = -camera.position.z, r = reach();
++      const keep = new Set(tilesNear(x, y, r + KEEP).map(w => w.key));
++      for (const t of [...tiles.values()]) if (!keep.has(t.key)) drop(t);
++      if (on.size) for (const w of tilesNear(x, y, r)) load(w.key);
++    }
++    const from = performance.now();
++    while (jobs.length && performance.now() - from < SLICE) if (jobs[0].next().done) jobs.shift();
++  }
++
++  // ---------- switches ----------
++
++  function save() {
++    ctx.state.layers = [...on].join(",");
++    ctx.save();
++  }
++  function show(key, yes) {
++    if (!index || !layer(key) || on.has(key) === yes) return;
++    yes ? on.add(key) : on.delete(key);
++    for (const t of tiles.values()) {
++      const m = t.meshes.get(key);
++      if (m) m.visible = yes;
++      build(t);
++    }
++    if (!yes && marked && marked.startsWith(key + "/")) unmark();
++    checked = -1e9;
++    save();
++    tally();
++  }
++
++  let boxes = new Map(), folds = [];
++  function tally() {
++    for (const [k, i] of boxes) i.checked = on.has(k);
++    for (const [span, keys] of folds) {
++      const n = keys.filter(k => on.has(k)).length;
++      span.textContent = n ? n + " on" : "";
++    }
++  }
++  function panel() {
++    const el = (tag, props = {}, ...kids) => {
++      const e = Object.assign(document.createElement(tag), props);
++      e.append(...kids);
++      return e;
++    };
++    const box = el("div", {id: "streetLayers"}, el("h3", {textContent: "Street layers"}), el("p", {className: "small", textContent: `${index.seen}. ${index.how}`}));
++    for (const g of new Set(index.layers.map(l => l.group))) {
++      const mine = index.layers.filter(l => l.group === g), count = el("span", {className: "on"});
++      folds.push([count, mine.map(l => l.key)]);
++      const fold = el("details", {open: mine.some(l => on.has(l.key))}, el("summary", {}, el("span", {textContent: g}), count));
++      for (const la of mine) {
++        const i = el("input", {type: "checkbox", id: "layer-" + la.key}), key = el("i"), tints = la.colors ? [...new Set([la.color, ...Object.values(la.colors)])] : [la.color];
++        key.style.background = `linear-gradient(90deg,${tints.map((c, k) => `${c} ${(100 * k) / tints.length}% ${(100 * (k + 1)) / tints.length}%`)})`;
++        i.addEventListener("change", () => show(la.key, i.checked));
++        boxes.set(la.key, i);
++        fold.append(el("label", {}, i, key, el("span", {textContent: la.title}), el("small", {textContent: la.count.toLocaleString("en-US")})));
++        if (la.colors && la.draw === "area") fold.append(el("p", {className: "small tints"}, ...Object.entries(la.colors).map(([n, c]) => {
++          const s = el("span", {}, el("i"), n);
++          s.firstChild.style.background = c;
++          return s;
++        })));
++        if (la.note) fold.append(el("p", {className: "small", textContent: la.note}));
++      }
++      box.append(fold);
++    }
++    const all = yes => () => index.layers.forEach(l => show(l.key, yes));
++    const buttons = el("p", {className: "both"}, el("button", {type: "button", textContent: "All on"}), el("button", {type: "button", textContent: "All off"}));
++    buttons.children[0].addEventListener("click", all(true));
++    buttons.children[1].addEventListener("click", all(false));
++    box.append(buttons);
++    const first = document.querySelector("#displayPanel h3 ~ h3"); // after the page's first group, Show
++    first ? first.before(box) : document.querySelector("#displayPanel").append(box);
++    tally();
++  }
++
++  // ---------- selecting ----------
++
++  function unmark() {
++    if (mark) root.remove(mark), mark.geometry.dispose();
++    marked = mark = null;
++  }
++  const white = over(new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide}));
++  /** A white edge on the ground round the feature that is open. */
++  function outline(f) {
++    unmark();
++    const la = layer(f.kind), position = [], none = [], w = 0.35;
++    const ring = la.draw === "area" ? f.flat.map(r => [...r, r[0], r[1]])
++      : la.draw === "line" ? [] : [shapesOf({kind: "dot", radius: (la.radius || 1.2) + 0.4}, {g: f.flat})[0][0].flatMap(([x, y]) => [x * 10, y * 10])].map(r => [...r, r[0], r[1]]);
++    const polys = la.draw === "line" ? f.flat.flatMap(r => ribbon(r, la.width + 2 * w)) : ring.flatMap(r => ribbon(r, w));
++    for (const p of polys) lay(p, [], position, none);
++    const geo = new THREE.BufferGeometry();
++    geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
++    mark = new THREE.Mesh(geo, white);
++    mark.renderOrder = la.draw === "line" ? 49 : 95; // a line keeps its colour inside the edge
++    root.add(mark);
++    marked = f.id;
++  }
++
++  const find = id => {
++    const [kind, key, n] = String(id).split("/");
++    return tiles.get(key)?.features.get(kind)?.[+n] || null;
++  };
++  const publicly = f => {
++    if (!f) return null;
++    const {flat, ...rest} = f;
++    return rest;
++  };
++
++  /** Open a feature's card. Its tile is loaded first when it is not here. */
++  async function select(id) {
++    await ready;
++    if (!index) return null;
++    let f = find(id);
++    if (!f) await load(String(id).split("/")[1] || ""), (f = find(id));
++    if (!f) return null;
++    choose(f);
++    return publicly(f);
++  }
++  function choose(f) {
++    W.selected = {layerfeature: f.id};
++    ctx.get("ui").showInfo(cardOf(f, index));
++    outline(f);
++    ctx.emit("layerfeature", publicly(f));
++  }
++
++  const lists = all => [...tiles.values()].flatMap(t => index.layers.filter(l => all || on.has(l.key)).map(l => [l, t.features.get(l.key) || []]));
++
++  /** A click at (cx, cy) on the page. `hits` is what the inspector's ray met, nearest first. True when it opened a card. */
++  function pick(cx, cy, hits) {
++    if (!index || !on.size) return false;
++    const r = renderer.domElement.getBoundingClientRect(), eye = camera.position, v = new THREE.Vector3();
++    const wall = hits.length ? hits[0].distance : Infinity, finger = ctx.phone() ? 22 : 13, css = r.height / renderer.domElement.height;
++    let best = null, score = Infinity;
++    for (const t of tiles.values()) for (const f of t.balls) {
++      v.set(f.x, f.z, -f.y);
++      const d = v.distanceTo(eye);
++      if (d > reach() * 0.95 || d > wall + 3) continue;
++      v.project(camera);
++      if (v.z > 1) continue;
++      const off = Math.hypot(((v.x + 1) / 2) * r.width + r.left - cx, ((1 - v.y) / 2) * r.height + r.top - cy);
++      const half = (Math.max(0.0085, Math.min(0.05, PIN_FT / d)) * size.value * css) / 2;
++      if (off > Math.max(finger, half + 3)) continue;
++      const s = Math.max(0, off - half) + d / 1000;
++      if (s < score) (best = f), (score = s);
++    }
++    if (!best && hits.length) {
++      // The ground under the click: follow the line of sight from what it met down to the terrain.
++      const p = hits[0].point, dir = v.copy(p).sub(eye).normalize(), up = p.y - terrain.surface(p.x, -p.z);
++      if (up > 1 || dir.y > -0.01) return false;
++      const s = Math.max(-1, up) / -dir.y, x = p.x + dir.x * s, y = -(p.z + dir.z * s);
++      best = onGround(lists(false), x, y, 0.25 + hits[0].distance * (ctx.phone() ? 0.02 : 0.012));
++    }
++    if (!best) return false;
++    choose(best);
++    return true;
++  }
++
++  // ---------- the photo ----------
++
++  function photo(f) {
++    const other = W.streetPhotos;
++    if (other && other.open) return other.open({photo: f.photo, x: f.x, y: f.y, feature: publicly(f)});
++    open ??= document.body.appendChild(Object.assign(document.createElement("section"), {id: "layerPhoto", className: "card"}));
++    open.setAttribute("aria-label", "Street photo");
++    open.innerHTML = `<button type="button" class="close" aria-label="Close photo">×</button><p><b>${esc(f.label)}</b><br><span class="small">${esc(index.seen)}</span></p>
++      <img alt="Street photo with this ${esc(layer(f.kind).one.toLowerCase())}" src="${esc(f.photo)}">
++      <p class="small" role="status">Loading the photo</p>`;
++    const img = open.querySelector("img"), say = open.querySelector("[role=status]");
++    img.onload = () => (say.innerHTML = `<a href="${esc(f.photo)}" target="_blank" rel="noopener">Open the full photo</a>`);
++    img.onerror = () => (say.textContent = "The photo could not load.");
++    open.querySelector(".close").onclick = () => (open.hidden = true);
++    open.hidden = false;
++  }
++  document.querySelector("#info").addEventListener("click", e => {
++    const b = e.target.closest("[data-layer-photo]"), f = b && find(b.dataset.layerPhoto);
++    if (f) photo(f);
++  });
++  addEventListener("keydown", e => {
++    if (e.key === "Escape" && open) open.hidden = true;
++  });
++
++  return {
++    frame, pick, select, show,
++    get: id => publicly(find(id)),
++    /** Features within ft of a point, nearest first: of the layers that are on, or with {all: true} of every layer
++     * whose tile is in. That also starts the load of the tiles around, so ask again after "layerfeatures". */
++    near(x, y, ft, {all = false} = {}) {
++      if (!index) return [];
++      if (all) for (const w of tilesNear(x, y, ft)) load(w.key);
++      const out = [];
++      for (const [la, features] of lists(all)) for (const f of features) {
++        if (la.draw !== "line" && la.draw !== "area" && Math.abs(f.x - x) > ft + 5) continue;
++        const d = distanceTo(f, la, x, y);
++        if (d <= ft) out.push([d, f]);
++      }
++      return out.sort((a, b) => a[0] - b[0]).map(([, f]) => publicly(f));
++    },
++    kinds: () => (index ? index.layers.map(l => ({kind: l.key, title: l.title, group: l.group, color: l.color, count: l.count, on: on.has(l.key)})) : []),
++    settled: () => !!index && !jobs.length && (!on.size || tilesNear(camera.position.x, -camera.position.z, reach()).every(w => !files.has(w.key) || tiles.has(w.key))),
++    stats: () => ({on: on.size, tiles: tiles.size, jobs: jobs.length, features: [...tiles.values()].reduce((n, t) => n + [...t.features.values()].reduce((m, l) => m + l.length, 0), 0)}),
++    ready,
++  };
++}
+diff --git a/medford/walk/src/ui.mjs b/medford/walk/src/ui.mjs
+index 9c44ead..66cc55b 100644
+--- a/medford/walk/src/ui.mjs
++++ b/medford/walk/src/ui.mjs
+@@ -563,6 +563,7 @@ export function createUI(ctx) {
+     // One short line over the view keeps the two credits the walk must always show; every source and
+     // credit is listed in Display, under the legend, which the Sources link opens.
+     const all = [`Map data ${m.osm.attribution}, ODbL`, ...(CITY.outlines.from === "MassGIS" ? ["Structures, parcels and addresses: MassGIS"] : ["Structures: " + CITY.outlines.from, "Parcels and addresses: MassGIS"]), "Terrain: USGS 3DEP",
++      ...(m.streetLayers ? ["Street layers: " + m.streetLayers.credit] : []),
+       // --- green.mjs (trees): the lidar tree crowns' source ---
+       "Tree crowns: USGS 3DEP lidar, 2021",
+       // --- end green.mjs ---
+@@ -852,6 +853,7 @@ export function createUI(ctx) {
+     ctx.world.updateMatrixWorld();
+     const hits = castAt(cx, cy, r, ctx.world.children), hit = hits[0];
+     closeMenus();
++    if (ctx.W.cityLayers?.pick(cx, cy, hits)) return; // street-layers.mjs: a layer that is on
+     if (!hit) return hideInfo();
+     // A live MBTA vehicle is what was tapped, even in front of a building: its card offers Ride along.
+     for (let o = hit.object; o && o !== ctx.world; o = o.parent) {
+@@ -908,6 +910,7 @@ export function createUI(ctx) {
+     credits,
+     legend,
+     pick,
++    showInfo,
+     addSwitch,
+     liveSwitch,
+     notice,
+diff --git a/medford/walk/street-layers.test.mjs b/medford/walk/street-layers.test.mjs
+new file mode 100644
+index 0000000..de967fa
+--- /dev/null
++++ b/medford/walk/street-layers.test.mjs
+@@ -0,0 +1,63 @@
++// node --test medford/walk/street-layers.test.mjs
++// Street layers (src/street-layers.mjs): reading a tile, finding what a click means, and the card. Needs no town's data.
++import test from "node:test";
++import assert from "node:assert/strict";
++import {cardOf, distanceTo, onGround, readTile, unpack} from "./src/street-layers.mjs";
++
++const index = {
++  seen: "Someone, May 2020", how: "Found by software.", page: "https://example.org", credit: "Data by Someone", photos: ["https://example.org/a/"], photo_type: ".jpg",
++  facts: {code: "Code", length: "Length, ft"},
++  layers: [
++    {key: "signs", one: "Sign", draw: "pin", height: 7, color: "#112233"},
++    {key: "lids", one: "Lid", draw: "disc", radius: 1, color: "#112233"},
++    {key: "lines", one: "Line", draw: "line", width: 0.6, color: "#112233"},
++    {key: "ground", one: "Ground", draw: "area", color: "#112233"}],
++};
++const doc = {tile: [0, -1], layers: {
++  signs: {g: [[100, -200]], name: ["Stop <b>"], facts: {code: ["R1-1"], length: [null]}, folder: [0], photo: ["x_front"]},
++  lids: {g: [[500, -500]], name: ["Lid"], facts: {}, folder: [0], photo: [null]},
++  lines: {g: [[0, -500, 400, 0, 600, 0], [[0, 0, 10, 0], [0, -900, 200, 0]]], name: ["Line", "Two lines"], facts: {length: [1234, 21]}, folder: [0, 0], photo: ["a", "b"]},
++  ground: {g: [[[0, -1000, 1000, 0, 0, 900, -1000, 0]], [[400, -600, 200, 0, 0, 200, -200, 0], [450, -550, 100, 0, 0, 100, -100, 0]]], name: ["Big", "Ring"], facts: {},
++    folder: [0, 0], photo: ["c", "d"]}}};
++const read = readTile(doc, index), at = key => index.layers.find(l => l.key === key), of = (key, i) => read.get(key)[i];
++
++test("points kept as steps come back as they were", () => {
++  assert.deepEqual(unpack([5, 7]), [5, 7]);
++  assert.deepEqual(unpack([5, 7, 1, -2, 10, 0]), [5, 7, 6, 5, 16, 5]);
++});
++
++test("a tile's rows become features in feet, with the full address of the photo", () => {
++  const f = of("signs", 0);
++  assert.equal(f.id, "signs/0_-1/0");
++  assert.deepEqual([f.x, f.y, f.geometry], [10, -20, {type: "Point", coordinates: [10, -20]}]);
++  assert.deepEqual(f.props, {code: "R1-1"});
++  assert.equal(f.photo, "https://example.org/a/x_front.jpg");
++  assert.equal(of("lids", 0).photo, null);
++  assert.deepEqual([of("lines", 0).x, of("lines", 0).y], [50, -50], "a line stands at its middle");
++  assert.deepEqual(of("lines", 0).geometry.coordinates, [[0, -50], [40, -50], [100, -50]]);
++  assert.equal(of("lines", 1).geometry.type, "MultiLineString");
++  assert.deepEqual(of("ground", 1).geometry.coordinates.map(p => p.length), [2], "a ring inside another is its hole");
++});
++
++test("a click means the lid before the line before the ground, and the smaller of two areas", () => {
++  const all = index.layers.map(l => [l, read.get(l.key)]), hit = (x, y, slack = 0.5) => onGround(all, x, y, slack)?.label;
++  assert.equal(hit(50, -50), "Lid");
++  assert.equal(hit(80, -50.2), "Line");
++  assert.equal(hit(42, -58), "Ring");
++  assert.equal(hit(80, -80), "Big");
++  assert.equal(onGround([[at("ground"), [of("ground", 1)]]], 50, -47, 0), null, "its hole is not part of it");
++  assert.equal(hit(80, 40), undefined);
++  assert.equal(hit(10, -20), "Big", "a pin is clicked on the screen, not on the ground");
++  assert.ok(distanceTo(of("lids", 0), at("lids"), 53, -50) === 2);
++});
++
++test("a card says what it is, who saw it and how, and holds no markup from the data", () => {
++  const html = cardOf(of("signs", 0), index);
++  assert.match(html, /<h2>Stop &lt;b&gt;<\/h2><p class="sub">Someone, May 2020<\/p>/);
++  assert.match(html, /<dt>Code<\/dt><dd>R1-1<\/dd>/);
++  assert.match(html, /data-layer-photo="signs\/0_-1\/0">See photo/);
++  assert.match(html, /Found by software\. <a href="https:\/\/example\.org"/);
++  assert.doesNotMatch(html, /Length/, "an empty field is left out");
++  assert.doesNotMatch(cardOf(of("lids", 0), index), /See photo/);
++  assert.match(cardOf(of("lines", 0), index), /<dd>1,234<\/dd>/);
++});
+diff --git a/medford/walk/walk.css b/medford/walk/walk.css
+index b8ffe4c..b945674 100644
+--- a/medford/walk/walk.css
++++ b/medford/walk/walk.css
+@@ -77,6 +77,21 @@ body[data-mode=geometry] #lightBar{display:none}
+ #displaySwitches{display:grid;gap:4px}
+ #displayPanel h3{margin:6px 2px 0;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#52716b}
+ #displaySwitches:empty{display:none}
++/* Street layers (src/street-layers.mjs): a fold for each group, a switch for each layer, and the photo card. */
++#streetLayers{display:grid;gap:4px}
++#streetLayers summary{display:flex;justify-content:space-between;padding:7px 2px;font-weight:550}#streetLayers summary:hover{background:none;color:var(--pine)}
++#streetLayers summary span:first-child:before{content:"▸";margin-right:6px;color:#52716b}#streetLayers details[open]>summary span:first-child:before{content:"▾"}
++#streetLayers summary .on{font-size:12px;color:var(--pine)}
++#streetLayers label{padding:5px 2px 5px 14px}#streetLayers label i{flex:none;width:22px;height:10px;border-radius:5px}
++#streetLayers label small{margin-left:auto;font-size:12px;font-weight:500;color:#52716b;font-variant-numeric:tabular-nums}
++#streetLayers details .small{margin:0 0 4px 14px}#streetLayers .tints{display:flex;flex-wrap:wrap;gap:3px 10px}
++#streetLayers .tints i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
++#streetLayers .both{display:flex;gap:8px;margin:4px 0}#streetLayers .both button{padding:6px 12px;border:1px solid var(--edge);border-radius:999px;font-size:13px}
++#layerPhoto{position:fixed;right:20px;top:84px;width:min(620px,calc(100vw - 390px));z-index:6;display:block;padding:14px 16px 12px}
++#layerPhoto[hidden]{display:none}#layerPhoto p{margin:0 26px 8px 0}#layerPhoto p:last-child{margin:8px 0 0}#layerPhoto a{padding:0;color:var(--pine);text-decoration:underline}
++#layerPhoto img{display:block;width:100%;aspect-ratio:2/1;object-fit:contain;background:#dfe5e1;border-radius:10px}
++#layerPhoto .close{position:absolute;right:8px;top:8px;padding:6px 10px;font-size:18px;line-height:1}
++@media (max-width:790px){#layerPhoto{left:10px;right:10px;top:auto;bottom:calc(var(--foot,90px) + 10px);width:auto}}
+ #illustration{background:#fff1da;border:1px solid #c4521f40;padding:8px 10px;border-radius:10px;font-size:12.5px}
+ .legend summary{padding:8px 2px;justify-content:flex-start;font-size:13px}
+ .legend summary:before{content:"▸";margin-right:2px}.legend[open] summary:before{content:"▾"}

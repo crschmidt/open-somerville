@@ -185,6 +185,43 @@ def inputs():
             assert z.namelist() == entry["members"] and not any("assess" in n.lower() for n in z.namelist())
 
 
+def street_layers():
+    """data/street-layers/ is whole, is the edition city/layers.json names, and holds only what a card shows. Returns how many things."""
+    folder, again = DATA / "street-layers", "Run tools/street_layers.py --data"
+    index = json.loads((folder / "index.json").read_text())
+    manifest = json.loads((DATA / "walk/manifest.json").read_text())
+    layer = next(x for x in json.loads((ROOT / "city/layers.json").read_text()) if x["name"] == "StreetScan")
+    assert manifest["streetLayers"]["count"] == index["count"] == layer["rows"] and manifest["streetLayers"]["credit"] == layer["credit"]
+    assert index["source"]["sha256"] == layer["sha256"], f"data/street-layers/ is from another edition. {again}"
+    assert index["origin"] == manifest["origin"] and index["tile_ft"] == manifest["tile_ft"]
+    assert {p.name for p in folder.glob("*")} == {"index.json", *(t["file"] for t in index["tiles"])}, f"data/street-layers/ differs from its index. {again}"
+    draw, counts = {la["key"]: la["draw"] for la in index["layers"]}, dict.fromkeys((la["key"] for la in index["layers"]), 0)
+    unseen, gone = 0, {d for p in (ROOT / "city").glob("street-*-left-out.json") for d in json.loads(p.read_text())["photos"]}
+    start = next(p["point"] for p in manifest["places"] if p["key"] == manifest["start"]["place"])
+    assert all(re.fullmatch(r"https://[a-z0-9]+\.cloudfront\.net/[A-Za-z0-9_/]+/", p) for p in index["photos"])
+    for t in index["tiles"]:
+        raw = (folder / t["file"]).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == t["sha256"] and len(raw) == t["bytes"], f"data/street-layers/{t['file']} differs from its index. {again}"
+        found = json.loads(gzip.decompress(raw))["layers"]
+        assert sum(len(la["g"]) for la in found.values()) == t["count"]
+        for key, la in found.items():
+            n, square = len(la["g"]), [v * 10 * index["tile_ft"] for v in t["tile"]]
+            counts[key] += n
+            unseen += la["photo"].count("")
+            assert not any(hashlib.sha256(p.split("__")[0].encode()).hexdigest() in gone for p in la["photo"]), f"{t['file']}: {key} links a photo that is left out. {again}"
+            assert {len(la["name"]), len(la["folder"]), len(la["photo"]), *map(len, la["facts"].values())} == {n}, f"{t['file']}: {key} has columns of unlike length"
+            assert la["facts"].keys() <= {*index["facts"], "kind"}, f"{t['file']}: {key} has a field no card shows"
+            assert all(re.fullmatch(r"[A-Za-z0-9_]*", p) for p in la["photo"]) and max(la["folder"]) < len(index["photos"])
+            if draw[key] in ("pin", "disc"):
+                assert all(0 <= v - s <= 10 * index["tile_ft"] for g in la["g"] for v, s in zip(g, square)), f"{t['file']}: a {key} item is of another tile"
+            if key == "damage":  # the layer says low severity is shown only within 500 m of the Walk's start
+                light = [g[0] for g, s in zip(la["g"], la["facts"]["severity"]) if s == "Low"]
+                assert all(abs(v - s) < 16404 + 1000 for g in light for v, s in zip(g, start)), f"{t['file']}: low severity damage outside its square"
+    assert counts == {la["key"]: la["count"] for la in index["layers"]} and sum(counts.values()) == index["count"]
+    assert unseen == index["photos_left_out"]
+    return index["count"]
+
+
 def main():
     inputs()
     for path in sorted(DATA.glob("*-validation.json")):
@@ -214,6 +251,7 @@ def main():
     parcel_map(parcels, footprints)
     streets()
     transit()
+    print(f"Things in the street layers: {street_layers():,}")
     crowns, walk_tiles = walk(footprints, heights)
     assert atlas.get("trees") == crowns, "the atlas has other tree crowns than canopy.json.gz. Run tools/make.py"
     modeled, measured, streets_modeled = models(footprints), shapes(footprints), scenes(footprints)
