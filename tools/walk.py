@@ -4,6 +4,7 @@
     python3 tools/walk.py --data      # data/osm/, data/layers/, data/paving.json.gz and the shop names, from sources/
     python3 tools/walk.py             # the tiles, models and page, from what is checked in
     python3 tools/walk.py --models    # only the finished building models and base shapes, after a change in models/
+    python3 tools/walk.py --scenes    # only the list of street models in scenes/, after a change there
     python3 tools/walk.py --page      # only the page, after a change to city/walk.json
 
 The builders and the page's code are Medford's, from the shared code with patch 0003. This file gives
@@ -122,6 +123,19 @@ def models():
     print("== models", len(index["rows"]), "and base shapes", count, "in", len(shapes), "tiles", flush=True)
 
 
+def scenes():
+    """The street models in scenes/, named in the manifest when there are any. The Walk loads each file from there when someone comes near."""
+    path = ROOT / "data/walk/manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest.pop("scenes", None)
+    keep = ("name", "sha256", "bytes", "at", "turn", "scale", "credit", "about", "rows", "outline", "open", "solids")
+    records = [json.loads(p.read_text()) for p in sorted((ROOT / "scenes").glob("*.json"))]
+    if records:
+        manifest["scenes"] = [dict(path=f"scenes/{r['file']}", **{k: r[k] for k in keep}) for r in records]
+    path.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
+    print("== street models", [r["name"] for r in records], flush=True)
+
+
 def page():
     """walk/: Medford's page with Somerville's words, its styles, the bundled code and the files it loads."""
     out = ROOT / "walk"
@@ -167,6 +181,8 @@ def main():
         return
     if "--models" in sys.argv:
         return models()
+    if "--scenes" in sys.argv:
+        return scenes()
     if "--data" in sys.argv:
         settings()
         osm, signs = load("medford_streets.osm", "medford_walk.signs")
@@ -181,6 +197,7 @@ def main():
         settings()
         tiles()
         models()
+        scenes()
         check, = load("medford_walk.check")
         print("== check", check.check(ROOT / "data/walk", expect_city=False), flush=True)
     page()
