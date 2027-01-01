@@ -1,0 +1,695 @@
+{
+ "address": "33 KENSINGTON AVE",
+ "snapshot": "somerville-2026-12-28",
+ "row": 107416,
+ "struct_id": "city-7416",
+ "lot": "F_767971_2967557",
+ "building_id": "city-7416",
+ "units": "US survey feet",
+ "frame": {
+  "epsg": 2249,
+  "origin": [
+   767969.1368915588,
+   2967558.2613350605
+  ],
+  "x_axis_deg": -36.670555486387705,
+  "z0_navd88_ft": 12.13908333333311
+ },
+ "checked": "2027-01-01",
+ "sources": {
+  "laser": "USGS 2021 Central Eastern Massachusetts lidar, Mar 20 - Apr 24, 2021",
+  "photos": [
+   {
+    "file": "photo-0.png",
+    "url": "https://gis.vgsi.com/photos/SomervilleMAPhotos///01/05/13/67.jpg",
+    "taken": "",
+    "server_date": "Tue, 18 Jan 2022 19:19:40 GMT",
+    "sha256": "953bb70a344d589e924ee34ac17b1924462ec9a69d5b19a99141baef8e77b996"
+   }
+  ],
+  "sketches": [
+   "https://gis.vgsi.com/somervillema/ParcelSketch.ashx?pid=1232&bid=1445"
+  ],
+  "assessor": [
+   {
+    "url": "https://gis.vgsi.com/somervillema/Parcel.aspx?Pid=1232",
+    "exterior": [
+     [
+      "Style",
+      "Light Indust"
+     ],
+     [
+      "Number of Stories",
+      "1"
+     ],
+     [
+      "Occupancy",
+      "1.00"
+     ],
+     [
+      "Exterior Wall Type",
+      "Concr/Cinder"
+     ],
+     [
+      "Roof Type",
+      "Flat"
+     ],
+     [
+      "Roof Material",
+      "T&G/Rubber"
+     ],
+     [
+      "Year Built",
+      "1900"
+     ]
+    ],
+    "areas": [
+     [
+      "BAS",
+      "First Floor",
+      2730.0
+     ]
+    ]
+   }
+  ],
+  "outline": {
+   "publisher": "City of Somerville",
+   "date": "2024-07-05"
+  }
+ },
+ "made_with": {
+  "kit": {
+   "commit": "fca54b05363205497a44dc854a9fa12e75c84433",
+   "local_edits": false,
+   "fingerprint": "f9daf39ff805",
+   "repository": "https://github.com/burhanazeem/open-cambridge.git"
+  },
+  "built": "2027-01-01",
+  "reading": {
+   "by": "model",
+   "model": "gemini-4-neon-medium",
+   "thinking": "unknown",
+   "date": "2027-01-01"
+  },
+  "somerville": {
+   "gather.py": "a65f13575196",
+   "model.py": "1641188a791b"
+  }
+ },
+ "check": {
+  "model": {
+   "returns": 1545,
+   "covered": 1.0,
+   "median_ft": 0.08,
+   "bias_ft": -0.05,
+   "within_1ft": 0.966,
+   "over_3ft": 0.013,
+   "inset_ft": 2.5
+  },
+  "walk_today": {
+   "returns": 1545,
+   "covered": 1.0,
+   "median_ft": 4.57,
+   "bias_ft": 4.57,
+   "within_1ft": 0.069,
+   "over_3ft": 0.909
+  },
+  "walk_is_box": true,
+  "first_floor": {
+   "model_sqft": 2735,
+   "assessor_sqft": 2730,
+   "slice_ft": 11
+  },
+  "parts_by_source": {
+   "laser": 5,
+   "guess": 17,
+   "photo": 8
+  }
+ },
+ "gate": {
+  "pass": false,
+  "why": [
+   "a door 9.3 ft tall"
+  ]
+ },
+ "cameras": {
+  "photo-0": {
+   "cam": [
+    0.5635990314729501,
+    -1.7628965378097479,
+    1.9766366849469088,
+    -38.24489666581082,
+    50.475077283367035,
+    3.78209377736203,
+    1246.3825614600044,
+    0.02
+   ],
+   "size": [
+    1600,
+    1200
+   ],
+   "median_px": 8.740835569019039,
+   "renamed": {},
+   "eye_ft": 4.7,
+   "align": {
+    "refined": true,
+    "outline_before": 0.984,
+    "outline_after": 0.996,
+    "wire_before": 0.714,
+    "wire_after": 0.787,
+    "matched_edges": 131,
+    "edge_median_px": 2.61,
+    "mark_median_before": 7.7,
+    "mark_median_after": 8.74
+   }
+  }
+ },
+ "spec": {
+  "title": "33 KENSINGTON AVE",
+  "notes": [
+   "Light Industrial 1-story concrete-block building (39x70 ft). Photo-0 faces the long left side wall (y = 19.8) with an oblique sliver of the front wall (x = -35.8); no photo shows the back or right walls.",
+   "left A door 4 is a 9.4 x 9.3 ft sectional overhead garage door, which triggers the residential door-height gate check (>8.5 ft).",
+   "A small 6x7.5 ft low-vegetation/building laser cluster at z 7.6 ft behind the back wall (x 33.7..39.7, y -11..-3.5) is omitted as a likely dumpster, shed, or parked vehicle not shown on the assessor sketch.",
+   "Wall-mounted sign, utility mast/conduit, and street sign post outside the front-left lot corner are omitted."
+  ],
+  "unresolved": [
+   "Photo date is unknown; building may have changed since the spring 2021 laser scan.",
+   "Front wall (x = -35.8) is seen nearly edge-on in photo-0: one window is visible near y = +10 (z 5..8.5 ft), and the 3 front industrial windows are guessed to match it.",
+   "Back wall (x = 33.8) is not photographed: one rear service door and two industrial windows are guessed.",
+   "Right wall (y = -19.5) is not photographed and left blank because a neighboring house stands 4.1 ft away (y = -23.6).",
+   "Rooftop unit materials and exact shapes are inferred from 2021 laser clusters; their sides are not visible in photo-0."
+  ],
+  "corners": {
+   "A.fl": [
+    -35.2,
+    20.5,
+    16.3
+   ],
+   "A.fr": [
+    -35.2,
+    -20.5,
+    16.3
+   ],
+   "A.bl": [
+    35.3,
+    20.5,
+    16.1
+   ],
+   "A.br": [
+    35.3,
+    -20.5,
+    16.1
+   ],
+   "d1.fl": [
+    1.5,
+    1.1,
+    19.1
+   ],
+   "d1.fr": [
+    1.5,
+    -4.0,
+    20.2
+   ],
+   "d1.bl": [
+    7.4,
+    1.1,
+    19.1
+   ],
+   "d1.br": [
+    7.4,
+    -4.0,
+    20.2
+   ],
+   "d2.fl": [
+    -12.7,
+    1.6,
+    20.9
+   ],
+   "d2.fr": [
+    -12.7,
+    -4.7,
+    20.6
+   ],
+   "d2.bl": [
+    -5.4,
+    1.6,
+    20.9
+   ],
+   "d2.br": [
+    -5.4,
+    -4.7,
+    20.6
+   ]
+  },
+  "photos": {
+   "photo-0": {
+    "marks": [
+     [
+      8,
+      488,
+      33.8,
+      19.8,
+      16.29
+     ],
+     [
+      0,
+      774,
+      33.8,
+      19.8,
+      1.5
+     ],
+     [
+      1488,
+      182,
+      -35.8,
+      19.8,
+      16.32
+     ],
+     [
+      1545,
+      958,
+      -35.8,
+      19.8,
+      -0.5
+     ],
+     [
+      1587,
+      495,
+      -35.8,
+      -19.5,
+      16.32
+     ]
+    ],
+    "edges": [
+     [
+      1488,
+      182,
+      1545,
+      958,
+      -35.8,
+      19.8
+     ],
+     [
+      8,
+      488,
+      0,
+      774,
+      33.8,
+      19.8
+     ]
+    ]
+   }
+  },
+  "parts": [
+   {
+    "type": "mass",
+    "name": "A",
+    "area": [
+     -35.8,
+     33.8,
+     -19.5,
+     19.8
+    ],
+    "top": {
+     "planes": [
+      [
+       0.015,
+       0.0,
+       16.86
+      ],
+      [
+       -0.015,
+       0.0,
+       16.8
+      ]
+     ]
+    },
+    "material": "concrete",
+    "roof": "roof",
+    "overhang": 0,
+    "note": "gable roof, mean miss 0.59 ft",
+    "from": "laser"
+   },
+   {
+    "type": "block",
+    "name": "rooftop unit 1",
+    "from": "laser",
+    "area": [
+     1.8,
+     6.9,
+     -3.7,
+     -0.2
+    ],
+    "z": [
+     16.5,
+     20.4
+    ],
+    "material": "metal"
+   },
+   {
+    "type": "block",
+    "name": "rooftop unit 2",
+    "from": "laser",
+    "area": [
+     -12.3,
+     -6.0,
+     -4.2,
+     1.1
+    ],
+    "z": [
+     16.5,
+     21.6
+    ],
+    "material": "metal"
+   },
+   {
+    "type": "fill",
+    "name": "front windows",
+    "from": "guess",
+    "wall": "front",
+    "at": -35.8,
+    "centers": [
+     -10,
+     0,
+     10
+    ],
+    "width": 4.0,
+    "z": [
+     5.0,
+     8.5
+    ],
+    "style": "casement",
+    "grid": [
+     3,
+     2
+    ]
+   },
+   {
+    "type": "door",
+    "name": "back door",
+    "from": "guess",
+    "wall": "back",
+    "at": 33.8,
+    "box": [
+     -2.0,
+     1.2,
+     2.2,
+     8.8
+    ],
+    "glass": false
+   },
+   {
+    "type": "fill",
+    "name": "back windows",
+    "from": "guess",
+    "wall": "back",
+    "at": 33.8,
+    "centers": [
+     -11,
+     10
+    ],
+    "width": 4.0,
+    "z": [
+     5.5,
+     9.0
+    ],
+    "style": "casement",
+    "grid": [
+     3,
+     2
+    ]
+   }
+  ],
+  "colors": {
+   "concrete": "#42433e",
+   "trim": "#3a3935",
+   "door": "#838c94",
+   "frame": "#d4d6d8",
+   "roof": "#4a4d50",
+   "metal": "#8c9298"
+  },
+  "openings": [
+   {
+    "on": "left A",
+    "door": [
+     [
+      164,
+      639,
+      242,
+      793
+     ],
+     [
+      358,
+      631,
+      404,
+      800
+     ],
+     [
+      489,
+      657,
+      542,
+      837
+     ],
+     [
+      953,
+      543,
+      1322,
+      916
+     ]
+    ],
+    "glass": false,
+    "px": []
+   }
+  ],
+  "stoop": false,
+  "fill": false
+ },
+ "build": {
+  "boxes": {
+   "left A door 1": [
+    11.42,
+    17.67,
+    1.07,
+    7.78
+   ],
+   "left A door 2": [
+    0.7,
+    4.02,
+    1.2,
+    7.66
+   ],
+   "left A door 3": [
+    -6.63,
+    -3.59,
+    0.25,
+    6.56
+   ],
+   "left A door 4": [
+    -31.66,
+    -22.28,
+    -0.06,
+    9.21
+   ]
+  },
+  "footprint": [
+   [
+    [
+     -35.2,
+     20.5
+    ],
+    [
+     35.2,
+     20.5
+    ],
+    [
+     35.2,
+     -20.5
+    ],
+    [
+     -35.2,
+     -20.5
+    ],
+    [
+     -35.2,
+     20.5
+    ]
+   ]
+  ],
+  "neighbors": [
+   [
+    [
+     -23.9,
+     -50.6
+    ],
+    [
+     -23.8,
+     -42.5
+    ],
+    [
+     -27.3,
+     -37.3
+    ],
+    [
+     -27.2,
+     -31.0
+    ],
+    [
+     -23.6,
+     -26.5
+    ],
+    [
+     -23.6,
+     -23.6
+    ],
+    [
+     10.5,
+     -24.0
+    ],
+    [
+     10.2,
+     -51.0
+    ],
+    [
+     -23.9,
+     -50.6
+    ]
+   ],
+   [
+    [
+     -24.5,
+     -65.8
+    ],
+    [
+     -10.3,
+     -66.0
+    ],
+    [
+     -7.8,
+     -63.9
+    ],
+    [
+     -1.4,
+     -64.0
+    ],
+    [
+     1.1,
+     -66.2
+    ],
+    [
+     29.9,
+     -66.8
+    ],
+    [
+     29.8,
+     -70.8
+    ],
+    [
+     36.6,
+     -70.9
+    ],
+    [
+     36.3,
+     -86.8
+    ],
+    [
+     29.5,
+     -86.7
+    ],
+    [
+     29.3,
+     -96.4
+    ],
+    [
+     -25.0,
+     -95.4
+    ],
+    [
+     -29.0,
+     -95.3
+    ],
+    [
+     -28.7,
+     -77.1
+    ],
+    [
+     -27.9,
+     -77.1
+    ],
+    [
+     -27.8,
+     -69.9
+    ],
+    [
+     -24.5,
+     -70.0
+    ],
+    [
+     -24.5,
+     -65.8
+    ]
+   ]
+  ],
+  "ground": {
+   "x": [
+    -42.8,
+    42.2,
+    29
+   ],
+   "y": [
+    -27.5,
+    27.5,
+    19
+   ],
+   "hundredths": [
+    "-144 -150 -155 -159 -155 -150 -155 -147 -162 -178 -177 -177 -162 -142 -124 -105 -105 -126 -132",
+    "-122 -137 -146 -154 -154 -150 -149 -149 -161 -170 -167 -166 -155 -135 -118 -98 -94 -103 -116",
+    "-101 -112 -117 -115 -115 -117 -114 -127 -146 -157 -149 -139 -131 -115 -92 -81 -86 -94 -112",
+    "-55 -61 -69 -71 -75 -74 -81 -99 -114 -128 -135 -120 -107 -94 -74 -47 -62 -80 -103",
+    "-7 -11 -25 -32 -32 -34 -50 -66 -81 -95 -108 -109 -92 -76 -56 -28 -49 -76 -90",
+    "32 30 13 10 12 -2 -18 -32 -47 -62 -76 -88 -83 -64 -45 -23 -39 -66 -76",
+    "84 70 53 56 45 31 16 1 -13 -28 -42 -57 -67 -58 -37 -19 -35 -61 -71",
+    "110 107 100 91 78 63 49 35 21 6 -9 -23 -37 -46 -32 -15 -32 -52 -59",
+    "131 125 119 111 100 89 78 66 53 38 24 10 -4 -18 -24 -13 -28 -43 -48",
+    "141 139 135 125 114 103 93 82 70 58 46 34 22 11 -1 -6 -23 -36 -39",
+    "155 144 139 128 117 106 95 84 73 62 51 40 29 18 7 -3 -15 -25 -26",
+    "161 147 140 130 119 108 97 86 75 64 53 42 31 20 8 -2 -10 -17 -17",
+    "165 151 142 131 120 109 98 87 76 66 55 45 34 23 13 2 -8 -11 -6",
+    "174 161 145 134 124 114 103 93 84 77 70 64 57 51 44 34 5 -3 1",
+    "185 168 155 147 142 138 133 128 122 117 111 105 99 93 87 75 27 14 9",
+    "190 174 169 161 157 153 149 145 141 137 133 128 123 116 109 97 48 30 21",
+    "191 181 176 172 167 161 156 150 145 139 133 128 122 116 110 100 66 42 27",
+    "190 182 183 181 176 171 167 162 157 152 146 140 135 129 123 114 80 50 35",
+    "205 189 191 188 182 177 173 168 163 158 153 148 143 138 133 125 93 62 45",
+    "215 197 195 193 188 183 177 171 165 159 154 148 142 136 131 125 97 68 53",
+    "220 209 194 200 203 199 193 187 181 175 169 163 157 152 147 131 101 78 63",
+    "215 213 214 202 214 216 211 205 199 193 187 181 176 170 157 139 106 83 75",
+    "215 218 221 221 219 229 228 222 216 211 205 199 194 180 165 149 113 94 85",
+    "220 221 222 227 231 237 243 240 234 228 223 217 204 190 179 158 118 101 92",
+    "222 224 230 235 239 247 253 255 252 246 239 228 217 208 191 171 131 110 102",
+    "232 231 235 239 244 247 257 255 262 256 246 238 231 217 195 170 139 116 107",
+    "239 239 242 230 230 228 232 236 234 229 226 221 210 196 181 165 148 123 114",
+    "266 263 262 252 250 247 244 245 240 234 226 222 213 202 191 174 155 132 118",
+    "311 313 296 285 282 278 267 265 247 235 229 223 215 204 197 178 162 137 129"
+   ]
+  }
+ },
+ "built": {
+  "box": [
+   -36.06,
+   -19.5,
+   -3.28,
+   34.06,
+   19.94,
+   21.6
+  ],
+  "sqft": {
+   "concrete": 9737.7,
+   "door": 407.9,
+   "frame": 61.3,
+   "glass": 101.1,
+   "metal": 287.9,
+   "roof": 5580.1,
+   "trim": 186.9
+  }
+ }
+}
