@@ -41,10 +41,8 @@
 - On an angled wall, give the opening `"on"` and `px` as in step 3, and it is placed for you. If it is reported past the end of the wall, or almost edge-on, look before you trust it. To place one by hand, use `"wall": "front", "at": 0`, `"turn": [x, y, degrees]` and a `box` about that point. Degrees is `atan2(ny, nx)` of the wall's outward direction, less 180.
 - Do not turn any other measured opening into a `box` just to pass the gate.
 - A door on an upper floor needs a `porches` floor under it, at its sill, or the gate objects. For the floor alone, use `{"raised": true, "roof": false, "rail": false, "levels": [z]}`. `set` and `drop` do not reach parts that `porches` makes: change its entry.
-- `panes.py` crashes if the first `px` window is very wide. Split a long band of windows.
 - `trim`: `"sill"` draws a tan stone sill. If `"casing"` leaves the glass too small, mark `px` around the outside of the trim, not the opening.
 - A single shutter is made by hand, from a thin `block`.
-- `glass_from` on a door in `openings` is ignored: add that door under `parts`.
 - On a steep wall, give `px` as the window's true top-left and bottom-right corners, not a box around it. Mark the glass, not a white casing.
 - Windows that share one casing are one entry, with `panes` and `post`.
 - `"shutters": true` on a paired window makes them too wide. Use thin blocks.
@@ -65,7 +63,6 @@
 - Steep gambrel sides need `thick` near 0.06. A flared tower roof is two masses.
 - A wall gable flush with the front: set the main roof's front `overhang` to 0, add the eaves as `coping`, give the gable a `base` and stand it 0.15 ft proud.
 - `"cap": null` on a drafted chimney crashes the build. Use a thin cap.
-- `steps` fills in solid down to the ground or floor below. For an open flight between decks, use a thin `block` for each tread and a sloped `coping` for each side board.
 - White boards along roof edges are not automatic. Add them as `coping` where the photo shows them.
 - A curved wall edge has no part of its own. Stack thin blocks, and say so in `unresolved`.
 - A gutter drawn as a full slab covers the deck.

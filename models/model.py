@@ -266,18 +266,30 @@ def in_sheet_pixels(d, r):
         sys.exit('"pixels" in reading.json is "photo", or "read.png" for one made with the kit alone.')
     if unit == "read.png":
         return r
-    name = r.get("photo", "photo-0") + ".png"
-    size = next((p["size"] for p in json.loads((d / "facts.json").read_text())["photos"] if p["file"] == name), None)
-    if not size:
-        sys.exit(f"{name} is not one of this building's photos.")
-    k = shown(*size)
-    scale = lambda q: [v * k for v in q]  # noqa: E731
-    for key, n in (("marks", 2), ("edges", 4)):
-        r[key] = [[*scale(m[:n]), *m[n:]] for m in r.get(key, [])]
-    for o in r.get("openings", []):
-        o.update({kind: [scale(q) for q in o[kind]] for kind in ("px", "door") if kind in o})
-    for o in r.get("bays", []) + r.get("dormers", []):
-        o["px"] = scale(o["px"])
+    photos = {p["file"]: p["size"] for p in json.loads((d / "facts.json").read_text())["photos"]}
+
+    def convert(entry, default_name):
+        photo = entry.get("photo", default_name)
+        name = f"{photo}.png" if isinstance(photo, str) else ""
+        size = photos.get(name)
+        if not size:
+            if default_name is None:
+                return  # apply.py checks and reports invalid photo names in "more"
+            sys.exit(f"{name} is not one of this building's photos.")
+        k = shown(*size)
+        scale = lambda q: [v * k for v in q]  # noqa: E731
+        for key, n in (("marks", 2), ("edges", 4)):
+            if key in entry:
+                entry[key] = [[*scale(m[:n]), *m[n:]] for m in entry[key]]
+        for o in entry.get("openings", []):
+            o.update({kind: [scale(q) for q in o[kind]] for kind in ("px", "door") if kind in o})
+        for o in entry.get("bays", []) + entry.get("dormers", []):
+            o["px"] = scale(o["px"])
+
+    convert(r, "photo-0")
+    for m in r.get("more", []):
+        if isinstance(m, dict):
+            convert(m, None)
     return r
 
 
@@ -322,9 +334,16 @@ def on_walls(d, r):
     if later:
         r["parts"] = [p for p in r["parts"] if "on" not in p]
         if r.get("pixels") != "photo":
-            name = r.get("photo", "photo-0") + ".png"
-            k = shown(*next(p["size"] for p in json.loads((d / "facts.json").read_text())["photos"] if p["file"] == name))
-            later = [{**p, "px": [v / k for v in p["px"]]} for p in later]
+            sizes = {p["file"]: p["size"] for p in json.loads((d / "facts.json").read_text())["photos"]}
+            default_photo = r.get("photo", "photo-0")
+            scaled = []
+            for p in later:
+                name = p.get("photo", default_photo) + ".png"
+                if name not in sizes:
+                    sys.exit(f"{name} is not one of this building's photos.")
+                k = shown(*sizes[name])
+                scaled.append({**p, "px": [v / k for v in p["px"]]})
+            later = scaled
     return later
 
 
@@ -346,10 +365,15 @@ def apply(row, who):
     said = give()
     if later:  # these need the camera, and the camera needs the marks
         import photo
-        name = r.get("photo", "photo-0")
+        default_photo = r.get("photo", "photo-0")
         run("solve", d)
-        c, parts = photo.camera(d, name), photo.expanded(d)
-        got = [photo.placed(c, parts, p, name) for p in later]
+        parts, cams = photo.expanded(d), {}
+        got = []
+        for p in later:
+            pname = p.get("photo", default_photo)
+            if pname not in cams:
+                cams[pname] = photo.camera(d, pname)
+            got.append(photo.placed(cams[pname], parts, {k: v for k, v in p.items() if k != "photo"}, pname))
         r = {**r, "parts": r.get("parts", []) + [q for q, _ in got]}
         said = give() + "\nplaced on walls:\n" + "\n".join("  " + s for _, s in got)
     print(said)
@@ -369,6 +393,9 @@ def save(row, who):
     facts = json.loads((d / "facts.json").read_text())
     identity.require_row(facts, identity.source_rows())
     identity.require_local_photos(d, facts)
+    reading, spec = d / "reading.json", d / "spec.json"
+    if reading.exists() and reading.stat().st_mtime > spec.stat().st_mtime + 1:
+        sys.exit(f"{reading} was changed after the last build, so the model doesn't have that change. Build it again, then save")
     made.sign(d, who)
     rec = pack.record(d)
     rec["sources"]["outline"] = facts["outline"]

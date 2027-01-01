@@ -40,7 +40,7 @@ This resolves the building's footprint centroid from `data/footprints.csv`, tran
 
 ### Choosing good angles for camera calibration
 
-- **Best primary photo (`photo-0`):** A **3/4 oblique view at 65–95 ft** (showing the full front elevation *and* one full side elevation). Depth along both `x` and `y` makes `solve.py` and `models/align.py` much more accurate than a straight-on shot.
+- **Best primary photo (`photo-0`):** A **3/4 oblique view at 65–95 ft** (showing the full front elevation *and* one full side elevation). Depth along both `x` and `y` makes `solve.py`'s camera solver and edge alignment much more accurate than a straight-on shot.
 - **Best second photo (`photo-1`):** The **opposite 3/4 view** (e.g., front-right if `photo-0` was front-left). Useful when a utility pole, tree, or bush hides part of the front, or when there is an angled corner bay or side wing on the other side.
 - **When a 3rd photo helps:** Mostly on **corner lots** or wide-setback houses where a third street elevation is visible. On tight inner-street lots where neighbors are ~12 ft away, two photos already cover everything visible from the street.
 
@@ -86,7 +86,7 @@ This single command:
    sources/models/venv/bin/python models/model.py apply <row> --model "<model>" --thinking unknown
    ```
 
-2. **Optional second camera (`photo-1`):** Once `photo-0` fits cleanly, add `"photo-1"` marks and edges (read from `read-1.png`) under `spec["photos"]["photo-1"]` in `sources/models/work/<row>/spec.json`, add any pole-obscured or opposite-side openings under `spec["openings"]` with `"photo": "photo-1"` (so `shorthand.py` snaps them to the wall surface and runs `off_wall()` bounds checks—avoid adding plain axis-aligned openings directly to `spec["parts"]`, which bypasses `off_wall()`), and run:
+2. **Optional second camera (`photo-1`):** You can include `"photo-1"` directly under `"more"` in `reading.json` before `apply`, or add `"photo-1"` marks and edges (read from `read-1.png`) under `spec["photos"]["photo-1"]` in `sources/models/work/<row>/spec.json` once `photo-0` fits cleanly. Add any pole-obscured or opposite-side openings under `spec["openings"]` with `"photo": "photo-1"` (so `shorthand.py` snaps them to the wall surface and runs `off_wall()` bounds checks—avoid adding plain axis-aligned openings directly to `spec["parts"]`, which bypasses `off_wall()`), and run:
 
    ```sh
    sources/models/venv/bin/python models/model.py finish <row>

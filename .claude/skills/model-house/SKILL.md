@@ -20,10 +20,8 @@ You turn a photo, a floor sketch and laser points into `models/specs/<row>.json`
 ```sh
 PY models/model.py start row:<row> --archive      # add --pid if your prompt gives one
 cat KIT/READING.md KIT/SPEC.md                    # the photo reading, and the list of parts
-PY KIT/low_roofs.py DIR; PY KIT/laser.py DIR draw; PY KIT/part.py DIR list
+PY KIT/laser.py DIR summary; PY KIT/low_roofs.py DIR; PY KIT/laser.py DIR draw; PY KIT/part.py DIR list
 ```
-
-Give `laser.py` its numbers as separate arguments: a shell variable holding several counts as one.
 
 In the output, **facing** should be the front door's street. The roof's **median miss** should be under about 0.3 ft. More means a complicated roof, trees, or a house that has changed.
 
@@ -56,7 +54,7 @@ PY KIT/part.py DIR set A 'area=[-20, 14, -11, 11]'            # or drop, add, pu
 
 Change parts in the reading, never in `spec.json`.
 
-**Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground. The kit's `solve.py` automatically runs during `apply` to fit barrel distortion (`k1`), use the street-corridor ground prior, refine the camera onto visible 3D roof/wall edges, and snap opening boxes onto photo gradients (with occlusion guards). Rough ±10–15 px clicks from `read.png` suffice for clear front-facing corners and boxes; still run one `zoom` on steeply foreshortened or heavily occluded side walls so you do not miscount panes or miss obscured openings.
+**Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground. The kit's `solve.py` automatically runs during `apply` to fit barrel distortion (`k1`), use the street-corridor ground prior, refine the camera onto visible 3D roof/wall edges, and snap opening boxes onto photo gradients (with occlusion guards). Rough ±10–15 px clicks from `read.png` suffice for clear front-facing corners and boxes; still run one `zoom` on steeply foreshortened or heavily occluded side walls so you do not miscount panes or miss obscured openings. Set `"align": false` if automatic edge refinement worsens good marks, `"eye_ft": [lo, hi]` for non-street photos, `"snap": false` or `"snap_limit_px"` on openings that should hold their marked box, and `"more"` for additional photos (see `READING.md` and `SPEC.md`).
 
 - At the ground, use the foot of the front steps. Take its place from the laser, or count: risers are about 0.6 ft and treads about 0.95 ft.
 - A corner's height is the roof plane's value there, `a x + b y + c`. Work it out.
@@ -83,7 +81,7 @@ This builds, compares and scores in about 10 seconds, or less if the marks stay 
 
 Read the SUMMARY and look at `DIR/review.png`. Passing the gate is not the goal. In this order:
 
-1. **Camera.** The eye is 4 to 6 ft above the street, or a little less from a car. The front door is 6.5 to 7 ft tall with its sill at the top of the steps, and windows are 2.5 to 4 ft wide. If not, fix this first. `PY KIT/photo.py DIR marks` finds a wrong mark.
+1. **Camera.** The eye is 4 to 7 ft above the street, or a little less from a car; `review.py` prints the eye height and any alignment shift, and `gate.py` stops outside 1 to 12 ft (unless `eye_ft` is set). The front door is 6.5 to 7 ft tall with its sill at the top of the steps, and windows are 2.5 to 4 ft wide. If not, fix this first. `PY KIT/photo.py DIR marks` finds a wrong mark.
 2. **The photo painted on the model.** Siding ends where walls end.
 3. **Red edges on the photo.** Rooflines, porch posts, bays and steps lie on the real ones.
 4. **The four views.** Follow each ridge and eave to its end. A ridge that stops short leaves a stray gable. Each lower roof meets a wall or a roof. Nothing floats or pokes through.

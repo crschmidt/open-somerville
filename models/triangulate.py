@@ -35,10 +35,11 @@ def ray(cam_entry, u, v):
     f = float(c[6])
     k1 = float(c[7]) if len(c) > 7 else 0.0
     W, H = cam_entry["size"]
-    xn, yn = (u - W / 2.0) / f, (v - H / 2.0) / f
     if k1 != 0.0 and hasattr(solve, "undistort_xy"):
-        xn, yn = solve.undistort_xy(np.array([xn]), np.array([yn]), k1)
-        xn, yn = float(xn[0]), float(yn[0])
+        xn, yn = solve.undistort_xy(c, float(u), float(v), (W, H))
+        xn, yn = float(xn), float(yn)
+    else:
+        xn, yn = (u - W / 2.0) / f, (v - H / 2.0) / f
     d_cam = np.array([xn, yn, 1.0], float)
     d = R.T @ d_cam
     d /= np.linalg.norm(d)

@@ -105,30 +105,30 @@ def install(d):
     _ORIG["refine"] = solve.refine_camera_edges
     _ORIG["cache_key"] = solve._cache_key
 
-    def cache_key(work_dir, name, marks, edges, focal, size, ground, spec, cfg):
+    def cache_key(work_dir, name, marks, edges, focal, size, ground, spec, cfg, eye=None):
         _STATE["current"] = name
-        base = _ORIG["cache_key"](work_dir, name, marks, edges, focal, size, ground, spec, cfg)
+        base = _ORIG["cache_key"](work_dir, name, marks, edges, focal, size, ground, spec, cfg, eye=eye)
         prior = _STATE["priors"].get(name)
         if not prior:
             return base
         h = hashlib.sha256(json.dumps([base, prior, "cyvl_prior_v2"], sort_keys=True).encode())
         return h.hexdigest()
 
-    def camera(marks, edges, focal, size, ground, turns=range(0, 360, 30), far=(50, 110), effort=200, use_k1=None):
+    def camera(marks, edges, focal, size, ground, turns=range(0, 360, 30), far=(50, 110), effort=200, use_k1=None, eye=None):
         prior = _STATE["priors"].get(_STATE["current"])
         if prior:
             return _prior_camera(marks, edges, focal, size, ground, prior)
-        return _ORIG["camera"](marks, edges, focal, size, ground, turns, far, effort, use_k1=use_k1)
+        return _ORIG["camera"](marks, edges, focal, size, ground, turns, far, effort, use_k1=use_k1, eye=eye)
 
-    def refine(cam0, marks, edges, focal, size, ground, im, shell_parts, sharp_segs, use_k1=True):
+    def refine(cam0, marks, edges, focal, size, ground, im, shell_parts, sharp_segs, use_k1=True, ground_pts=None, eye=None):
         prior = _STATE["priors"].get(_STATE["current"])
         if prior and prior.get("rectilinear"):
-            cam, diag = _ORIG["refine"](cam0, marks, edges, focal, size, ground, im, shell_parts, sharp_segs, use_k1=False)
+            cam, diag = _ORIG["refine"](cam0, marks, edges, focal, size, ground, im, shell_parts, sharp_segs, use_k1=False, ground_pts=ground_pts, eye=eye)
             # Reject refinement only if focal length drifted > 6% from known rectilinear focal_px
             if focal and abs(cam[6] - focal) / focal > 0.06:
                 return cam0, {**diag, "refined": False, "reason": "focal_drift_rejected"}
             return cam, diag
-        return _ORIG["refine"](cam0, marks, edges, focal, size, ground, im, shell_parts, sharp_segs, use_k1=use_k1)
+        return _ORIG["refine"](cam0, marks, edges, focal, size, ground, im, shell_parts, sharp_segs, use_k1=use_k1, ground_pts=ground_pts, eye=eye)
 
     solve._cache_key = cache_key
     solve.camera = camera

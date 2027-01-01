@@ -53,7 +53,7 @@ This asks nothing of any website. It prints the row, whose outline it is, the pa
 - Rows above 100000 are City outlines (100000 plus the row in the City's file, `struct_id` `city-<n>`). Lower rows are the state's.
 - If several buildings match, look at them on the atlas and choose a row. A garage often shares the address.
 - If `models/specs/<row>.json` exists, read its `notes` and `unresolved` first.
-- A parcel with several accounts (condominiums) needs `--pid`. The number is `cama_id` in `data/assessor.csv`. When the accounts are units of the one building, repeat it: `--pid 102071 --pid 102072`. Each unit can have its own photo and its own floor areas, so a second one may show another side. Photos come out as `photo-0`, `photo-1`. The kit measures from `photo-0`. Add the units' floor areas together, and remember they cover every floor.
+- A parcel with several accounts (condominiums) needs `--pid`. The number is `cama_id` in `data/assessor.csv`. When the accounts are units of the one building, repeat it: `--pid 102071 --pid 102072`. Each unit can have its own photo and its own floor areas, so a second one may show another side. Photos come out as `photo-0`, `photo-1`. The kit measures from `photo-0` by default, and `"more"` in `reading.json` adds marks and openings from additional photos. Add the units' floor areas together, and remember they cover every floor.
 - "0% inside" or a small share of the outline on the parcel means the building may belong to a neighbor. Check before using that account's photo.
 
 Good first choices are free-standing houses. Hard ones: rows of attached houses, large commercial blocks, and anything finished after spring 2021, when the laser scan was flown.
@@ -251,7 +251,5 @@ These would be right in any city. None is made here: the kit runs unedited.
 | `identity.py` | Reads `layers/catalog.json` and `data/building-dates.csv` | Take the snapshot name and row table from the city's profile. `kit.py` writes stand-ins today |
 | `survey.py`, `draft.py`, `check.py` | Use only class 6 returns | Look for flat patches in other classes over the outline, as `low_roofs.py` does, and score them |
 | `check.py` | Compares floor area with `BAS` alone | Add enclosed porch codes when the model has them |
-| `solve.py` | Lets the eye sit 1 ft below typical ground, and the gate does not look | Warn when the eye is under 3 ft above the ground beneath it |
 | `draft.py` | Takes the outline as placed right | Shift it to the laser roof, or print the offset |
-| `build.py`, `pack.py` | A saved record cannot be built without the work folder and laser points | Keep the solved boxes, outline, neighbors and smoothed ground in the record, as `rebuild.py` does |
 | `model.py` | Runs the drawing steps one after another | `look`, `panes`, `drape`, `paint` and `check` do not need each other |

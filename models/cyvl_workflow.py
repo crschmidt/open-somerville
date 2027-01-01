@@ -134,6 +134,7 @@ def prep_row(row: str, fresh: bool, count: int = 3) -> dict:
                 start_out = _relabel_class5_and_finish_start(row, count)
             else:
                 raise
+    summary_out = sh([PY, str(KIT / "laser.py"), str(d), "summary"])
     low_out = sh([PY, str(KIT / "low_roofs.py"), str(d)])
     sh([PY, str(KIT / "laser.py"), str(d), "draw"])
     parts_out = sh([PY, str(KIT / "part.py"), str(d), "list"])
@@ -147,6 +148,7 @@ def prep_row(row: str, fresh: bool, count: int = 3) -> dict:
         "reads": reads,
         "photos": photos,
         "start_out": start_out[-2500:],
+        "laser_summary": summary_out[-1200:],
         "low_roofs": low_out[-1200:],
         "parts_list": parts_out[-2000:],
     }
@@ -306,6 +308,9 @@ Prep is already done. Inspect {read_list}, and `{d}/laser.png` in parallel.
 
 Prep output:
 {prep['start_out']}
+
+Laser summary:
+{prep['laser_summary'] or '(none)'}
 
 Low roofs:
 {prep['low_roofs'] or '(none)'}
