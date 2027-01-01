@@ -1,0 +1,1759 @@
+{
+ "address": "26 PACKARD AVE",
+ "snapshot": "somerville-2026-12-28",
+ "row": 100518,
+ "struct_id": "city-518",
+ "lot": "F_757556_2972195",
+ "building_id": "city-518",
+ "units": "US survey feet",
+ "frame": {
+  "epsg": 2249,
+  "origin": [
+   757564.0600408281,
+   2972196.87509112
+  ],
+  "x_axis_deg": 153.34143274294794,
+  "z0_navd88_ft": 50.75449166666676
+ },
+ "checked": "2026-12-31",
+ "sources": {
+  "laser": "USGS 2021 Central Eastern Massachusetts lidar, Mar 20 - Apr 24, 2021",
+  "photos": [
+   {
+    "file": "photo-0.png",
+    "url": "https://gis.vgsi.com/photos/SomervilleMAPhotos///01/04/35/37.jpg",
+    "taken": "",
+    "server_date": "Mon, 26 Aug 2019 17:01:34 GMT",
+    "sha256": "731a0813f50653cafa341577c87da746c6b2d7ea6ad73b48b26cc2d722ed37ad"
+   }
+  ],
+  "sketches": [
+   "https://gis.vgsi.com/somervillema/ParcelSketch.ashx?pid=3178&bid=3455"
+  ],
+  "assessor": [
+   {
+    "url": "https://gis.vgsi.com/somervillema/Parcel.aspx?Pid=3178",
+    "exterior": [
+     [
+      "Style",
+      "Two Family"
+     ],
+     [
+      "Number of Stories",
+      "2 3/4 Stories"
+     ],
+     [
+      "Occupancy",
+      "2"
+     ],
+     [
+      "Exterior Wall Type",
+      "Wood Shingle"
+     ],
+     [
+      "Roof Type",
+      "Gable/Hip"
+     ],
+     [
+      "Roof Material",
+      "Asph/F Gls/Cmp"
+     ],
+     [
+      "Year Built",
+      "1920"
+     ]
+    ],
+    "areas": [
+     [
+      "BAS",
+      "First Floor",
+      1152.0
+     ],
+     [
+      "FUS",
+      "Upper Story, Finished",
+      1152.0
+     ],
+     [
+      "TQS",
+      "Three Quarter Story",
+      1211.0
+     ],
+     [
+      "FOP",
+      "Porch, Open, Finished",
+      241.0
+     ],
+     [
+      "UBM",
+      "Basement, Unfinished",
+      1152.0
+     ],
+     [
+      "UST",
+      "Utility, Storage, Unfinished",
+      20.0
+     ],
+     [
+      "WDK",
+      "Deck, Wood",
+      149.0
+     ]
+    ]
+   }
+  ],
+  "outline": {
+   "publisher": "City of Somerville",
+   "date": "2024-07-05"
+  }
+ },
+ "made_with": {
+  "kit": {
+   "commit": "fca54b05363205497a44dc854a9fa12e75c84433",
+   "local_edits": false,
+   "fingerprint": "f9daf39ff805",
+   "repository": "https://github.com/burhanazeem/open-cambridge.git"
+  },
+  "built": "2026-12-31",
+  "reading": {
+   "by": "model",
+   "model": "gemini-4-neon-medium",
+   "thinking": "unknown",
+   "date": "2026-12-31"
+  },
+  "somerville": {
+   "gather.py": "a65f13575196",
+   "model.py": "1641188a791b"
+  }
+ },
+ "check": {
+  "model": {
+   "returns": 863,
+   "covered": 1.0,
+   "median_ft": 0.06,
+   "bias_ft": -0.0,
+   "within_1ft": 0.992,
+   "over_3ft": 0.005,
+   "inset_ft": 2.5
+  },
+  "walk_today": {
+   "returns": 863,
+   "covered": 1.0,
+   "median_ft": 2.92,
+   "bias_ft": 2.92,
+   "within_1ft": 0.272,
+   "over_3ft": 0.492
+  },
+  "walk_is_box": true,
+  "first_floor": {
+   "model_sqft": 1084,
+   "assessor_sqft": 1152,
+   "slice_ft": 11
+  },
+  "parts_by_source": {
+   "laser": 25,
+   "record": 3,
+   "photo": 63,
+   "guess": 70
+  }
+ },
+ "gate": {
+  "pass": false,
+  "why": [
+   "outline does not match the photo"
+  ]
+ },
+ "cameras": {
+  "photo-0": {
+   "cam": [
+    0.7805456490374816,
+    -1.421772629032325,
+    1.772695159781023,
+    -69.26960985674594,
+    31.018954297542155,
+    4.550634899648186,
+    1072.3858466359918
+   ],
+   "size": [
+    1600,
+    1200
+   ],
+   "median_px": 4.577851483568668,
+   "renamed": {},
+   "eye_ft": 6.6,
+   "align": {
+    "refined": false,
+    "reason": "no_strict_improvement",
+    "outline_before": 0.501,
+    "outline_after": 0.581,
+    "wire_before": 0.47,
+    "wire_after": 0.571
+   }
+  }
+ },
+ "spec": {
+  "title": "26 PACKARD AVE",
+  "notes": [
+   "Assessor sketch lists BAS 1152 sq ft, FUS 1152 sq ft, TQS 1211 sq ft, FOP 241 sq ft, WDK 149 sq ft, UST 20 sq ft; model first-floor slice is ~1115 sq ft excluding open porches.",
+   "Draft spec split the main gable into A/B/C and mistook the right cross-gable back slope for a chimney; replaced with one continuous main gable and left/right cross-gables matching 2021 LiDAR to 0.06 ft median.",
+   "2021 LiDAR returns near z=17.2 over the front porch deck (z=14.1) come from the 2nd-floor balcony railing and overhanging street-tree branches."
+  ],
+  "unresolved": [
+   "Photo date is unknown (server_date 2019-08-26 is not the photo date); small changes since spring 2021 LiDAR are possible.",
+   "Back and right walls are not shown in the photo: back doors opening onto the 1st- and 2nd-floor back porches, back porch posts/railings, and all back and right wall windows are guesses based on the 2-family layout, assessor sketch, and 2021 LiDAR.",
+   "Windows on the steeply foreshortened left bay outer wall, left gable face, and front bay right chamfer are positioned approximately from the photo.",
+   "Right-side porch railings (1st and 2nd floor) are hidden by the street tree and guessed to match the left side."
+  ],
+  "corners": {
+   "A.fl": [
+    -23.7,
+    13.1,
+    25.7
+   ],
+   "A.fr": [
+    -23.7,
+    -12.9,
+    24.2
+   ],
+   "A.bl": [
+    0.1,
+    13.1,
+    25.7
+   ],
+   "A.br": [
+    0.1,
+    -12.9,
+    24.2
+   ],
+   "A.r0": [
+    -23.7,
+    0.8,
+    37.7
+   ],
+   "A.r1": [
+    0.1,
+    0.8,
+    37.7
+   ],
+   "B.fl": [
+    0.1,
+    13.1,
+    35.1
+   ],
+   "B.fr": [
+    0.1,
+    -12.9,
+    39.4
+   ],
+   "B.bl": [
+    7.2,
+    13.1,
+    30.1
+   ],
+   "B.br": [
+    7.2,
+    -12.9,
+    34.4
+   ],
+   "B.r0": [
+    0.1,
+    -12.9,
+    39.3
+   ],
+   "B.r1": [
+    0.1,
+    -11.6,
+    39.2
+   ],
+   "C.fl": [
+    7.2,
+    13.1,
+    24.2
+   ],
+   "C.fr": [
+    7.2,
+    -12.9,
+    25.6
+   ],
+   "C.bl": [
+    23.8,
+    13.1,
+    24.2
+   ],
+   "C.br": [
+    23.8,
+    -12.9,
+    25.6
+   ],
+   "C.r0": [
+    7.2,
+    -0.6,
+    37.7
+   ],
+   "C.r1": [
+    23.8,
+    -0.6,
+    37.7
+   ],
+   "d1.fl": [
+    -8.7,
+    12.6,
+    30.1
+   ],
+   "d1.fr": [
+    -8.7,
+    3.0,
+    30.1
+   ],
+   "d1.bl": [
+    -0.1,
+    12.6,
+    36.4
+   ],
+   "d1.br": [
+    -0.1,
+    3.0,
+    36.4
+   ],
+   "d1.r0": [
+    -1.2,
+    3.0,
+    37.4
+   ],
+   "d1.r1": [
+    -1.2,
+    12.6,
+    37.4
+   ],
+   "c2.fl": [
+    6.8,
+    -7.0,
+    33.0
+   ],
+   "c2.fr": [
+    6.8,
+    -12.5,
+    33.0
+   ],
+   "c2.bl": [
+    9.8,
+    -7.0,
+    33.0
+   ],
+   "c2.br": [
+    9.8,
+    -12.5,
+    33.0
+   ],
+   "d3.fl": [
+    -6.3,
+    -4.3,
+    30.6
+   ],
+   "d3.fr": [
+    -6.3,
+    -12.6,
+    30.6
+   ],
+   "d3.bl": [
+    0.3,
+    -4.3,
+    35.9
+   ],
+   "d3.br": [
+    0.3,
+    -12.6,
+    35.9
+   ],
+   "d3.r0": [
+    -0.0,
+    -12.6,
+    36.1
+   ],
+   "d3.r1": [
+    -0.0,
+    -4.3,
+    36.1
+   ],
+   "d4.fl": [
+    2.0,
+    4.3,
+    34.1
+   ],
+   "d4.fr": [
+    2.0,
+    -3.0,
+    35.4
+   ],
+   "d4.bl": [
+    7.3,
+    4.3,
+    34.1
+   ],
+   "d4.br": [
+    7.3,
+    -3.0,
+    35.4
+   ],
+   "d4.r0": [
+    2.0,
+    -0.2,
+    37.4
+   ],
+   "d4.r1": [
+    7.3,
+    -0.2,
+    37.4
+   ]
+  },
+  "photos": {
+   "photo-0": {
+    "marks": [
+     [
+      805,
+      238,
+      -23.2,
+      1.24,
+      37.74
+     ],
+     [
+      985,
+      495,
+      -23.2,
+      -12.7,
+      23.69
+     ],
+     [
+      410,
+      308,
+      -0.55,
+      16.9,
+      37.67
+     ],
+     [
+      368,
+      434,
+      6.6,
+      16.9,
+      30.61
+     ],
+     [
+      795,
+      560,
+      -26.8,
+      3.2,
+      17.2
+     ],
+     [
+      792,
+      842,
+      -27.2,
+      3.5,
+      4.0
+     ]
+    ],
+    "edges": [
+     [
+      740,
+      495,
+      735,
+      885,
+      -22.2,
+      3.1
+     ],
+     [
+      797,
+      665,
+      797,
+      842,
+      -26.8,
+      3.1
+     ]
+    ]
+   }
+  },
+  "parts": [
+   {
+    "type": "mass",
+    "name": "A",
+    "area": [
+     -19.2,
+     22.8,
+     -12.9,
+     13.1
+    ],
+    "top": {
+     "planes": [
+      [
+       -0.045,
+       -1.0,
+       37.936
+      ],
+      [
+       0.05,
+       1.008,
+       37.653
+      ]
+     ]
+    },
+    "material": "wood",
+    "roof": "roof",
+    "overhang": [
+     0.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "note": "gable roof, mean miss 0.64 ft",
+    "from": "laser"
+   },
+   {
+    "type": "mass",
+    "name": "front gable",
+    "from": "laser",
+    "area": [
+     -22.2,
+     -18.8,
+     -12.9,
+     13.1
+    ],
+    "base": 23.6,
+    "top": {
+     "planes": [
+      [
+       -0.045,
+       -1.0,
+       37.936
+      ],
+      [
+       0.05,
+       1.008,
+       37.653
+      ]
+     ]
+    },
+    "material": "wood",
+    "roof": "roof",
+    "overhang": [
+     1.0,
+     0.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "type": "mass",
+    "name": "front bay",
+    "from": "record",
+    "area": [
+     [
+      -22.2,
+      3.1
+     ],
+     [
+      -22.2,
+      12.8
+     ],
+     [
+      -19.2,
+      13.1
+     ],
+     [
+      -18.8,
+      13.1
+     ],
+     [
+      -18.8,
+      0.1
+     ],
+     [
+      -19.2,
+      0.1
+     ]
+    ],
+    "top": 23.8,
+    "material": "wood",
+    "roof": "trim",
+    "overhang": 0.0
+   },
+   {
+    "type": "mass",
+    "name": "left bay",
+    "from": "laser",
+    "area": [
+     [
+      -7.1,
+      13.0
+     ],
+     [
+      -4.1,
+      16.0
+     ],
+     [
+      2.9,
+      16.0
+     ],
+     [
+      5.9,
+      13.0
+     ],
+     [
+      5.9,
+      12.6
+     ],
+     [
+      -7.1,
+      12.6
+     ]
+    ],
+    "top": {
+     "planes": [
+      [
+       -0.018,
+       -0.134,
+       25.977
+      ]
+     ]
+    },
+    "material": "wood",
+    "roof": "roof",
+    "overhang": 0.4
+   },
+   {
+    "type": "mass",
+    "name": "left gable",
+    "from": "laser",
+    "area": [
+     -7.1,
+     5.9,
+     0.2,
+     16.0
+    ],
+    "base": 23.6,
+    "top": {
+     "planes": [
+      [
+       0.978,
+       -0.051,
+       39.077
+      ],
+      [
+       -0.987,
+       0.081,
+       35.758
+      ],
+      [
+       0.05,
+       1.008,
+       37.553
+      ]
+     ]
+    },
+    "material": "wood",
+    "roof": "roof",
+    "overhang": [
+     0.7,
+     0.7,
+     0.9,
+     0.0
+    ]
+   },
+   {
+    "type": "mass",
+    "name": "right gable",
+    "from": "laser",
+    "area": [
+     -4.7,
+     8.0,
+     -12.9,
+     0.0
+    ],
+    "base": 23.6,
+    "top": {
+     "planes": [
+      [
+       -0.835,
+       0.022,
+       39.283
+      ],
+      [
+       0.842,
+       -0.024,
+       35.915
+      ],
+      [
+       -0.045,
+       -1.0,
+       37.836
+      ]
+     ]
+    },
+    "material": "wood",
+    "roof": "roof",
+    "overhang": [
+     0.7,
+     0.7,
+     0.0,
+     0.9
+    ]
+   },
+   {
+    "type": "block",
+    "name": "front porch floor",
+    "from": "photo",
+    "area": [
+     -27.2,
+     -19.2,
+     -12.9,
+     3.5
+    ],
+    "z": [
+     3.2,
+     4.0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "column",
+    "name": "front porch columns",
+    "from": "photo",
+    "at": [
+     [
+      -26.8,
+      3.1
+     ],
+     [
+      -26.8,
+      -5.6
+     ],
+     [
+      -26.8,
+      -12.5
+     ]
+    ],
+    "d": 0.75,
+    "square": true,
+    "z": [
+     4.0,
+     13.5
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "front porch rail front",
+    "from": "photo",
+    "line": [
+     [
+      -26.8,
+      3.1,
+      4.0
+     ],
+     [
+      -26.8,
+      -5.6,
+      4.0
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "front porch rail left",
+    "from": "photo",
+    "line": [
+     [
+      -26.8,
+      3.1,
+      4.0
+     ],
+     [
+      -22.2,
+      3.1,
+      4.0
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "front porch rail right",
+    "from": "guess",
+    "line": [
+     [
+      -26.8,
+      -12.5,
+      4.0
+     ],
+     [
+      -19.2,
+      -12.5,
+      4.0
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "front deck rail front",
+    "from": "laser",
+    "line": [
+     [
+      -26.8,
+      3.2,
+      14.1
+     ],
+     [
+      -26.8,
+      -12.5,
+      14.1
+     ]
+    ],
+    "h": 3.1,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "front deck rail left",
+    "from": "laser",
+    "line": [
+     [
+      -26.8,
+      3.2,
+      14.1
+     ],
+     [
+      -22.2,
+      3.2,
+      14.1
+     ]
+    ],
+    "h": 3.1,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "front deck rail right",
+    "from": "guess",
+    "line": [
+     [
+      -26.8,
+      -12.5,
+      14.1
+     ],
+     [
+      -19.2,
+      -12.5,
+      14.1
+     ]
+    ],
+    "h": 3.1,
+    "material": "trim"
+   },
+   {
+    "type": "lattice",
+    "name": "front porch lattice front",
+    "from": "photo",
+    "line": [
+     [
+      -27.0,
+      3.3
+     ],
+     [
+      -27.0,
+      -5.8
+     ]
+    ],
+    "z": [
+     0.1,
+     3.25
+    ]
+   },
+   {
+    "type": "lattice",
+    "name": "front porch lattice left",
+    "from": "photo",
+    "line": [
+     [
+      -27.0,
+      3.3
+     ],
+     [
+      -22.2,
+      3.3
+     ]
+    ],
+    "z": [
+     0.1,
+     3.25
+    ]
+   },
+   {
+    "type": "steps",
+    "name": "front steps",
+    "from": "laser",
+    "wall": "front",
+    "at": -27.2,
+    "z": 4.0,
+    "to": 0.4,
+    "span": [
+     -10.5,
+     -5.6
+    ],
+    "count": 6,
+    "run": 1.0,
+    "rail": true,
+    "rail_material": "metal",
+    "material": "concrete"
+   },
+   {
+    "type": "window",
+    "name": "front bay right chamfer 1",
+    "from": "photo",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -20.7,
+     1.6,
+     -45
+    ],
+    "box": [
+     -1.1,
+     1.1,
+     6.2,
+     11.4
+    ]
+   },
+   {
+    "type": "window",
+    "name": "front bay right chamfer 2",
+    "from": "photo",
+    "wall": "front",
+    "at": 0,
+    "turn": [
+     -20.7,
+     1.6,
+     -45
+    ],
+    "box": [
+     -1.1,
+     1.1,
+     16.0,
+     20.6
+    ]
+   },
+   {
+    "type": "window",
+    "name": "left bay outer 1",
+    "from": "photo",
+    "wall": "left",
+    "at": 16.0,
+    "box": [
+     -2.1,
+     0.9,
+     6.4,
+     12.2
+    ]
+   },
+   {
+    "type": "window",
+    "name": "left bay outer 2",
+    "from": "photo",
+    "wall": "left",
+    "at": 16.0,
+    "box": [
+     -2.1,
+     0.9,
+     15.8,
+     21.0
+    ]
+   },
+   {
+    "type": "window",
+    "name": "left gable window 1",
+    "from": "photo",
+    "wall": "left",
+    "at": 16.0,
+    "box": [
+     -2.1,
+     0.9,
+     26.2,
+     31.0
+    ]
+   },
+   {
+    "type": "block",
+    "name": "back porch floor",
+    "from": "laser",
+    "area": [
+     22.8,
+     27.0,
+     -12.9,
+     1.7
+    ],
+    "z": [
+     3.5,
+     4.2
+    ],
+    "material": "deck"
+   },
+   {
+    "type": "block",
+    "name": "back porch deck 2",
+    "from": "laser",
+    "area": [
+     22.8,
+     27.0,
+     -12.9,
+     1.7
+    ],
+    "z": [
+     13.2,
+     14.0
+    ],
+    "material": "deck"
+   },
+   {
+    "type": "column",
+    "name": "back porch posts",
+    "from": "guess",
+    "at": [
+     [
+      26.7,
+      -12.6
+     ],
+     [
+      26.7,
+      -5.6
+     ],
+     [
+      26.7,
+      1.4
+     ]
+    ],
+    "d": 0.55,
+    "square": true,
+    "z": [
+     1.5,
+     13.2
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "back porch rail 1",
+    "from": "guess",
+    "line": [
+     [
+      26.7,
+      -12.6,
+      4.2
+     ],
+     [
+      26.7,
+      -4.0,
+      4.2
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "back porch rail 1 right",
+    "from": "guess",
+    "line": [
+     [
+      22.8,
+      -12.6,
+      4.2
+     ],
+     [
+      26.7,
+      -12.6,
+      4.2
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "back porch rail 2 back",
+    "from": "guess",
+    "line": [
+     [
+      26.7,
+      -12.6,
+      14.0
+     ],
+     [
+      26.7,
+      1.4,
+      14.0
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "back porch rail 2 right",
+    "from": "guess",
+    "line": [
+     [
+      22.8,
+      -12.6,
+      14.0
+     ],
+     [
+      26.7,
+      -12.6,
+      14.0
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "rail",
+    "name": "back porch rail 2 left",
+    "from": "guess",
+    "line": [
+     [
+      22.8,
+      1.4,
+      14.0
+     ],
+     [
+      26.7,
+      1.4,
+      14.0
+     ]
+    ],
+    "h": 3.0,
+    "material": "trim"
+   },
+   {
+    "type": "steps",
+    "name": "back steps",
+    "from": "laser",
+    "wall": "back",
+    "at": 27.0,
+    "z": 4.2,
+    "span": [
+     -4.0,
+     0.8
+    ],
+    "count": 4,
+    "run": 1.0,
+    "rail": true,
+    "material": "deck"
+   },
+   {
+    "type": "mass",
+    "name": "back storage",
+    "from": "laser",
+    "area": [
+     22.8,
+     27.0,
+     2.0,
+     7.0
+    ],
+    "top": {
+     "planes": [
+      [
+       -0.101,
+       -0.376,
+       13.654
+      ]
+     ]
+    },
+    "material": "wood",
+    "roof": "roof",
+    "overhang": [
+     0.0,
+     0.4,
+     0.4,
+     0.2
+    ]
+   },
+   {
+    "type": "door",
+    "name": "back door 1",
+    "from": "guess",
+    "wall": "back",
+    "at": 22.8,
+    "box": [
+     -11.2,
+     -8.2,
+     4.2,
+     11.0
+    ]
+   },
+   {
+    "type": "door",
+    "name": "back door 2",
+    "from": "guess",
+    "wall": "back",
+    "at": 22.8,
+    "box": [
+     -11.2,
+     -8.2,
+     14.0,
+     20.8
+    ]
+   },
+   {
+    "type": "fill",
+    "name": "back windows 1",
+    "from": "guess",
+    "wall": "back",
+    "at": 22.8,
+    "centers": [
+     -4.5,
+     9.5
+    ],
+    "width": 3.2,
+    "z": [
+     6.2,
+     11.6
+    ]
+   },
+   {
+    "type": "fill",
+    "name": "back windows 2",
+    "from": "guess",
+    "wall": "back",
+    "at": 22.8,
+    "centers": [
+     -4.5,
+     3.0,
+     9.5
+    ],
+    "width": 3.2,
+    "z": [
+     16.0,
+     21.2
+    ]
+   },
+   {
+    "type": "fill",
+    "name": "back gable windows",
+    "from": "guess",
+    "wall": "back",
+    "at": 22.8,
+    "centers": [
+     -2.2,
+     2.2
+    ],
+    "width": 3.0,
+    "z": [
+     26.2,
+     30.6
+    ]
+   },
+   {
+    "type": "fill",
+    "name": "right gable windows",
+    "from": "guess",
+    "wall": "right",
+    "at": -12.9,
+    "centers": [
+     1.6
+    ],
+    "width": 3.2,
+    "z": [
+     26.2,
+     31.0
+    ]
+   },
+   {
+    "type": "window",
+    "name": "left bay front slant 1",
+    "from": "photo",
+    "snap": false,
+    "wall": "front",
+    "at": 0,
+    "box": [
+     -2.15,
+     0.94,
+     5.71,
+     11.69
+    ],
+    "seen": [
+     "photo-0",
+     415,
+     695,
+     455,
+     800
+    ],
+    "turn": [
+     -5.6,
+     14.5,
+     -45.0
+    ]
+   },
+   {
+    "type": "window",
+    "name": "left bay front slant 2",
+    "from": "photo",
+    "snap": false,
+    "wall": "front",
+    "at": 0,
+    "box": [
+     -1.84,
+     1.2,
+     15.97,
+     20.74
+    ],
+    "seen": [
+     "photo-0",
+     425,
+     545,
+     465,
+     622
+    ],
+    "turn": [
+     -5.6,
+     14.5,
+     -45.0
+    ]
+   }
+  ],
+  "colors": {
+   "wood": "#5f403a",
+   "trim": "#e6e6e4",
+   "frame": "#e6e6e4",
+   "door": "#323234",
+   "roof": "#3d3a36",
+   "concrete": "#9a958e",
+   "metal": "#232528",
+   "deck": "#7a756f",
+   "lattice on front porch lattice*": "#e4e4e2"
+  },
+  "openings": [
+   {
+    "on": "front front bay",
+    "px": [
+     [
+      565,
+      685,
+      612,
+      800
+     ],
+     [
+      665,
+      688,
+      722,
+      802
+     ],
+     [
+      570,
+      492,
+      617,
+      605
+     ],
+     [
+      670,
+      495,
+      727,
+      608
+     ]
+    ],
+    "door": []
+   },
+   {
+    "on": "front A",
+    "px": [
+     [
+      820,
+      700,
+      868,
+      795
+     ]
+    ],
+    "door": [
+     [
+      905,
+      705,
+      952,
+      840
+     ],
+     [
+      845,
+      530,
+      895,
+      660
+     ]
+    ],
+    "snap": false
+   },
+   {
+    "on": "front A",
+    "px": [
+     [
+      805,
+      535,
+      843,
+      615
+     ],
+     [
+      897,
+      538,
+      935,
+      615
+     ]
+    ],
+    "snap": false,
+    "door": []
+   },
+   {
+    "on": "front front gable",
+    "px": [
+     [
+      765,
+      355,
+      820,
+      430
+     ],
+     [
+      825,
+      365,
+      875,
+      435
+     ]
+    ],
+    "snap": false,
+    "door": []
+   }
+  ],
+  "porches": {
+   "front balcony": {
+    "area": [
+     -27.2,
+     -18.8,
+     -12.9,
+     3.5
+    ],
+    "raised": true,
+    "roof": false,
+    "rail": false,
+    "levels": [
+     14.1
+    ]
+   }
+  },
+  "paint": [
+   {
+    "on": "A",
+    "z": [
+     -5,
+     3.6
+    ],
+    "color": "#8f5144"
+   },
+   {
+    "on": "front bay",
+    "z": [
+     -5,
+     3.6
+    ],
+    "color": "#8f5144"
+   },
+   {
+    "on": "left bay",
+    "z": [
+     -5,
+     3.6
+    ],
+    "color": "#8f5144"
+   }
+  ],
+  "blank": [
+   "left A",
+   "back A",
+   "left front bay",
+   "front left bay",
+   "left left bay",
+   "front front gable",
+   "left left gable"
+  ],
+  "stoop": false,
+  "fill": true
+ },
+ "build": {
+  "boxes": {
+   "front front bay window 1": [
+    10.1,
+    12.75,
+    6.26,
+    11.89
+   ],
+   "front front bay window 2": [
+    4.22,
+    7.63,
+    6.44,
+    11.68
+   ],
+   "front front bay window 3": [
+    10.53,
+    12.8,
+    14.87,
+    21.67
+   ],
+   "front front bay window 4": [
+    3.53,
+    7.83,
+    16.61,
+    21.69
+   ],
+   "front A window 1": [
+    -7.13,
+    -3.67,
+    6.45,
+    11.67
+   ],
+   "front A door 1": [
+    -12.6,
+    -8.97,
+    3.98,
+    11.87
+   ],
+   "front A door 2": [
+    -9.12,
+    -5.31,
+    14.52,
+    21.98
+   ],
+   "front A window 2": [
+    -5.22,
+    -2.44,
+    16.8,
+    21.19
+   ],
+   "front A window 3": [
+    -12.31,
+    -9.28,
+    17.68,
+    22.15
+   ],
+   "front front gable window 1": [
+    -1.32,
+    2.43,
+    26.47,
+    29.99
+   ],
+   "front front gable window 2": [
+    -5.22,
+    -1.6,
+    27.05,
+    30.47
+   ]
+  },
+  "footprint": [
+   [
+    [
+     -23.7,
+     12.9
+    ],
+    [
+     23.7,
+     12.9
+    ],
+    [
+     23.7,
+     -12.9
+    ],
+    [
+     -23.7,
+     -12.9
+    ],
+    [
+     -23.7,
+     12.9
+    ]
+   ]
+  ],
+  "neighbors": [
+   [
+    [
+     31.4,
+     26.1
+    ],
+    [
+     51.1,
+     26.1
+    ],
+    [
+     51.2,
+     5.6
+    ],
+    [
+     31.5,
+     5.6
+    ],
+    [
+     31.4,
+     26.1
+    ]
+   ],
+   [
+    [
+     -24.3,
+     58.5
+    ],
+    [
+     23.1,
+     58.5
+    ],
+    [
+     23.1,
+     32.6
+    ],
+    [
+     -24.3,
+     32.6
+    ],
+    [
+     -24.3,
+     58.5
+    ]
+   ],
+   [
+    [
+     53.9,
+     -9.0
+    ],
+    [
+     82.3,
+     -10.0
+    ],
+    [
+     80.7,
+     -55.3
+    ],
+    [
+     52.3,
+     -54.2
+    ],
+    [
+     53.9,
+     -9.0
+    ]
+   ],
+   [
+    [
+     31.3,
+     -21.4
+    ],
+    [
+     46.4,
+     -21.2
+    ],
+    [
+     46.7,
+     -41.9
+    ],
+    [
+     31.6,
+     -42.1
+    ],
+    [
+     31.3,
+     -21.4
+    ]
+   ],
+   [
+    [
+     -23.7,
+     -25.2
+    ],
+    [
+     23.8,
+     -25.2
+    ],
+    [
+     23.8,
+     -51.0
+    ],
+    [
+     -23.7,
+     -51.0
+    ],
+    [
+     -23.7,
+     -25.2
+    ]
+   ]
+  ],
+  "ground": {
+   "x": [
+    -39.2,
+    37.0,
+    26
+   ],
+   "y": [
+    -19.9,
+    23.0,
+    15
+   ],
+   "hundredths": [
+    "-123 -127 -133 -139 -140 -143 -142 -140 -137 -139 -146 -149 -154 -158 -164",
+    "-44 -60 -66 -78 -84 -82 -77 -85 -87 -90 -98 -104 -120 -135 -139",
+    "-23 -33 -46 -36 -39 -23 -18 -41 -45 -48 -59 -73 -85 -105 -107",
+    "-6 -17 -35 -27 -11 3 7 5 3 2 -12 -37 -59 -77 -81",
+    "4 0 -14 -11 7 17 21 20 18 19 13 -9 -29 -50 -57",
+    "18 19 11 15 24 29 28 26 24 22 18 13 -7 -26 -34",
+    "37 42 33 34 38 36 34 32 30 28 26 24 8 -11 -13",
+    "59 56 53 48 46 43 41 39 37 34 32 30 15 3 -2",
+    "69 67 67 62 58 55 52 49 45 42 39 34 18 10 11",
+    "73 71 79 76 72 68 62 57 51 46 40 34 19 20 22",
+    "79 76 84 79 73 68 62 58 55 51 47 42 25 28 32",
+    "82 84 85 81 77 74 70 67 63 60 57 52 39 39 41",
+    "92 94 91 87 84 80 77 74 71 68 65 62 55 50 46",
+    "103 106 98 94 91 88 86 83 80 78 75 72 63 61 58",
+    "112 116 107 103 100 98 95 93 90 88 85 82 76 68 63",
+    "121 128 118 114 111 108 105 103 100 98 95 92 80 70 69",
+    "133 138 129 125 122 119 115 113 112 110 108 104 88 82 80",
+    "142 143 134 131 129 127 124 122 120 118 117 111 92 89 92",
+    "153 146 138 137 136 133 131 129 127 126 131 120 105 101 100",
+    "165 159 152 145 142 140 138 135 135 140 138 124 110 107 105",
+    "178 173 174 172 154 148 144 143 147 156 136 119 104 107 108",
+    "201 192 190 196 188 167 152 150 162 165 123 104 104 109 110",
+    "223 211 199 206 207 188 158 147 153 133 113 106 109 115 117",
+    "231 225 211 202 197 180 149 139 133 121 112 102 106 111 120",
+    "236 232 217 206 201 192 178 164 154 141 131 122 117 119 123",
+    "246 250 239 218 209 203 196 188 177 162 152 144 137 132 132"
+   ]
+  }
+ },
+ "built": {
+  "box": [
+   -32.37,
+   -13.9,
+   -3.14,
+   30.17,
+   16.9,
+   37.85
+  ],
+  "sqft": {
+   "concrete": 171.0,
+   "deck": 764.5,
+   "door": 218.5,
+   "frame": 396.7,
+   "glass": 919.3,
+   "lattice on front porch lattice*": 100.1,
+   "metal": 54.7,
+   "roof": 5286.5,
+   "trim": 1503.5,
+   "wood": 10034.4,
+   "wood on A 1": 3100.4,
+   "wood on front bay 2": 285.8,
+   "wood on left bay 3": 267.7
+  }
+ }
+}
