@@ -112,7 +112,7 @@
   "built": "2027-01-01",
   "reading": {
    "by": "model",
-   "model": "gemini-4-neon-medium",
+   "model": "gemini-3.1-pro-preview",
    "thinking": "unknown",
    "date": "2027-01-01"
   },
@@ -148,7 +148,7 @@
   "parts_by_source": {
    "laser": 12,
    "record": 3,
-   "photo": 83,
+   "photo": 89,
    "guess": 61
   }
  },
@@ -159,32 +159,32 @@
  "cameras": {
   "photo-0": {
    "cam": [
-    1.3301677228651962,
-    -0.8380744626671167,
-    0.8674365430825874,
-    -73.10471970826738,
-    -33.60049963627566,
-    6.855302361878868,
-    1885.9934767936625,
-    -0.03152384867968299
+    1.332629442221497,
+    -0.8383337512966478,
+    0.8686345269335087,
+    -73.09752875864868,
+    -33.53617604455271,
+    6.980150092379453,
+    1888.1512526099627,
+    -0.03920804685814432
    ],
    "size": [
     1600,
     1200
    ],
-   "median_px": 18.626203846084543,
+   "median_px": 19.258944594774544,
    "renamed": {},
-   "eye_ft": 6.2,
+   "eye_ft": 6.4,
    "align": {
     "refined": true,
-    "outline_before": 0.587,
-    "outline_after": 0.77,
-    "wire_before": 0.542,
-    "wire_after": 0.679,
-    "matched_edges": 515,
-    "edge_median_px": 2.64,
+    "outline_before": 0.586,
+    "outline_after": 0.794,
+    "wire_before": 0.532,
+    "wire_after": 0.701,
+    "matched_edges": 517,
+    "edge_median_px": 2.46,
     "mark_median_before": 7.2,
-    "mark_median_after": 18.63
+    "mark_median_after": 19.26
    }
   }
  },
@@ -500,10 +500,10 @@
     "name": "front B pent roof",
     "from": "photo",
     "area": [
-     -30.1,
+     -30.0,
      -29.0,
-     -14.3,
-     4.3
+     -14.2,
+     4.2
     ],
     "top": {
      "planes": [
@@ -511,6 +511,16 @@
        0.95,
        0.0,
        50.2
+      ],
+      [
+       -0.003,
+       0.757,
+       32.38
+      ],
+      [
+       -0.001,
+       -0.766,
+       24.92
       ]
      ]
     },
@@ -684,13 +694,13 @@
     "name": "right oriel",
     "from": "photo",
     "area": [
-     -21.9,
-     -17.5,
-     -14.2,
+     -22.0,
+     -18.5,
+     -13.8,
      -12.9
     ],
-    "base": 14.0,
-    "top": 21.5,
+    "base": 14.4,
+    "top": 21.3,
     "material": "wood",
     "roof": "roof",
     "overhang": 0.0
@@ -700,18 +710,50 @@
     "name": "right oriel window",
     "from": "photo",
     "wall": "right",
-    "at": -14.2,
+    "at": -13.8,
     "px": [
      "photo-0",
-     982,
-     285,
-     1020,
-     452
+     975,
+     276,
+     1013,
+     450
     ],
     "grid": [
      3,
      2
     ],
+    "snap": false
+   },
+   {
+    "type": "window",
+    "name": "right A basement opening",
+    "from": "photo",
+    "wall": "right",
+    "at": -12.9,
+    "px": [
+     "photo-0",
+     1038,
+     782,
+     1072,
+     932
+    ],
+    "style": "casement",
+    "snap": false
+   },
+   {
+    "type": "window",
+    "name": "right A basement window",
+    "from": "photo",
+    "wall": "right",
+    "at": -12.9,
+    "px": [
+     "photo-0",
+     1148,
+     824,
+     1176,
+     876
+    ],
+    "style": "casement",
     "snap": false
    },
    {
@@ -1241,7 +1283,8 @@
    "metal": "#242628",
    "metal on *fence*": "#a8aeb4",
    "metal on *gate*": "#a8aeb4",
-   "concrete": "#84888e"
+   "concrete": "#bcc0c4",
+   "concrete on front porch foundation": "#c8ccd0"
   },
   "openings": [
    {
@@ -1296,6 +1339,7 @@
      ]
     ],
     "panes": 2,
+    "style": "casement",
     "door": []
    },
    {
@@ -1338,6 +1382,10 @@
      ]
     ],
     "panes": 2,
+    "grid": [
+     3,
+     2
+    ],
     "snap_limit_px": 8,
     "door": []
    },
@@ -1386,7 +1434,16 @@
      -5,
      4.1
     ],
-    "color": "#82868c"
+    "color": "#a8acb2"
+   },
+   {
+    "on": "A",
+    "wall": "front",
+    "z": [
+     -5,
+     4.1
+    ],
+    "color": "#cfd2d6"
    }
   ],
   "blank": [
@@ -1407,118 +1464,130 @@
  "build": {
   "boxes": {
    "right oriel window": [
-    -22.08,
-    -19.19,
-    14.81,
-    19.38
+    -21.75,
+    -18.85,
+    14.96,
+    19.77
+   ],
+   "right A basement opening": [
+    -14.72,
+    -11.62,
+    -0.5,
+    4.68
+   ],
+   "right A basement window": [
+    -2.26,
+    1.51,
+    0.29,
+    2.58
    ],
    "front A door 1": [
-    -6.92,
-    -3.82,
-    4.32,
+    -6.91,
+    -3.79,
+    4.34,
     10.84
    ],
    "front A door 2": [
-    -11.37,
-    -9.18,
-    4.49,
-    10.75
+    -11.34,
+    -9.15,
+    4.52,
+    10.77
    ],
    "front bay window": [
-    -2.42,
-    2.74,
-    6.12,
-    10.62
+    -2.41,
+    2.75,
+    6.14,
+    10.61
    ],
    "front B window 1": [
-    -0.06,
-    2.08,
-    14.89,
-    20.04
+    -0.03,
+    2.11,
+    14.88,
+    20.02
    ],
    "front B window 2": [
-    -3.06,
-    -0.71,
-    14.9,
-    19.78
+    -3.03,
+    -0.68,
+    14.81,
+    19.76
    ],
    "front B window 3": [
-    -5.75,
-    -3.45,
+    -5.72,
+    -3.41,
     14.9,
     19.79
    ],
    "front B window 4": [
-    -8.55,
-    -6.13,
-    14.85,
+    -8.51,
+    -6.08,
+    14.86,
     20.06
    ],
    "front B window 5": [
-    -11.4,
-    -8.94,
-    14.92,
+    -11.36,
+    -8.89,
+    14.94,
     20.14
    ],
    "front B window 6": [
-    -6.23,
-    -3.43,
-    23.35,
-    25.7
+    -6.18,
+    -3.37,
+    23.26,
+    25.69
    ],
    "right B window 1": [
-    -26.98,
-    -25.05,
-    15.15,
-    19.88
+    -27.1,
+    -25.17,
+    15.16,
+    19.86
    ],
    "right B window 2": [
-    -23.95,
-    -21.86,
+    -24.2,
+    -22.0,
     15.18,
-    20.01
+    19.98
    ],
    "right A window 1": [
-    -2.65,
-    4.45,
-    15.49,
-    20.55
+    -2.85,
+    4.27,
+    15.47,
+    20.52
    ],
    "right A window 2": [
-    -4.79,
-    2.73,
-    5.49,
+    -4.92,
+    2.63,
+    5.5,
     11.05
    ],
    "right A window 3": [
-    7.13,
-    10.23,
-    16.84,
-    20.43
+    6.92,
+    10.02,
+    16.81,
+    20.33
    ],
    "right A window 4": [
     18.9,
     22.0,
-    16.13,
-    20.62
+    16.09,
+    20.27
    ],
    "right A window 5": [
-    5.95,
-    9.05,
-    7.32,
-    11.25
+    5.82,
+    8.92,
+    7.33,
+    10.92
    ],
    "right A window 6": [
-    12.39,
-    15.49,
+    12.27,
+    15.37,
     5.45,
-    11.31
+    11.3
    ],
    "right A window 7": [
-    18.79,
-    21.89,
-    5.45,
-    11.03
+    18.67,
+    21.77,
+    5.36,
+    11.02
    ]
   },
   "footprint": [
@@ -1935,18 +2004,19 @@
    31.99
   ],
   "sqft": {
-   "concrete": 1185.2,
+   "concrete": 546.0,
+   "concrete on front porch foundation": 639.2,
    "deck": 828.7,
-   "door": 172.7,
-   "frame": 383.9,
-   "glass": 779.2,
+   "door": 172.8,
+   "frame": 411.3,
+   "glass": 813.2,
    "metal": 52.9,
    "metal on *fence*": 284.8,
    "metal on *gate*": 25.2,
-   "roof": 4471.5,
-   "trim": 926.1,
-   "wood": 7882.0,
-   "wood on A 1": 3310.7
+   "roof": 4458.9,
+   "trim": 953.9,
+   "wood": 7853.3,
+   "wood on A 1": 3317.0
   }
  }
 }

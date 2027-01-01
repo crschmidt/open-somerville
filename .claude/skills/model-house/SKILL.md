@@ -56,7 +56,7 @@ Change parts in the reading, never in `spec.json`.
 
 **Marks fix the camera, and everything depends on it.** Give both sides of the front, one far back and one at the ground. The kit's `solve.py` automatically runs during `apply` to fit barrel distortion (`k1`), use the street-corridor ground prior, refine the camera onto visible 3D roof/wall edges, and snap opening boxes onto photo gradients (with occlusion guards). Rough ±10–15 px clicks from `read.png` suffice for clear front-facing corners and boxes; still run one `zoom` on steeply foreshortened or heavily occluded side walls so you do not miscount panes or miss obscured openings. Set `"align": false` if automatic edge refinement worsens good marks, `"eye_ft": [lo, hi]` for non-street photos, `"snap": false` or `"snap_limit_px"` on openings that should hold their marked box, and `"more"` for additional photos (see `READING.md` and `SPEC.md`).
 
-- At the ground, use the foot of the front steps. Take its place from the laser, or count: risers are about 0.6 ft and treads about 0.95 ft.
+- At the ground, use the foot of the front steps or a visible wall corner (`PY models/corners.py <row>` prints copy-ready ground marks; `--windows` prints shared window marks for a second photo and `--neighbors` prints neighbor roof corners). Take the step foot from the laser, or count: risers are about 0.6 ft and treads about 0.95 ft.
 - A corner's height is the roof plane's value there, `a x + b y + c`. Work it out.
 - A gable's eave has two ends, at the wall and at the front. Mark the one the plan names.
 - If a ridge or eave tip is out of the picture or behind leaves, extend its two straight edges until they cross and mark that point. A negative pixel is fine. Leave out any other corner you cannot see.
@@ -90,6 +90,17 @@ Read the SUMMARY and look at `DIR/review.png`. Passing the gate is not the goal.
 7. **The surface list.** Look at each `<<`. `hardly measured` on a part you called laser means it is a guess.
 
 Fix everything you found in one go, then apply again. Open one of the full pictures (`compare`, `drape`, `views`, `openings`, `windows`, `paint`) only where the small one leaves a doubt. If something will not come right, read [FAULTS.md](FAULTS.md). Two to four rounds are normal. Stop when what is left is smaller than a window frame, or the photo cannot settle it.
+
+### Before you call it done
+
+A fresh reviewer checks these six slips first — fix them yourself before saving:
+
+1. **Parts typed in feet** (chimneys, posts, columns, hoods, rails, cornices, gutters, bays): the gate does not check them. Zoom on each with `PY KIT/photo.py DIR zoom "NAME*"` and fix any 0.5–1 ft offset or double thickness.
+2. **Windows and doors**: act on every `LOOK: the kit changed ...` line; check `windows.png` for real pane grids (`1/1`, `2/2`, `6/1`, `6/6`) and matching paired/stacked window sizes.
+3. **Right wall**: next to a corner, bay, or recess, check in `views.png` that openings sit on the wall the photo shows, with nothing drawn twice or hanging off an edge.
+4. **What the laser saw**: act on every `LOOK: the laser has ...` line (often a chimney, hatch, or vent labeled vegetation), and run `PY KIT/laser.py DIR box` along the front steps/wall if lower floors look high or low.
+5. **Broken geometry**: inspect all four elevations in `views.png` for roof pokethroughs, upright triangular fins between roofs, eaves cutting off windows, or floating posts/rails/trim.
+6. **Photo inventory**: compare the model against everything `photo-0.png` shows — white roof-edge `coping`, corner boards, frieze/belly bands, porch fascia and lattice colors, brick/stone foundation, basement windows, and fences. Model it or note it in `unresolved`.
 
 ## 5. Yard walls and fences
 
@@ -143,6 +154,8 @@ Apply, read OUT OF SIGHT at the end of the output, and open the full `views.png`
 Check both against the model. Claim nothing it does not have.
 
 ## 8. Save and report
+
+Before reporting, delete any temporary scratch files you created (`zoom-*.png`, temp scripts) by name, leaving all kit outputs (`compare.png`, `views.png`, `windows.png`, `openings.png`, `drape.png`, `review.png`) intact for the reviewer.
 
 ```sh
 PY models/model.py save <row> && PY models/model.py check

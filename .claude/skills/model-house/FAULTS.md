@@ -32,6 +32,7 @@
 - In a row, the neighbors' chimneys, stoops and siding seams make good far marks, and their spacing finds the shared walls.
 - Marks on one side only can fit to 5 px and leave the far end of a porch 65 px off. Add evenly spaced porch posts as `edges`, or a mark at the far end.
 - Low laser returns on steps and railings make good marks. Use one even if the gate already passes: a camera can be 0.8 ft off near the ground.
+- Marks near the eaves can fit while lower floors sit a foot too low. Run `KIT/laser.py DIR box` over a 2 ft strip along the front wall to check `levels z` for window sills, and add a ground-level mark (`PY models/corners.py <row>`) or sill mark if lower floors drift.
 - "misses over 2 ft" in the scores can mean a dormer or porch you have not drawn.
 - A photo may carry a date stamp. Record that date. The sketch can be blank.
 - Check the depth of a wall behind a porch against its far corner in the photo before trusting the sketch.
@@ -43,7 +44,7 @@
 - A door on an upper floor needs a `porches` floor under it, at its sill, or the gate objects. For the floor alone, use `{"raised": true, "roof": false, "rail": false, "levels": [z]}`. `set` and `drop` do not reach parts that `porches` makes: change its entry.
 - `trim`: `"sill"` draws a tan stone sill. If `"casing"` leaves the glass too small, mark `px` around the outside of the trim, not the opening.
 - A single shutter is made by hand, from a thin `block`.
-- On a steep wall, give `px` as the window's true top-left and bottom-right corners, not a box around it. Mark the glass, not a white casing.
+- On a steep wall, give `px` as the window's true top-left and bottom-right corners, not a box around it. Mark the glass, not a white casing. Note that `solve.py` clamps steep-angle openings in `openings` to 2.4–3.1 ft wide even with `"snap": false`; for a wider or narrower steep-wall window, place it under `parts` with its own `"wall"`, `"at"`, `"px": ["photo-0", ...]`, and `"snap": false`.
 - Windows that share one casing are one entry, with `panes` and `post`.
 - `"shutters": true` on a paired window makes them too wide. Use thin blocks.
 - A window behind a `block` counts as buried. Build its surround from separate strips.
@@ -77,6 +78,7 @@
 - Eaves can differ by a foot between front and sides. A white band under a roof edge can be a flat frieze.
 - Wall returns high up can lie 0.6 ft inside the real wall. Use the lower ones.
 - On a dark flat roof most returns can be labeled vegetation, so it looks unmeasured. Look at `KIT/laser.py DIR draw` before giving up.
+- If `model.py check` says a saved model `doesn't rebuild the same`, check guessed `steps`: give them an explicit `"to"` ground height in feet so tiny rounding cannot add or drop a riser.
 
 ## When to stop
 
