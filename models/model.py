@@ -421,13 +421,13 @@ def save(row, who):
         print("Before sharing:", p)
     print(f"{f.relative_to(kit.ROOT)} {f.stat().st_size // 1024} KB. No photo inside.")
     subprocess.run([sys.executable, str(HERE / "rebuild.py"), row], check=True)  # proves the record is enough
-    check()
+    check(row)
 
 
-def check():
-    """The promises the Walk relies on. Uses only the standard library and the saved records."""
+def check(only=None):
+    """The promises the Walk relies on, for every saved record or one row. Uses only the standard library and the records."""
     foot = {r["source_row"]: r for r in kit.read("footprints.csv")}
-    specs = sorted((HERE / "specs").glob("*.json"), key=lambda f: int(f.stem))
+    specs = sorted((HERE / "specs").glob(f"{only or '*'}.json"), key=lambda f: int(f.stem))
     for f in specs:
         r = json.loads(f.read_text())
         b = foot.get(f.stem)

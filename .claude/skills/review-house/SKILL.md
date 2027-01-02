@@ -29,9 +29,9 @@ Read these files in parallel:
 
 - **High resolution**: `DIR/compare.png` (red model edges over photo), `DIR/views.png` (all 4 3D elevations, front and back), `DIR/windows.png` (side-by-side crops of every measured window and door).
 - **Medium resolution**: `DIR/openings.png` (green measured vs. red guessed boxes on photo), `DIR/drape.png` (photo projected onto the 3D mesh).
-- **Text**: `DIR/reading.json` and `models/specs/<row>.json` (if saved) to check `score`, `gate`, `notes`, `unresolved`, and `colors`.
+- **Text**: `python3 models/brief.py <row>` prints the gate, fit, colors, notes, `unresolved`, opening sizes, and one line per part. If you cannot run commands, read the same text in `DIR/brief.txt`, which whoever started you should have written. Do not open `reading.json` or `models/specs/<row>.json`: they say the same at four times the length. The slips it lists at the end are questions for the photo, not findings.
 
-Never rely on `review.png` alone: its thumbnails hide window grids, trim details, color mismatches, and subtle geometry faults.
+Skip `review.png`: its thumbnails hide window grids, trim details, color mismatches, and subtle geometry faults.
 
 ## 3. Eight-point visual audit
 
@@ -59,13 +59,13 @@ Compare your photo-first inventory against the full-resolution renders:
 7. **Yard Walls, Fences & Ground (`photo-0.png`, `compare.png`, `views.png`)**
    - Is any clearly visible front fence, gate, retaining wall, or pier on this lot missing, wrong style/material (`picket`, `iron`, `chain`, `board`, `wall`), or floating/buried?
    - Do front and back steps meet the ground cleanly?
-8. **Back, Unseen Sides & Honesty (`views.png`, `sketch-0.png`, `reading.json` / `spec.json`)**
+8. **Back, Unseen Sides & Honesty (`views.png`, `sketch-0.png`, `brief.py`)**
    - Does the back match the sketch (`FOP`, `FEP`, `UEP`, `WDK`, `UST`) and look believable for the unit count (back egress doors, stairs to yard, guarded decks/porches, ordinary window rhythm)?
    - Check `unresolved` and `notes`: did the modeler excuse omitting something that is actually visible and modelable, or claim a feature that is not in the model?
 
-## 4. Recheck mode (`shape_changed: false`)
+## 4. Recheck mode
 
-When asked to **recheck** after a fix pass that set `shape_changed: false` (trim, fascia, color, railing, step, or window-grid fixes only):
+When asked to **recheck** after a fix pass (if the camera or main massing changed, do the full audit above instead):
 - Re-open only the updated `compare.png`, `views.png`, and `windows.png` (as relevant to the fixed items).
 - Verify each fixed item (and check that no regressions appeared right next to it), then issue `APPROVE` or `REVISE`.
 

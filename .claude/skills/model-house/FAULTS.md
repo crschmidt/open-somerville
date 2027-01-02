@@ -42,7 +42,7 @@
 - On an angled wall, give the opening `"on"` and `px` as in step 3, and it is placed for you. If it is reported past the end of the wall, or almost edge-on, look before you trust it. To place one by hand, use `"wall": "front", "at": 0`, `"turn": [x, y, degrees]` and a `box` about that point. Degrees is `atan2(ny, nx)` of the wall's outward direction, less 180.
 - Do not turn any other measured opening into a `box` just to pass the gate.
 - A door on an upper floor needs a `porches` floor under it, at its sill, or the gate objects. For the floor alone, use `{"raised": true, "roof": false, "rail": false, "levels": [z]}`. `set` and `drop` do not reach parts that `porches` makes: change its entry.
-- `trim`: `"sill"` draws a tan stone sill. If `"casing"` leaves the glass too small, mark `px` around the outside of the trim, not the opening.
+- **Glass too narrow, frames too heavy** (the remark reviewers make most often): the default `"casing"` takes 0.36 ft off each side of the box, inside it. On a wall the camera faces, mark `px` around the outside of the white trim. If the photo shows only a thin frame, mark the opening and set `"trim": "none"`. Then compare the glass with the photo in `windows.png`. `"trim": "sill"` draws a tan stone sill.
 - A single shutter is made by hand, from a thin `block`.
 - On a steep wall, give `px` as the window's true top-left and bottom-right corners, not a box around it. Mark the glass, not a white casing. Note that `solve.py` clamps steep-angle openings in `openings` to 2.4–3.1 ft wide even with `"snap": false`; for a wider or narrower steep-wall window, place it under `parts` with its own `"wall"`, `"at"`, `"px": ["photo-0", ...]`, and `"snap": false`.
 - Windows that share one casing are one entry, with `panes` and `post`.
@@ -62,6 +62,7 @@
 - An added `mass` gets an overhang unless you set it to 0. Give a roof that runs into another none on that side. A list of overhangs is ignored where `area` is a polygon.
 - Mansard: one `mass` with four steep planes, a `cap` and a `base`, with separate masses for the lower eave and the top roof. A dormer's face stands at the mansard's foot or beyond.
 - Steep gambrel sides need `thick` near 0.06. A flared tower roof is two masses.
+- Under an angled corner tower, cut the main block's corner back far enough to hide its eave too. Otherwise its wall or eave pokes through the tower's face.
 - A wall gable flush with the front: set the main roof's front `overhang` to 0, add the eaves as `coping`, give the gable a `base` and stand it 0.15 ft proud.
 - `"cap": null` on a drafted chimney crashes the build. Use a thin cap.
 - White boards along roof edges are not automatic. Add them as `coping` where the photo shows them.

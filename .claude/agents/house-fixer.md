@@ -23,7 +23,7 @@ Steps:
 2. **Verify each finding against the photo or laser before acting.** Reviewers are sometimes wrong. Note which findings you confirmed and refuse any false finding with evidence.
 3. Fix the root cause in `sources/models/work/<row>/reading.json` (never edit `spec.json` directly). If the camera is wrong, fix that first.
 4. Rebuild with `sources/models/venv/bin/python models/model.py apply <row> --model <your exact model ID> --thinking unknown`. Act on every `LOOK` line, inspect the updated `compare.png`, `views.png`, and `windows.png`, and check that you did not break anything listed under `VERIFIED GOOD`. Aim for 1–2 builds (stop after 3).
-5. Save with `sources/models/venv/bin/python models/model.py save <row> && sources/models/venv/bin/python models/model.py check`.
+5. Save with `sources/models/venv/bin/python models/model.py save <row>`, which also checks the record.
 6. Delete any temporary scratch files you created (`zoom-*.png`, temp scripts) by name, leaving all kit renders intact for the reviewer's recheck.
 
 Report (under 200 words):

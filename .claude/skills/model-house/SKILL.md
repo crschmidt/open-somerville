@@ -13,7 +13,7 @@ You turn a photo, a floor sketch and laser points into `models/specs/<row>.json`
 
 **Coordinates.** Feet. `x` runs from the street to the back, `y` is + on the left seen from the street, `z` is up from typical ground.
 
-**Work in few, full turns.** Each turn rereads everything so far. Put several commands in one call and ask about several areas at once. Do not read the scripts' source or write modeling code (a short script that writes a long `reading.json` is fine): the two files in step 1 and this page are the whole format. A tool run without arguments prints its usage.
+**Work in few, full turns.** Each turn rereads everything so far, and that is most of what a house costs. Open all the pictures you need in one turn. Make all your edits to `reading.json` and run `apply` in one command. Put several commands in one call and ask about several areas at once. Do not read the scripts' source or write modeling code (a short script that writes a long `reading.json` is fine): the two files in step 1 and this page are the whole format. A tool run without arguments prints its usage.
 
 ## 1. Start
 
@@ -93,7 +93,7 @@ Fix everything you found in one go, then apply again. Open one of the full pictu
 
 ### Before you call it done
 
-A fresh reviewer checks these six slips first — fix them yourself before saving:
+A fresh reviewer checks these six slips first. A fix round costs about half as much as the whole first build, so fix them yourself before saving. Start with `python3 models/brief.py <row> --slips`: it lists roofs with no edge trim, front windows that are not level, and upper decks with a deck-colored edge. Each is a question for the photo, not a fault by itself.
 
 1. **Parts typed in feet** (chimneys, posts, columns, hoods, rails, cornices, gutters, bays): the gate does not check them. Zoom on each with `PY KIT/photo.py DIR zoom "NAME*"` and fix any 0.5–1 ft offset or double thickness.
 2. **Windows and doors**: act on every `LOOK: the kit changed ...` line; check `windows.png` for real pane grids (`1/1`, `2/2`, `6/1`, `6/6`) and matching paired/stacked window sizes.
@@ -158,7 +158,7 @@ Check both against the model. Claim nothing it does not have.
 Before reporting, delete any temporary scratch files you created (`zoom-*.png`, temp scripts) by name, leaving all kit outputs (`compare.png`, `views.png`, `windows.png`, `openings.png`, `drape.png`, `review.png`) intact for the reviewer.
 
 ```sh
-PY models/model.py save <row> && PY models/model.py check
+PY models/model.py save <row>      # also checks this record
 ```
 
 For a queue job only, then commit `models/specs/<row>.json` alone, as one commit named "Add a building model of <address>" with a short body on sources, fit and guesses and the trailer your prompt gives. Amend it if you go on. Then `python3 models/jobs.py submit <row>`. If the house cannot be modeled, `python3 models/jobs.py block <row> "why"`.
